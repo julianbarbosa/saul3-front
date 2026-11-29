@@ -19,21 +19,23 @@
 
           <form class="login-card__body" [formGroup]="loginForm" (ngSubmit)="iniciarSesion()">
             <p class="login-card__description">
-              Ingrese su usuario y contraseña para acceder al sistema.
+              Ingrese su correo electrónico y contraseña para acceder al sistema.
             </p>
 
             <div class="form-group">
-              <label for="usuario">Usuario</label>
+              <label for="usuario">Correo electrónico</label>
               <input
                 id="usuario"
-                type="text"
+                type="email"
                 class="form-control"
                 formControlName="usuario"
-                placeholder="Ingrese su usuario"
-                autocomplete="username"
+                placeholder="correo@ejemplo.com"
+                autocomplete="email"
+                inputmode="email"
+                spellcheck="false"
               />
-              @if (campoInvalido('usuario')) {
-                <span class="login-card__error">El usuario es obligatorio.</span>
+              @if (mensajeErrorUsuario()) {
+                <span class="login-card__error">{{ mensajeErrorUsuario() }}</span>
               }
             </div>
 
@@ -52,19 +54,19 @@
               }
             </div>
 
-            @if (mensajeAviso) {
-              <div class="login-card__alert login-card__alert--info" role="status">{{ mensajeAviso }}</div>
+            @if (mensajeAviso()) {
+              <div class="login-card__alert login-card__alert--info" role="status">{{ mensajeAviso() }}</div>
             }
 
-            @if (error) {
-              <div class="login-card__alert" role="alert">{{ error }}</div>
+            @if (error()) {
+              <div class="login-card__alert" role="alert">{{ error() }}</div>
             }
 
             <div class="login-card__actions">
               <app-button
                 label="Iniciar sesión"
                 type="submit"
-                [disabled]="cargando"
+                [disabled]="cargando()"
               ></app-button>
             </div>
           </form>
