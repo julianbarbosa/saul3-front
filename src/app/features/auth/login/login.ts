@@ -4,11 +4,14 @@ import { Router } from '@angular/router';
 import { Footer } from '../../../core/footer/footer';
 import { Header } from '../../../core/header/header';
 import { AuthService } from '../../../core/services/auth.service';
-import { Button } from '../../../shared/components/button/button';
+import {
+  InputText,
+  MENSAJE_CAMPO_REQUERIDO,
+} from '../../../shared/components/input-text/input-text';
 
 @Component({
   selector: 'app-login',
-  imports: [Header, Footer, Button, ReactiveFormsModule],
+  imports: [Header, Footer, ReactiveFormsModule, InputText],
   templateUrl: './login.html',
   styleUrl: './login.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,6 +22,7 @@ export class Login {
   private formBuilder = inject(FormBuilder);
 
   readonly cargando = signal(false);
+  readonly validarCampos = signal(false);
   readonly error = signal('');
   /** Aviso al volver por cierre de sesión (inactividad / expiración). */
   readonly mensajeAviso = signal('');
@@ -40,26 +44,52 @@ export class Login {
     });
   }
 
-  campoInvalido(campo: 'usuario' | 'contrasena'): boolean {
-    const control = this.loginForm.get(campo);
-    return !!control && control.invalid && (control.dirty || control.touched);
+  valorUsuario(): string {
+    return this.loginForm.get('usuario')?.value ?? '';
   }
 
-  mensajeErrorUsuario(): string {
+  valorContrasena(): string {
+    return this.loginForm.get('contrasena')?.value ?? '';
+  }
+
+  onUsuarioChange(valor: string): void {
+    this.loginForm.controls.usuario.setValue(valor);
+    this.loginForm.controls.usuario.markAsDirty();
+  }
+
+  onContrasenaChange(valor: string): void {
+    this.loginForm.controls.contrasena.setValue(valor);
+    this.loginForm.controls.contrasena.markAsDirty();
+  }
+
+  onUsuarioBlur(): void {
+    this.loginForm.controls.usuario.markAsTouched();
+  }
+
+  onContrasenaBlur(): void {
+    this.loginForm.controls.contrasena.markAsTouched();
+  }
+
+  usuarioInvalidoExterno(): boolean {
     const control = this.loginForm.get('usuario');
-    if (!control || !this.campoInvalido('usuario')) {
-      return '';
+    if (!control) {
+      return false;
     }
-    if (control.hasError('required')) {
-      return 'El correo electrónico es obligatorio.';
-    }
-    if (control.hasError('email')) {
+    const validar = this.validarCampos() || control.touched;
+    return validar && control.invalid && !control.hasError('required');
+  }
+
+  mensajeErrorUsuarioInput(): string {
+    const control = this.loginForm.get('usuario');
+    if (control?.hasError('email')) {
       return 'Ingrese un correo electrónico válido.';
     }
-    return '';
+    return MENSAJE_CAMPO_REQUERIDO;
   }
 
   iniciarSesion(): void {
+    this.validarCampos.set(true);
+
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
       return;
