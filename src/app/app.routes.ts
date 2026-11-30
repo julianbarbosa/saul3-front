@@ -4,6 +4,9 @@ import { Forbidden } from './features/auth/forbidden/forbidden';
 import { Login } from './features/auth/login/login';
 import { Layout } from './features/main/layout/layout';
 import { Main } from './features/main/main/main';
+import { CrearPedagogia } from './features/pedagogia/crear-pedagogia/crear-pedagogia';
+import { ListaProgramacionPedagogia } from './features/pedagogia/lista-programacion-pedagogia/lista-programacion-pedagogia';
+import { ProgramarPedagogia } from './features/pedagogia/programar-pedagogia/programar-pedagogia';
 
 export const routes: Routes = [
   {
@@ -32,6 +35,21 @@ export const routes: Routes = [
         path: 'comparendo',
         loadChildren: () =>
           import('./features/comparendo/comparendo-module').then((m) => m.ComparendoModule),
+      },
+      {
+        path: 'pedagogia/listar',
+        component: ListaProgramacionPedagogia,
+        title: 'Listar Pedagogía',
+      },
+      {
+        path: 'pedagogia/crear',
+        component: CrearPedagogia,
+        title: 'Crear Pedagogía',
+      },
+      {
+        path: 'pedagogia/programar',
+        component: ProgramarPedagogia,
+        title: 'Programar Pedagogía',
       },
       
       {
