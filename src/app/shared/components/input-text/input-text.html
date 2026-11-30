@@ -2,7 +2,7 @@
   class="form-group campo"
   [class.campo--error]="enError"
   [class.campo--exito]="enExito"
-  [class.campo--deshabilitado]="readOnly"
+  [class.campo--deshabilitado]="readOnly || disabled"
 >
   <label class="campo__label" [for]="id" [class.campo-etiqueta--oculta]="ocultarEtiqueta">
     {{ label }}
@@ -10,22 +10,63 @@
       <span class="campo__requerido" aria-hidden="true">&nbsp;*</span>
     }
   </label>
-  <input
-    class="form-control campo__control"
-    [type]="type"
-    [attr.step]="type === 'number' ? step : null"
-    [id]="id"
-    [placeholder]="placeholder"
-    [value]="valorActual"
-    [readOnly]="readOnly"
-    [required]="required"
-    [attr.aria-required]="required || null"
-    [attr.aria-invalid]="enError || null"
-    [attr.aria-describedby]="enError ? idError : null"
-    (input)="onInput($event)"
-    (change)="onChange($event)"
-    (blur)="onBlur($event)"
-  />
+
+  @if (conToggleContrasena) {
+    <div class="campo__password">
+      <input
+        class="form-control campo__control"
+        [type]="tipoInput"
+        [id]="id"
+        [placeholder]="placeholder"
+        [value]="valorActual"
+        [readOnly]="readOnly"
+        [disabled]="disabled"
+        [required]="required"
+        [attr.autocomplete]="autocomplete ?? 'current-password'"
+        [attr.aria-required]="required || null"
+        [attr.aria-invalid]="enError || null"
+        [attr.aria-describedby]="enError ? idError : null"
+        (input)="onInput($event)"
+        (change)="onChange($event)"
+        (blur)="onBlur($event)"
+      />
+      <button
+        type="button"
+        class="campo__password-toggle"
+        [attr.aria-label]="mostrarContrasena() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+        [attr.aria-pressed]="mostrarContrasena()"
+        [disabled]="disabled"
+        (click)="alternarVisibilidadContrasena()"
+      >
+        <i
+          class="bi"
+          [class.bi-eye]="!mostrarContrasena()"
+          [class.bi-eye-slash]="mostrarContrasena()"
+          aria-hidden="true"
+        ></i>
+      </button>
+    </div>
+  } @else {
+    <input
+      class="form-control campo__control"
+      [type]="tipoInput"
+      [attr.step]="type === 'number' ? step : null"
+      [id]="id"
+      [placeholder]="placeholder"
+      [value]="valorActual"
+      [readOnly]="readOnly"
+      [disabled]="disabled"
+      [required]="required"
+      [attr.autocomplete]="autocomplete"
+      [attr.aria-required]="required || null"
+      [attr.aria-invalid]="enError || null"
+      [attr.aria-describedby]="enError ? idError : null"
+      (input)="onInput($event)"
+      (change)="onChange($event)"
+      (blur)="onBlur($event)"
+    />
+  }
+
   @if (enError) {
     <small class="campo__mensaje-error" [id]="idError" role="alert">{{ mensajeError }}</small>
   }

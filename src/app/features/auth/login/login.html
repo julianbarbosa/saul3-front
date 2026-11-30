@@ -3,56 +3,45 @@
 <main class="login-page">
   <div class="container">
     <div class="row justify-content-center">
-      <div class="col-lg-8 col-xl-6">
-        <section class="login-card" aria-labelledby="login-title">
-          <div class="login-card__header">
-            <img
-              src="assets/images/logoAlcaldia.svg"
-              alt="Alcaldía de Santiago de Cali"
-              class="login-card__logo"
-            />
-            <h1 id="login-title" class="login-card__title">Sistema Gestión de Procesos Administrativos</h1>
-            <p class="login-card__subtitle">
-              Sistema institucional para la gestión de comparendos, medidas correctivas y pedagogía.
-            </p>
+      <div class="col-12 col-sm-10 col-md-8 col-lg-5 col-xl-4">
+        <section class="login-card" aria-labelledby="login-form-title">
+          <div class="login-card__badge" aria-hidden="true">
+            <i class="bi bi-fingerprint"></i>
           </div>
 
+          <h1 id="login-form-title" class="visually-hidden">Ingreso al sistema</h1>
+
           <form class="login-card__body" [formGroup]="loginForm" (ngSubmit)="iniciarSesion()">
-            <p class="login-card__description">
-              Ingrese su correo electrónico y contraseña para acceder al sistema.
-            </p>
+            <app-input-text
+              id="login-usuario"
+              label="Usuario"
+              type="email"
+              autocomplete="username email"
+              placeholder="Usuario"
+              [required]="true"
+              [validar]="validarCampos()"
+              [invalidoExterno]="usuarioInvalidoExterno()"
+              [mensajeError]="mensajeErrorUsuarioInput()"
+              [value]="valorUsuario()"
+              [disabled]="cargando()"
+              (valueChange)="onUsuarioChange($event)"
+              (blurred)="onUsuarioBlur()"
+            />
 
-            <div class="form-group">
-              <label for="usuario">Correo electrónico</label>
-              <input
-                id="usuario"
-                type="email"
-                class="form-control"
-                formControlName="usuario"
-                placeholder="correo@ejemplo.com"
-                autocomplete="email"
-                inputmode="email"
-                spellcheck="false"
-              />
-              @if (mensajeErrorUsuario()) {
-                <span class="login-card__error">{{ mensajeErrorUsuario() }}</span>
-              }
-            </div>
+            <app-input-text
+              id="login-contrasena"
+              label="Contraseña"
+              type="password"
+              placeholder="Contraseña"
+              [required]="true"
+              [validar]="validarCampos()"
+              [value]="valorContrasena()"
+              [disabled]="cargando()"
+              (valueChange)="onContrasenaChange($event)"
+              (blurred)="onContrasenaBlur()"
+            />
 
-            <div class="form-group">
-              <label for="contrasena">Contraseña</label>
-              <input
-                id="contrasena"
-                type="password"
-                class="form-control"
-                formControlName="contrasena"
-                placeholder="Ingrese su contraseña"
-                autocomplete="current-password"
-              />
-              @if (campoInvalido('contrasena')) {
-                <span class="login-card__error">La contraseña es obligatoria.</span>
-              }
-            </div>
+            <a class="login-card__link login-card__link--recover" href="#">Recuperar contraseña</a>
 
             @if (mensajeAviso()) {
               <div class="login-card__alert login-card__alert--info" role="status">{{ mensajeAviso() }}</div>
@@ -62,13 +51,14 @@
               <div class="login-card__alert" role="alert">{{ error() }}</div>
             }
 
-            <div class="login-card__actions">
-              <app-button
-                label="Iniciar sesión"
-                type="submit"
-                [disabled]="cargando()"
-              ></app-button>
-            </div>
+            <button type="submit" class="login-card__submit" [disabled]="cargando()">
+              Ingresar
+            </button>
+
+            <p class="login-card__register">
+              <span class="login-card__register-hint">No tiene una cuenta?</span>
+              <a class="login-card__link login-card__link--register" href="#">Registrarse</a>
+            </p>
           </form>
         </section>
       </div>
