@@ -1,8 +1,9 @@
 .header-sombreado {
   background: #fff;
-  box-shadow: 0 4px 10px 0 rgba(0, 0, 0, 0.08);
+  box-shadow: none;
   position: relative;
-  z-index: 10;
+  z-index: 10;  
+  border-bottom: 0.05px solid #E0E0E0;
 }
 
 .logo-header {
