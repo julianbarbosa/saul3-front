@@ -56,10 +56,11 @@
           />
         }
       </div>
-      <hr>
+      
       @if (expediente) {
+        <hr>
         <div class="col-12">
-          <app-page-header titulo="Expediente en Control Sanciones" />
+          <app-page-header subtitulo="Expediente en Control Sanciones" />
           <app-form-viewer
             [fields]="expedienteFields()"
             ariaLabel="Expediente en Control Sanciones"
@@ -163,6 +164,7 @@
         esResponsableActual() &&
         !hayPagoExitoso()
       ) {
+        <hr>
         <div class="col-12">
           <app-page-header subtitulo="Criterios de verificación" />
           <div class="row g-2">
