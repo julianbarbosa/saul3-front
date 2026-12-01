@@ -1,0 +1,34 @@
+.input-direccion__valor {
+  cursor: pointer;
+  background-color: #fff;
+}
+
+.campo--deshabilitado .input-direccion__valor {
+  cursor: default;
+}
+
+.input-direccion__modal .modal-body {
+  color: var(--campo-texto);
+}
+
+.input-direccion__grupo {
+  margin-bottom: 0.75rem;
+}
+
+.input-direccion__grupo legend {
+  margin-bottom: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.input-direccion__grupo .form-label {
+  margin-bottom: 0.125rem;
+  font-size: 0.8125rem;
+}
+
+.input-direccion__resultado {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--campo-borde);
+  border-radius: 0.25rem;
+  background-color: #f8f9fa;
+}

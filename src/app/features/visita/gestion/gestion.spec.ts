@@ -2,7 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import { VisitaCampo, VisitaDetalle } from '../../../core/interfaces/visita.interface';
+import {
+  VisitaCampo,
+  VisitaDetalle,
+  VisitaDuplicada,
+} from '../../../core/interfaces/visita.interface';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { Gestion, ID_VISITA_GESTION_SESION } from './gestion';
@@ -16,6 +20,13 @@ const visitaApi = {
   fallaDetalle: false,
   /** true: generar (obtenerFormulario) responde con error, como pasa en algunas visitas. */
   fallaFormulario: false,
+  /** Visitas en proceso que responde /visita/validar-direccion. */
+  duplicadas: [] as VisitaDuplicada[],
+  consultasDuplicadas: [] as { direccion: string; npn: string | null; excluir: number | null }[],
+  buscarVisitasDuplicadas: (direccion: string, npn: string | null, excluir: number | null) => {
+    visitaApi.consultasDuplicadas.push({ direccion, npn, excluir });
+    return of(visitaApi.duplicadas);
+  },
   obtenerFormulario: (idVisita: number) => {
     visitaApi.llamadas.push(`generar ${idVisita}`);
     if (visitaApi.fallaFormulario) {
@@ -63,6 +74,8 @@ describe('Gestion', () => {
 
   beforeEach(async () => {
     visitaApi.enviados = [];
+    visitaApi.duplicadas = [];
+    visitaApi.consultasDuplicadas = [];
     visitaApi.imagenes = 0;
     visitaApi.llamadas = [];
     visitaApi.fallaDetalle = false;
@@ -422,16 +435,106 @@ describe('Gestion', () => {
   });
 
   it('guarda el texto al perder el foco y aplica el valor devuelto', () => {
-    const campo = campoTexto(20, 'v6_direccion', 'Dirección', '');
+    const campo = campoTexto(20, 'v6_propietario', 'Propietario', '');
     component.dataForm.set([categoriaRegistro([campo])]);
     fixture.detectChanges();
 
     const input = fixture.nativeElement.querySelector('#campo-20') as HTMLInputElement;
-    input.value = 'Calle 20';
+    input.value = 'Ana Pérez';
     input.dispatchEvent(new Event('blur'));
 
-    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_direccion', valor: 'Calle 20' }]);
+    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_propietario', valor: 'Ana Pérez' }]);
     expect(campo.valor).toBe('guardado-servidor');
+  });
+
+  it('usa el plugin de dirección en campos de texto cuyo código contiene «direccion»', () => {
+    const direccionProyecto = campoTexto(23, 'v15_direccion_proyecto', 'Dirección proyecto', '');
+    const direccionConTilde = campoTexto(24, 'v13_dirección_proyecto', 'Dirección', '');
+    const observacion = campoTexto(25, 'v15_observacion', 'Observación', '');
+    const fechaDireccion = { ...campoTexto(26, 'v15_direccion_fecha', 'Fecha', ''), tipo: 'fecha' };
+
+    const direccionPredio = {
+      ...campoTexto(27, 'v1_direccion', 'Dirección del Predio', ''),
+      tipo: 'texto-largo',
+    };
+
+    expect(component.esDireccion(direccionPredio)).toBe(true);
+    expect(component.esDireccion(direccionProyecto)).toBe(true);
+    expect(component.esDireccion(direccionConTilde)).toBe(true);
+    expect(component.esDireccion(observacion)).toBe(false);
+    expect(component.esDireccion(fechaDireccion)).toBe(false);
+    expect(component.esInput(direccionProyecto)).toBe(false);
+  });
+
+  it('los campos tipo direccion usan el plugin de nomenclatura y guardan la dirección elegida', () => {
+    const campo = {
+      ...campoTexto(22, 'v6_direccion', 'Dirección', 'CL 5 38 20'),
+      tipo: 'direccion',
+    };
+    component.dataForm.set([categoriaRegistro([campo])]);
+    fixture.detectChanges();
+
+    const raiz: HTMLElement = fixture.nativeElement;
+    expect(raiz.querySelector('app-input-direccion')).not.toBeNull();
+    const input = raiz.querySelector('#campo-22') as HTMLInputElement;
+    expect(input.readOnly).toBe(true);
+    expect(input.value).toBe('CL 5 38 20');
+    expect(component.esInput(campo)).toBe(false);
+
+    component.seleccionarDireccion(campo, 'CL 47A OESTE 5C BIS 4 AP 301');
+
+    expect(visitaApi.enviados).toEqual([
+      { codigo: 'v6_direccion', valor: 'CL 47A OESTE 5C BIS 4 AP 301' },
+    ]);
+  });
+
+  it('al elegir la dirección avisa las visitas en proceso y deja verlas de nuevo con «Ver duplicados»', () => {
+    const campo = { ...campoTexto(22, 'v6_direccion', 'Dirección', ''), tipo: 'direccion' };
+    component.dataForm.set([categoriaRegistro([campo])]);
+    component.idVisita = 3814;
+    visitaApi.duplicadas = [
+      {
+        idVisita: 3700,
+        idSolicitud: 120,
+        radicado: '202641730100001',
+        tipoVisita: 'Control Preventivo',
+        estado: 'Pendiente de visita',
+        direccion: 'CL 23 1 25',
+        npn: '760010100031200030039000000039',
+        coincidePor: 'direccion_npn',
+      },
+    ];
+    fixture.detectChanges();
+
+    component.validarDuplicados(campo, {
+      valor: 'CL 23 1 25',
+      direccion: 'CL 23 1 25',
+      direccionVisual: 'Calle 23 # 1 - 25',
+      informacionAdicional: '',
+      idNomenclatura: 5,
+      idPredio: 9,
+      npn: '760010100031200030039000000039',
+    });
+    fixture.detectChanges();
+
+    const raiz: HTMLElement = fixture.nativeElement;
+    expect(visitaApi.consultasDuplicadas).toEqual([
+      { direccion: 'CL 23 1 25', npn: '760010100031200030039000000039', excluir: 3814 },
+    ]);
+    expect(raiz.querySelector('app-visitas-duplicadas')).not.toBeNull();
+
+    (
+      raiz.querySelector('app-visitas-duplicadas .modal-footer button') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-visitas-duplicadas')).toBeNull();
+
+    const verDuplicados = [...raiz.querySelectorAll('button')].find((boton) =>
+      boton.textContent?.includes('Ver duplicados (1)'),
+    ) as HTMLButtonElement;
+    verDuplicados.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-visitas-duplicadas')).not.toBeNull();
   });
 
   it('envía la fecha con el formato de America/Bogota', () => {
