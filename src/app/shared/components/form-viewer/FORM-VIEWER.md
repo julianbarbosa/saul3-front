@@ -58,7 +58,7 @@ const fields: FormViewerField[] = [
 | `value`     | Dato a mostrar (`0` y `false` son válidos). |
 | `type`      | `text`, `date`, `time`, `datetime`, `number`, `currency`, `boolean`, `html`. |
 | `colMd`     | Columnas Bootstrap `col-md-*` (1–12). Por defecto `12`. |
-| `format`    | Locale (`es-CO`), código ISO de moneda (`COP`) u opciones JSON para `Intl.NumberFormat`. |
+| `format`    | Locale (`es-CO`), código ISO de moneda (`COP`) u opciones JSON para `Intl.NumberFormat`. En `type: 'date'` el formato visual es fijo `d/MMM/YYYY` (ej. `3/MAR/2026`). |
 | `emptyText` | Texto si el valor es nulo o vacío. Por defecto `-`. |
 
 ## Uso en un componente padre

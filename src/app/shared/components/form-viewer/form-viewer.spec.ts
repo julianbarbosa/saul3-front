@@ -68,15 +68,33 @@ describe('form-viewer-format', () => {
     ).toBe('No');
   });
 
-  it('formatea fechas ISO sin desfase por zona horaria', () => {
-    const formatted = formatFormViewerFieldValue({
-      label: 'Fecha',
-      value: '2026-11-27',
-      type: 'date',
-    });
-    expect(formatted).toMatch(/27/);
-    expect(formatted).toMatch(/11/);
-    expect(formatted).toMatch(/2026/);
+  it('formatea fechas type date como d/MMM/YYYY', () => {
+    expect(
+      formatFormViewerFieldValue({
+        label: 'Fecha',
+        value: '2026-03-03',
+        type: 'date',
+      }),
+    ).toBe('3/MAR/2026');
+    expect(
+      formatFormViewerFieldValue({
+        label: 'Fecha',
+        value: '2026-11-27',
+        type: 'date',
+      }),
+    ).toBe('27/NOV/2026');
+  });
+
+  it('formatea timestamp legacy en type date', () => {
+    // 2026-03-03 12:00:00 UTC aproximado vía Date local construido
+    const local = new Date(2026, 2, 3);
+    expect(
+      formatFormViewerFieldValue({
+        label: 'Fecha',
+        value: local,
+        type: 'date',
+      }),
+    ).toBe('3/MAR/2026');
   });
 
   it('parsea arreglo JSON de campos', () => {

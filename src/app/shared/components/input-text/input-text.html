@@ -51,6 +51,7 @@
       class="form-control campo__control"
       [type]="tipoInput"
       [attr.step]="type === 'number' ? step : null"
+      [attr.min]="min || null"
       [id]="id"
       [placeholder]="placeholder"
       [value]="valorActual"
