@@ -1,8 +1,147 @@
-/* Texto del placeholder mientras no hay opción seleccionada. */
-.campo__control--vacio {
-  color: var(--campo-placeholder);
+/*
+ * Select — estados visuales (Default · Focus · Disabled · Error · Success).
+ * Tokens alineados con app-input-text y la guía KIT.
+ */
+
+:host {
+  --select-borde: #d8dde3;
+  --select-texto: #4b4b4b;
+  --select-placeholder: #9aa3af;
+  --select-foco: #0943b5;
+  --select-deshabilitado-fondo: #ededed;
+  --select-deshabilitado-texto: #9b9b9b;
+  --select-error: #c7374f;
+  --select-exito: #069169;
+  --select-flecha: #9aa3af;
 }
 
-.campo__control--vacio option {
-  color: var(--campo-texto);
+:host .campo__label {
+  margin-bottom: 0.35rem;
+  color: var(--select-texto);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+:host .campo__requerido {
+  color: var(--select-texto);
+}
+
+:host .campo__select {
+  position: relative;
+}
+
+/* Default */
+:host .campo__control {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 2.5rem 0.5rem 0.75rem;
+  border: 1px solid var(--select-borde);
+  border-radius: 0.5rem;
+  background-color: #fff;
+  color: var(--select-texto);
+  font-size: 1rem;
+  line-height: 1.25;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  transition: border-color 0.15s ease-in-out;
+}
+
+:host .campo__control--vacio {
+  color: var(--select-placeholder);
+}
+
+:host .campo__control option {
+  color: var(--select-texto);
+}
+
+:host .campo__control option[value=''] {
+  color: var(--select-placeholder);
+}
+
+:host .campo__flecha {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  color: var(--select-flecha);
+  font-size: 0.85rem;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* Focus */
+:host .campo__control:focus,
+:host .campo__control:focus-visible {
+  border-color: var(--select-foco);
+  box-shadow: none;
+  outline: none;
+}
+
+:host .campo__control:focus:not(.campo__control--vacio),
+:host .campo__control:focus-visible:not(.campo__control--vacio) {
+  color: var(--select-texto);
+}
+
+/* Disabled */
+:host .campo--deshabilitado .campo__label {
+  color: var(--select-deshabilitado-texto);
+}
+
+:host .campo--deshabilitado .campo__control,
+:host .campo__control:disabled {
+  border-color: #e8e8e8;
+  background-color: var(--select-deshabilitado-fondo);
+  color: var(--select-deshabilitado-texto);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+:host .campo--deshabilitado .campo__control--vacio {
+  color: var(--select-deshabilitado-texto);
+}
+
+:host .campo--deshabilitado .campo__flecha {
+  color: var(--select-deshabilitado-texto);
+  opacity: 0.75;
+}
+
+/* Error */
+:host .campo--error .campo__control {
+  border-color: var(--select-error);
+  background-color: #fff;
+}
+
+:host .campo--error .campo__control:focus,
+:host .campo--error .campo__control:focus-visible {
+  border-color: var(--select-error);
+  box-shadow: none;
+}
+
+:host .campo__mensaje-error {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--select-error);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+/* Success */
+:host .campo--exito .campo__control {
+  border-color: var(--select-exito);
+  background-color: #fff;
+}
+
+:host .campo--exito .campo__control:focus,
+:host .campo--exito .campo__control:focus-visible {
+  border-color: var(--select-exito);
+  box-shadow: none;
+}
+
+/* Anula glow y borde del stylesheet compartido si aplica después en cascada */
+:host .campo--error .campo__control:focus,
+:host .campo--exito .campo__control:focus {
+  box-shadow: none;
 }

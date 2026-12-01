@@ -2,7 +2,7 @@
   class="form-group campo"
   [class.campo--error]="enError"
   [class.campo--exito]="enExito"
-  [class.campo--deshabilitado]="readOnly"
+  [class.campo--deshabilitado]="readOnly || disabled"
 >
   <label class="campo__label" [for]="id">
     {{ label }}
@@ -10,27 +10,32 @@
       <span class="campo__requerido" aria-hidden="true">&nbsp;*</span>
     }
   </label>
-  <select
-    class="form-select campo__control"
-    [class.campo__control--vacio]="vacio"
-    [id]="id"
-    [disabled]="readOnly"
-    [required]="required"
-    [attr.aria-required]="required || null"
-    [attr.aria-invalid]="enError || null"
-    [attr.aria-describedby]="enError ? idError : null"
-    (change)="onChange($event)"
-    (blur)="onBlur()"
-  >
-    @if (vacio) {
-      <option value="" selected [disabled]="required">{{ placeholder }}</option>
-    }
-    @for (option of options; track trackOption(option) + '|' + $index) {
-      <option [value]="optionValue(option)" [selected]="optionValue(option) === valorActual">
-        {{ optionLabel(option) }}
-      </option>
-    }
-  </select>
+
+  <div class="campo__select">
+    <select
+      class="campo__control"
+      [class.campo__control--vacio]="vacio"
+      [id]="id"
+      [disabled]="readOnly || disabled"
+      [required]="required"
+      [attr.aria-required]="required || null"
+      [attr.aria-invalid]="enError || null"
+      [attr.aria-describedby]="enError ? idError : null"
+      (change)="onChange($event)"
+      (blur)="onBlur()"
+    >
+      @if (vacio) {
+        <option value="" selected [disabled]="required">{{ placeholder }}</option>
+      }
+      @for (option of options; track trackOption(option) + '|' + $index) {
+        <option [value]="optionValue(option)" [selected]="optionValue(option) === valorActual">
+          {{ optionLabel(option) }}
+        </option>
+      }
+    </select>
+    <i class="bi bi-chevron-down campo__flecha" aria-hidden="true"></i>
+  </div>
+
   @if (enError) {
     <small class="campo__mensaje-error" [id]="idError" role="alert">{{ mensajeError }}</small>
   }
