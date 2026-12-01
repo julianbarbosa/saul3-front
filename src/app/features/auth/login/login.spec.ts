@@ -12,6 +12,9 @@ describe('Login', () => {
   let router: Router;
 
   const authFalso = {
+    // El header del login lee `sesionActiva` para decidir si muestra «Cerrar sesión».
+    sesionActiva: () => false,
+    cerrarSesion$: vi.fn(),
     consumirMensajeCierreSesion: vi.fn<() => string | null>(),
     login: vi.fn<(usuario: string, contrasena: string) => unknown>(),
   };
