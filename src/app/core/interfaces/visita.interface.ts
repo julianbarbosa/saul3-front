@@ -194,3 +194,15 @@ export interface VisitaAccionRespuesta {
   message?: string;
   msg?: string;
 }
+
+/** POST `/visita/validar-direccion`: visita en proceso con la misma dirección o el mismo NPN. */
+export interface VisitaDuplicada {
+  idVisita: number;
+  idSolicitud: number;
+  radicado: string | null;
+  tipoVisita: string | null;
+  estado: string;
+  direccion: string | null;
+  npn: string | null;
+  coincidePor: 'direccion' | 'npn' | 'direccion_npn';
+}

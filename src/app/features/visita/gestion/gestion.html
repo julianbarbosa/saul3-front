@@ -40,6 +40,24 @@
       [validar]="validarCampo(campo)"
       (valueChange)="seleccionarBarrio(campo, $event)"
     />
+  } @else if (esDireccion(campo)) {
+    <app-input-direccion
+      [id]="'campo-' + campo.id"
+      [label]="etiqueta"
+      [ocultarEtiqueta]="!!ocultarEtiqueta"
+      [value]="valorCampo(campo)"
+      [readOnly]="soloLectura(campo)"
+      [required]="esRequerido(campo)"
+      [validar]="validarCampo(campo)"
+      (valueChange)="seleccionarDireccion(campo, $event)"
+      (seleccion)="validarDuplicados(campo, $event)"
+    />
+    @if (duplicadosDe(campo).length > 0) {
+      <button type="button" class="btn btn-link btn-sm px-0" (click)="verDuplicados(campo)">
+        <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
+        Ver duplicados ({{ duplicadosDe(campo).length }})
+      </button>
+    }
   } @else if (esSelect(campo)) {
     <app-select
       [id]="'campo-' + campo.id"
@@ -360,4 +378,8 @@
       </section>
     </div>
   </div>
+}
+
+@if (duplicadosAbiertos(); as duplicados) {
+  <app-visitas-duplicadas [visitas]="duplicados" (continuar)="cerrarDuplicados()" />
 }

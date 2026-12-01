@@ -21,9 +21,11 @@ import {
   VisitaCategoria,
   UbicacionVisita,
   VisitaDetalle,
+  VisitaDuplicada,
   VisitaEncabezado,
   VisitaTabla,
 } from '../../../core/interfaces/visita.interface';
+import { DireccionSeleccionada } from '../../../core/interfaces/nomenclatura.interface';
 import { Barrio, CatastroService } from '../../../core/services/catastro.service';
 import { FormatoTextoService } from '../../../core/services/formato-texto.service';
 import { ValidadorImagenService } from '../../../core/services/validador-imagen.service';
@@ -32,12 +34,14 @@ import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.
 import { Button } from '../../../shared/components/button/button';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
+import { InputDireccion } from '../../../shared/components/composites/input-direccion/input-direccion';
 import { InputText } from '../../../shared/components/input-text/input-text';
 import { MapComponent } from '../../../shared/components/map/map';
 import { Select } from '../../../shared/components/select/select';
 import { Textarea } from '../../../shared/components/textarea/textarea';
 import { SharedModule } from '../../../shared/shared-module';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
+import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
 import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
 
@@ -77,7 +81,18 @@ interface BloqueCampos {
 
 @Component({
   selector: 'app-gestion',
-  imports: [SharedModule, Button, CampoImagen, FormViewer, InputText, MapComponent, Select, Textarea],
+  imports: [
+    SharedModule,
+    Button,
+    CampoImagen,
+    FormViewer,
+    InputDireccion,
+    InputText,
+    MapComponent,
+    Select,
+    Textarea,
+    VisitasDuplicadas,
+  ],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
 })
@@ -90,6 +105,10 @@ export class Gestion implements OnInit, OnDestroy {
   readonly dataForm = signal<VisitaCategoria[]>([]);
   /** Datos generales de la visita (GET /visita/{id}). null mientras carga o si falla. */
   readonly visitaDetalle = signal<VisitaDetalle | null>(null);
+  /** Visitas en proceso con la misma dirección o NPN, por id de campo (botón «Ver duplicados»). */
+  readonly duplicadosPorCampo = signal<ReadonlyMap<number, VisitaDuplicada[]>>(new Map());
+  /** Visitas que muestra el aviso de duplicados; null = aviso cerrado. */
+  readonly duplicadosAbiertos = signal<VisitaDuplicada[] | null>(null);
   /** Encabezado «Registro de Visita»: se recalcula solo cuando cambia `visitaDetalle`. */
   readonly encabezado = computed<VisitaEncabezado | null>(() => {
     const visita = this.visitaDetalle();
@@ -612,7 +631,73 @@ export class Gestion implements OnInit, OnDestroy {
   }
 
   esInput(campo: VisitaCampo): boolean {
-    return !this.esSelect(campo) && !this.esImagen(campo) && !this.esTextoLargo(campo);
+    return (
+      !this.esSelect(campo) &&
+      !this.esImagen(campo) &&
+      !this.esTextoLargo(campo) &&
+      !this.esDireccion(campo)
+    );
+  }
+
+  /**
+   * Campos que usan el plugin de nomenclatura: tipo `direccion` (como en SAUL, registrarVisita) o
+   * campos de texto corto o largo cuyo código contiene «direccion» (v5/v6/v13/v15_direccion_proyecto,
+   * «Dirección del Predio» de Control Preventivo es texto-largo…). Es la misma regla con que el
+   * backend los copia a visita.direccion_queja (AlmacenarVisitaService).
+   */
+  esDireccion(campo: VisitaCampo): boolean {
+    if (campo.tipo === 'direccion') {
+      return true;
+    }
+    const esTexto =
+      !this.esSelect(campo) && !this.esImagen(campo) && this.tipoInput(campo) === 'text';
+    return esTexto && this.sinTildes(campo.codigo ?? '').includes('direccion');
+  }
+
+  /** Guarda la dirección elegida en el plugin (dirección + información adicional, como en SAUL). */
+  seleccionarDireccion(campo: VisitaCampo, valor: string): void {
+    if (this.soloLectura(campo)) {
+      return;
+    }
+    this.actualizarValor(campo, valor);
+    this.saveItem(campo);
+  }
+
+  /**
+   * Después de elegir la dirección, busca visitas en proceso con esa dirección o ese NPN
+   * (saul2: /visita/validar-direccion). Solo avisa: el usuario continúa con «Continuar».
+   */
+  validarDuplicados(campo: VisitaCampo, seleccion: DireccionSeleccionada): void {
+    if (this.soloLectura(campo)) {
+      return;
+    }
+    this.visitaService
+      .buscarVisitasDuplicadas(seleccion.valor, seleccion.npn, this.idVisita)
+      .subscribe({
+        next: (visitas) => {
+          this.duplicadosPorCampo.update((mapa) => new Map(mapa).set(campo.id, visitas));
+          if (visitas.length > 0) {
+            this.duplicadosAbiertos.set(visitas);
+          }
+        },
+        // Es un aviso: si la consulta falla, la dirección ya quedó guardada y se informa sin bloquear.
+        error: () =>
+          this.mensajeError.set(
+            'No fue posible revisar si hay otras visitas con esta dirección. La dirección sí se guardó.',
+          ),
+      });
+  }
+
+  duplicadosDe(campo: VisitaCampo): VisitaDuplicada[] {
+    return this.duplicadosPorCampo().get(campo.id) ?? [];
+  }
+
+  verDuplicados(campo: VisitaCampo): void {
+    this.duplicadosAbiertos.set(this.duplicadosDe(campo));
+  }
+
+  cerrarDuplicados(): void {
+    this.duplicadosAbiertos.set(null);
   }
 
   /** Solo lectura del campo (API) o de toda la visita (modo observación). */

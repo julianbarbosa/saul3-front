@@ -1,0 +1,58 @@
+<div
+  class="modal d-block visitas-duplicadas"
+  tabindex="-1"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="visitas-duplicadas-titulo"
+>
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content shadow">
+      <div class="modal-header">
+        <h5 class="modal-title" id="visitas-duplicadas-titulo">
+          Visitas en proceso con esta dirección o NPN
+        </h5>
+        <button
+          type="button"
+          class="btn-close"
+          aria-label="Cerrar"
+          (click)="continuar.emit()"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <p>
+          Hay {{ visitas.length }}
+          {{ visitas.length === 1 ? 'visita en proceso' : 'visitas en proceso' }} con la misma
+          dirección o el mismo NPN. Revíselas antes de continuar.
+        </p>
+        <div class="table-responsive">
+          <table class="table table-striped table-bordered table-sm mb-0">
+            <thead>
+              <tr>
+                <th scope="col">Visita</th>
+                <th scope="col">Radicado</th>
+                <th scope="col">Tipo de visita</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Coincide por</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (visita of visitas; track visita.idVisita) {
+                <tr>
+                  <td>{{ visita.idVisita }}</td>
+                  <td>{{ visita.radicado || '—' }}</td>
+                  <td>{{ visita.tipoVisita || '—' }}</td>
+                  <td>{{ visita.estado }}</td>
+                  <td>{{ coincidePor(visita) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" (click)="continuar.emit()">Continuar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" aria-hidden="true"></div>

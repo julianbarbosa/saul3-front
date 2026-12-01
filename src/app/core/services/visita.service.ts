@@ -1,7 +1,7 @@
 
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { HTTP_SKIP_LOADING } from '../interceptors/http-loading.interceptor';
 import {
@@ -13,6 +13,7 @@ import {
   VisitaEncabezado,
   VisitaFormularioCategoriaRaw,
   VisitaListadoConsulta,
+  VisitaDuplicada,
   VisitaListadoRespuesta,
 } from '../interfaces/visita.interface';
 import { EstilosVisitaService } from './estilos-visita.service';
@@ -145,6 +146,23 @@ export class VisitaService {
       `${this.baseUrl}/visita/pasar-control-posterior/${idVisita}`,
       { confirmar: true },
     );
+  }
+
+  /**
+   * POST `/visita/validar-direccion`: visitas en proceso con la misma dirección o el mismo NPN.
+   * `idVisitaExcluir`: la visita que se está gestionando, para que no aparezca como duplicada.
+   */
+  buscarVisitasDuplicadas(
+    direccion: string,
+    npn: string | null,
+    idVisitaExcluir: number | null,
+  ): Observable<VisitaDuplicada[]> {
+    return this.http
+      .post<{ success: boolean; msg: string; data: VisitaDuplicada[] }>(
+        `${this.baseUrl}/visita/validar-direccion`,
+        { direccion, npn: npn || null, idVisitaExcluir },
+      )
+      .pipe(map((respuesta) => respuesta.data ?? []));
   }
 
   editarRadicado(idVisita: number, radicado: string): Observable<VisitaAccionRespuesta> {
