@@ -53,6 +53,21 @@ const UBICACION_POR_DEFECTO: UbicacionVisita = { latitud: 3.4516, longitud: -76.
 /** Id de la visita en gestión: no va en la URL; solo en `history.state` y sesión del tab. */
 export const ID_VISITA_GESTION_SESION = 'ssj-visita-gestion-id';
 
+/**
+ * Nombres (normalizados con `normalizarNombreCampo`) de los campos ligados al barrio.
+ * Se comparan contra label (parametro.label), nombre y código de `itemvisita`, que cambian
+ * por formulario: v5 «Nombre barrio» (label «BARRIO O URBANIZACIÓN»), v6 y v13 «Nombre barrio»,
+ * v15 «Barrio» (label «BARRIO O URBANIZACIÓN»); el código es «Codigo barrio» o «Código de barrio».
+ * «Barrio o Sector» (barrio_sector) queda fuera: admite sectores que no están en catastro.
+ */
+const NOMBRES_CAMPO_BARRIO: ReadonlySet<string> = new Set([
+  'barrio urbanizacion',
+  'nombre barrio',
+  'barrio',
+]);
+const NOMBRES_CAMPO_CODIGO_BARRIO: ReadonlySet<string> = new Set(['codigo barrio']);
+const NOMBRES_CAMPO_COMUNA: ReadonlySet<string> = new Set(['comuna']);
+
 interface ParRegistro {
   imagen: VisitaCampo;
   descripcion: VisitaCampo | null;
@@ -1172,9 +1187,9 @@ export class Gestion implements OnInit, OnDestroy {
     return texto.trim().toLocaleLowerCase('es').replace(/\s+/g, ' ');
   }
 
-  /** El campo «Barrio o Urbanización» se muestra como lista de barrios de catastro. */
+  /** El campo de barrio (preventivo o posterior) se muestra como lista de barrios de catastro. */
   esCampoBarrio(campo: VisitaCampo): boolean {
-    return this.sinTildes(this.labelCampo(campo)).includes('barrio o urbanizacion');
+    return this.coincideNombre(campo, NOMBRES_CAMPO_BARRIO);
   }
 
   /** Nombres de barrio. Si el valor guardado no está en la lista, se conserva como opción. */
@@ -1200,16 +1215,20 @@ export class Gestion implements OnInit, OnDestroy {
     // En Cali el código de barrio es CCBB: los dos primeros dígitos son la comuna (0608 → 6).
     const comuna = codigo.length >= 2 ? String(Number(codigo.slice(0, 2))) : '';
 
-    this.llenarCampo('codigo de barrio', codigo);
+    this.llenarCampo(NOMBRES_CAMPO_CODIGO_BARRIO, codigo);
     if (comuna && comuna !== 'NaN') {
-      this.llenarCampo('comuna', comuna);
+      this.llenarCampo(NOMBRES_CAMPO_COMUNA, comuna);
     }
   }
 
-  private llenarCampo(etiqueta: string, valor: string): void {
+  private coincideNombre(campo: VisitaCampo, nombres: ReadonlySet<string>): boolean {
+    return this.nombresNormalizados(campo).some((nombre) => nombres.has(nombre));
+  }
+
+  private llenarCampo(nombres: ReadonlySet<string>, valor: string): void {
     const campo = this.dataForm()
       .flatMap((categoria) => categoria.campos)
-      .find((c) => this.sinTildes(this.labelCampo(c)) === etiqueta);
+      .find((c) => this.coincideNombre(c, nombres));
     if (!campo || !valor || this.soloLectura(campo)) {
       return;
     }
