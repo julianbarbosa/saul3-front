@@ -7,6 +7,7 @@
         {
           "id": "comparendo",
           "label": "Comparendos Ley 1801",
+          "icon": "clipboard-check",
           "path": "comparendo",
           "loadChildren": "@modules/comparendo/comparendo.module#ComparendoModule",
           "permissions": ["actualizarcomparendo_controlpolicivo"],
@@ -32,6 +33,7 @@
         {
           "id": "firma-digital",
           "label": "Firma Digital",
+          "icon": "pen",
           "basePath": "/firma-digital",
           "path": "",
           "permissions": ["controlpolicivo_gestionfirmadigital"],
@@ -47,6 +49,7 @@
         {
           "id": "pedagogia",
           "label": "Medida Correctiva Pedagogía",
+          "icon": "mortarboard",
           "path": "pedagogia",
           "loadChildren": "@modules/pedagogia/pedagogia.module#PedagogiaModule",
           "permissions": ["pedagogia_programar"],
@@ -87,6 +90,7 @@
         {
           "id": "control-sanciones",
           "label": "Control a Sanciones",
+          "icon": "shield-check",
           "basePath": "/control-sanciones",
           "path": "",
           "permissions": [
@@ -127,6 +131,7 @@
         {
           "id": "control-construcciones",
           "label": "Control a Construcciones",
+          "icon": "building",
           "basePath": "/visita",
           "path": "",
           "permissions": ["registrarvisita_vis"],

@@ -1,33 +1,276 @@
-.accordion-button {
-  color: #014782;
-  font-weight: 500;
+:host {
+  --menu-color: #0943b5;
+  --menu-hover: #b5c7e9;
+  --menu-cabecera-radius: 6px;
+  --menu-ancho-retraido: 3.75rem;
+  display: block;
+  transition: max-width 0.2s ease;
 }
 
-.paraquecentre {
+:host(.menu-host--retraido) {
+  max-width: var(--menu-ancho-retraido);
+}
+
+.menu-panel {
+  margin-bottom: 1rem;
+  padding: 0.5rem;
+  border: 1px solid #e3e8ef;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  transition:
+    padding 0.2s ease,
+    border-radius 0.2s ease;
+}
+
+.menu-panel--retraido {
+  padding: 0.65rem 0.35rem;
+  border-radius: 1.25rem;
+}
+
+.menu-panel__titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   width: 100%;
-  display: table;
-  white-space: normal;
-  word-wrap: break-word !important;
+  margin-bottom: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid transparent;
+  border-radius: var(--menu-cabecera-radius);
+  background: transparent;
+  color: var(--menu-color);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.izquierda {
-  word-wrap: break-word !important;
-  display: table-cell;
+.menu-panel__titulo:hover {
+  background-color: var(--menu-hover);
+}
+
+.menu-panel__titulo:focus {
+  outline: none;
+}
+
+.menu-panel__titulo:focus-visible {
+  background-color: var(--menu-hover);
+  border-color: var(--menu-color);
+}
+
+.menu-panel__icono {
+  flex-shrink: 0;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.menu-accordion {
+  --bs-accordion-border-width: 0;
+  --bs-accordion-border-radius: var(--menu-cabecera-radius);
+  --bs-accordion-inner-border-radius: var(--menu-cabecera-radius);
+  --bs-accordion-btn-padding-x: 0.75rem;
+  --bs-accordion-btn-padding-y: 0.625rem;
+  --bs-accordion-active-color: var(--menu-color);
+  --bs-accordion-active-bg: var(--menu-hover);
+  --bs-accordion-btn-focus-box-shadow: none;
+  --bs-accordion-btn-bg: transparent;
+  --bs-accordion-btn-color: var(--menu-color);
+}
+
+.menu-accordion .accordion-item {
+  border: 0;
+  background: transparent;
+}
+
+.menu-accordion .accordion-header {
+  margin: 0;
+}
+
+.menu-accordion__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: 0.25rem;
+  border: 2px solid transparent;
+  border-radius: var(--menu-cabecera-radius, 6px);
+  box-shadow: none !important;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.menu-accordion__cabecera:not(.collapsed) {
+  background-color: var(--menu-hover);
+  border-color: var(--menu-color);
+  color: var(--menu-color);
+}
+
+.menu-accordion__cabecera:hover {
+  background-color: var(--menu-hover);
+  color: var(--menu-color);
+}
+
+.menu-accordion__cabecera:focus {
+  box-shadow: none;
+}
+
+.menu-accordion__cabecera:focus-visible {
+  background-color: var(--menu-hover);
+  border-color: var(--menu-color);
+  color: var(--menu-color);
+  outline: none;
+}
+
+.menu-accordion__icono {
+  flex-shrink: 0;
+  font-size: 1.1rem;
+}
+
+.menu-accordion__texto {
+  flex: 1;
   text-align: left;
 }
 
-.derecha {
-  display: table-cell;
-  text-align: right !important;
-  justify-content: flex-end;
+.menu-accordion__cabecera::after {
+  width: 0.85rem;
+  height: 0.85rem;
+  background-size: 0.85rem;
+  filter: brightness(0) saturate(100%) invert(18%) sepia(89%) saturate(2270%) hue-rotate(205deg)
+    brightness(93%) contrast(101%);
 }
 
-a[role='button'] {
+.menu-accordion__cuerpo {
+  padding: 0.15rem 0 0.35rem 0.35rem;
+}
+
+.menu-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-lista__item {
+  margin-bottom: 0.2rem;
+}
+
+.menu-enlace {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid transparent;
+  border-radius: var(--menu-cabecera-radius);
+  background: transparent;
+  color: var(--menu-color);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.menu-enlace:hover {
+  background-color: var(--menu-hover);
+  color: var(--menu-color);
   text-decoration: none;
 }
 
-.menu-item-static {
+.menu-enlace:focus {
+  outline: none;
+}
+
+.menu-enlace:focus-visible {
+  background-color: var(--menu-hover);
+  border-color: var(--menu-color);
+  color: var(--menu-color);
+}
+
+.menu-enlace--activo,
+.menu-enlace--activo:hover {
+  background-color: var(--menu-hover);
+  border-color: var(--menu-color);
+  color: var(--menu-color);
+  font-weight: 600;
+}
+
+.menu-enlace--estatico {
   color: #6c757d;
-  font-size: 0.95rem;
+  cursor: default;
+}
+
+.menu-enlace--estatico:hover {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.menu-enlace__icono {
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+
+.menu-enlace__texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-accordion__cabecera--modulo-activo:not(.collapsed) {
+  background-color: var(--menu-hover);
+  border-color: var(--menu-color);
+}
+
+/* —— Modo retraído: rail de iconos (mockup) —— */
+.menu-panel--retraido .menu-panel__titulo {
+  justify-content: center;
+  padding: 0.5rem;
+}
+
+.menu-panel--retraido .menu-panel__etiqueta,
+.menu-panel--retraido .menu-accordion__texto,
+.menu-panel--retraido .menu-accordion__colapsable {
+  display: none !important;
+}
+
+.menu-panel--retraido .menu-accordion__cabecera {
+  justify-content: center;
+  width: 2.75rem;
+  min-width: 2.75rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0.55rem;
+}
+
+.menu-panel--retraido .menu-accordion__cabecera::after {
+  display: none;
+}
+
+.menu-panel--retraido .menu-accordion__cabecera:not(.collapsed) {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.menu-panel--retraido .menu-accordion__cabecera:hover {
+  background-color: var(--menu-hover);
+  border-color: transparent;
+}
+
+.menu-panel--retraido .menu-accordion__cabecera:focus-visible {
+  background-color: var(--menu-hover);
+  border-color: var(--menu-color);
+}
+
+.menu-panel--retraido .menu-accordion__cabecera--modulo-activo {
+  background-color: var(--menu-hover);
+  border-color: var(--menu-color);
 }
