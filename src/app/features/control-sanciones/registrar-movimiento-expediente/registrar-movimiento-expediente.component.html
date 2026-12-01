@@ -202,45 +202,95 @@
           <app-page-header subtitulo="Revisión del expediente" />
           <div class="row g-2">
             <div class="col-md-6">
-              <label class="form-label">Fecha decisión *</label>
-              <input type="date" class="form-control" [(ngModel)]="data.fechaDecision" [min]="fechaMinComparendo()" />
+              <app-input
+                id="fecha-decision"
+                label="Fecha decisión"
+                type="date"
+                [required]="true"
+                [min]="fechaMinComparendo() || null"
+                [value]="data.fechaDecision"
+                (valueChange)="data.fechaDecision = $event"
+              />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Fecha ejecutoria *</label>
-              <input type="date" class="form-control" [(ngModel)]="data.fechaEjecutoria" />
+              <app-input
+                id="fecha-ejecutoria"
+                label="Fecha ejecutoria"
+                type="date"
+                [required]="true"
+                [value]="data.fechaEjecutoria"
+                (valueChange)="data.fechaEjecutoria = $event"
+              />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Número decisión *</label>
-              <input type="text" class="form-control" [(ngModel)]="data.numeroDecision" />
+              <app-input
+                id="numero-decision"
+                label="Número decisión"
+                type="text"
+                [required]="true"
+                [value]="data.numeroDecision"
+                (valueChange)="data.numeroDecision = $event"
+              />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Fecha notificación</label>
-              <input type="date" class="form-control" [(ngModel)]="data.fechaNotificacion" [min]="fechaMinComparendo()" />
+              <app-input
+                id="fecha-notificacion"
+                label="Fecha notificación"
+                type="date"
+                [min]="fechaMinComparendo() || null"
+                [value]="data.fechaNotificacion"
+                (valueChange)="data.fechaNotificacion = $event"
+              />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Recursos</label>
-              <input type="text" class="form-control" [(ngModel)]="data.recursos" />
+              <app-input
+                id="recursos"
+                label="Recursos"
+                type="text"
+                [value]="data.recursos"
+                (valueChange)="data.recursos = $event"
+              />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Fecha notificación recursos</label>
-              <input type="date" class="form-control" [(ngModel)]="data.fechaNotificacionRecursos" [min]="fechaMinComparendo()" />
+              <app-input
+                id="fecha-notificacion-recursos"
+                label="Fecha notificación recursos"
+                type="date"
+                [min]="fechaMinComparendo() || null"
+                [value]="data.fechaNotificacionRecursos"
+                (valueChange)="data.fechaNotificacionRecursos = $event"
+              />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Porcentaje incremento *</label>
-              <select class="form-select" [(ngModel)]="data.incremento" [compareWith]="compararValorNumerico">
-                <option [ngValue]="0">0%</option>
-                <option [ngValue]="50">50%</option>
-                <option [ngValue]="75">75%</option>
-              </select>
+              <app-select
+                id="porcentaje-incremento"
+                label="Porcentaje incremento"
+                [required]="true"
+                [options]="opcionesIncremento"
+                [value]="valorIncrementoTexto()"
+                (valueChange)="actualizarIncremento($event)"
+              />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Número folios *</label>
-              <input type="number" class="form-control" [(ngModel)]="data.numeroFolios" />
+              <app-input
+                id="numero-folios"
+                label="Número folios"
+                type="number"
+                [required]="true"
+                [value]="valorNumeroTexto(data.numeroFolios)"
+                (valueChange)="data.numeroFolios = aNumeroOpcional($event)"
+              />
             </div>
             @if (esMultaEspecial) {
               <div class="col-md-6">
-                <label class="form-label">Valor multa especial *</label>
-                <input type="number" class="form-control" [(ngModel)]="data.valorMultaEspecial" />
+                <app-input
+                  id="valor-multa-especial"
+                  label="Valor multa especial"
+                  type="number"
+                  [required]="true"
+                  [value]="valorNumeroTexto(data.valorMultaEspecial)"
+                  (valueChange)="data.valorMultaEspecial = aNumeroOpcional($event)"
+                />
               </div>
             }
           </div>
