@@ -49,25 +49,28 @@
           "label": "Medida Correctiva Pedagogía",
           "path": "pedagogia",
           "loadChildren": "@modules/pedagogia/pedagogia.module#PedagogiaModule",
-          "permissions": ["pedagogia_programar"],
+          "permissions": ["pedagogia_tipo", "pedagogia_calendario", "pedagogia_programar"],
           "children": [
             {
               "id": "pedagogia-tipo",
               "label": "Tipos de Pedagogía",
               "path": "tipo",
-              "loadComponent": "@modules/pedagogia/pages/tipo/tipo-pedagogia.component#TipoPedagogiaComponent"
+              "loadComponent": "@modules/pedagogia/pages/tipo/tipo-pedagogia.component#TipoPedagogiaComponent",
+              "permissions": ["pedagogia_tipo"]
             },
             {
               "id": "pedagogia-crear",
               "label": "Crear Pedagogía",
               "path": "crear",
-              "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent"
+              "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent",
+              "permissions": ["pedagogia_programar"]
             },
             {
               "id": "pedagogia-listar",
               "label": "Listar Pedagogía",
               "path": "listar",
-              "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent"
+              "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent",
+              "permissions": ["pedagogia_programar"]
             },
             {
               "id": "pedagogia-programar",
@@ -80,7 +83,8 @@
               "id": "pedagogia-calendario",
               "label": "Calendario de Programaciones",
               "path": "calendario",
-              "loadComponent": "@modules/pedagogia/pages/calendario/calendario-pedagogia.component#CalendarioPedagogiaComponent"
+              "loadComponent": "@modules/pedagogia/pages/calendario/calendario-pedagogia.component#CalendarioPedagogiaComponent",
+              "permissions": ["pedagogia_calendario"]
             }
           ]
         },
