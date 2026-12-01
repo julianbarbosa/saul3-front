@@ -21,12 +21,7 @@
               "id": "gestion-ciudadano",
               "label": "Gestión ciudadano",
               "path": "gestion-ciudadano"
-            },
-            {
-              "id": "pedagogia",
-              "label": "Pedagogía",
-              "path": "pedagogia"
-            }            
+            }          
           ]
         },  
         {
@@ -49,42 +44,55 @@
           "label": "Medida Correctiva Pedagogía",
           "path": "pedagogia",
           "loadChildren": "@modules/pedagogia/pedagogia.module#PedagogiaModule",
-          "permissions": ["pedagogia_tipo", "pedagogia_calendario", "pedagogia_programar"],
+          "permissions": [
+            "pedagogia_crear_programacion",
+            "pedagogia_listar",
+            "pedagogia_registrar_asistencia",
+            "pedagogia_registrar_asistentes",
+            "pedagogia_ver_asistencia",
+            "pedagogia_imprimir_asistencia",
+            "pedagogia_listar_comportamiento_contrario",
+            "pedagogia_crear",
+            "pedagogia_inicial"
+          ],
           "children": [
-            {
-              "id": "pedagogia-tipo",
-              "label": "Tipos de Pedagogía",
-              "path": "tipo",
-              "loadComponent": "@modules/pedagogia/pages/tipo/tipo-pedagogia.component#TipoPedagogiaComponent",
-              "permissions": ["pedagogia_tipo"]
-            },
             {
               "id": "pedagogia-crear",
               "label": "Crear Pedagogía",
               "path": "crear",
               "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent",
-              "permissions": ["pedagogia_programar"]
+              "permissions": ["pedagogia_crear"]
             },
             {
               "id": "pedagogia-listar",
               "label": "Listar Pedagogía",
               "path": "listar",
               "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent",
-              "permissions": ["pedagogia_programar"]
+              "permissions": [
+                "pedagogia_listar",
+                "pedagogia_registrar_asistencia",
+                "pedagogia_registrar_asistentes",
+                "pedagogia_ver_asistencia",
+                "pedagogia_imprimir_asistencia"
+              ]
             },
             {
               "id": "pedagogia-programar",
               "label": "Programar Pedagogía",
               "path": "programar",
               "loadComponent": "@modules/pedagogia/pages/programar/programar-pedagogia.component#ProgramarPedagogiaComponent",
-              "permissions": ["pedagogia_programar"]
+              "permissions": [
+                "pedagogia_crear_programacion",
+                "pedagogia_inicial",
+                "pedagogia_listar_comportamiento_contrario"
+              ]
             },
             {
               "id": "pedagogia-calendario",
               "label": "Calendario de Programaciones",
               "path": "calendario",
               "loadComponent": "@modules/pedagogia/pages/calendario/calendario-pedagogia.component#CalendarioPedagogiaComponent",
-              "permissions": ["pedagogia_calendario"]
+              "permissions": ["pedagogia_listar"]
             }
           ]
         },
