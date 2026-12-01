@@ -466,6 +466,52 @@ describe('Gestion', () => {
     expect(component.esInput(direccionProyecto)).toBe(false);
   });
 
+  /** Campo como llega de `itemvisita`: label = parametro.label (puede no venir). */
+  const campoItem = (id: number, codigo: string, nombre: string, label: string | null = null) => ({
+    ...campoTexto(id, codigo, nombre, ''),
+    nombre,
+    label,
+  });
+
+  it('muestra la lista de barrios en todos los formularios (datos reales de itemvisita)', () => {
+    const barrios = [
+      campoItem(30, 'v5_nombre_barrio', 'Nombre barrio', 'BARRIO O URBANIZACIÓN'),
+      campoItem(31, 'v6_nombre_barrio', 'Nombre barrio'),
+      campoItem(32, 'v13_nombre_barrio', 'Nombre barrio'),
+      campoItem(33, 'v15_nombre_barrio', 'Barrio', 'BARRIO O URBANIZACIÓN'),
+    ];
+    const otros = [
+      campoItem(34, 'v5_codigo_barrio', 'Codigo barrio', 'Código de barrio'),
+      campoItem(35, 'v6_codigo_barrio', 'Codigo barrio'),
+      campoItem(36, 'tipo_urbanizacion', 'Tipo Urbanización'),
+      campoItem(37, 'barrio_sector', 'Barrio o Sector'),
+      campoItem(38, 'comuna_corregimiento', 'Comuna o Corregimiento'),
+    ];
+
+    for (const campo of barrios) {
+      expect(component.esCampoBarrio(campo), campo.codigo).toBe(true);
+    }
+    for (const campo of otros) {
+      expect(component.esCampoBarrio(campo), campo.codigo).toBe(false);
+    }
+  });
+
+  it('al elegir el barrio llena «Codigo barrio» y «Comuna» del mismo formulario (v6)', () => {
+    const barrio = campoItem(40, 'v6_nombre_barrio', 'Nombre barrio');
+    const codigo = campoItem(41, 'v6_codigo_barrio', 'Codigo barrio');
+    const comuna = campoItem(42, 'v6_comuna', 'Comuna');
+    component.barrios.set([{ idbarrio: 1, nombre: 'San Fernando', codigo: '1904' }]);
+    component.dataForm.set([categoriaRegistro([barrio, codigo, comuna])]);
+
+    component.seleccionarBarrio(barrio, 'San Fernando');
+
+    expect(visitaApi.enviados).toEqual([
+      { codigo: 'v6_nombre_barrio', valor: 'San Fernando' },
+      { codigo: 'v6_codigo_barrio', valor: '1904' },
+      { codigo: 'v6_comuna', valor: '19' },
+    ]);
+  });
+
   it('los campos tipo direccion usan el plugin de nomenclatura y guardan la dirección elegida', () => {
     const campo = {
       ...campoTexto(22, 'v6_direccion', 'Dirección', 'CL 5 38 20'),
