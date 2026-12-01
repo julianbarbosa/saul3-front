@@ -733,6 +733,47 @@ describe('Gestion', () => {
     expect(component.bloquesCampos(campos)).toBe(bloques);
   });
 
+  it('pone cada descripción bajo su imagen aunque el formulario traiga primero las dos imágenes', () => {
+    const imagen1 = campoImagen(1, 'v15_imagen_registro1', 'Imagen registro1', null);
+    const imagen2 = campoImagen(2, 'v15_imagen_registro2', 'Imagen registro2', null);
+    const descripcion1 = campoTexto(3, 'v15_descripcion_registro1', 'Descripcion registro 1', '');
+    const descripcion2 = campoTexto(4, 'v15_descripcion_registro2', 'Descripcion registro 2', '');
+    const imagen3 = campoImagen(5, 'v15_imagen_registro3', 'Imagen registro3', null);
+    const imagen4 = campoImagen(6, 'v15_imagen_registro4', 'Imagen registro4', null);
+    const descripcion3 = campoTexto(7, 'v15_descripcion_registro3', 'Descripcion registro 3', '');
+    const descripcion4 = campoTexto(8, 'v15_descripcion_registro4', 'Descripcion registro 4', '');
+    const campos = [
+      imagen1,
+      imagen2,
+      descripcion1,
+      descripcion2,
+      imagen3,
+      imagen4,
+      descripcion3,
+      descripcion4,
+    ];
+
+    const bloques = component.bloquesCampos(campos);
+
+    expect(bloques).toHaveLength(1);
+    expect(
+      bloques[0].filas.map((fila) => fila.map((celda) => [celda.campo.id, celda.clase])),
+    ).toEqual([
+      [
+        [1, 'col-12 col-md-6 order-md-1'],
+        [3, 'col-12 col-md-6 order-md-3'],
+        [2, 'col-12 col-md-6 order-md-2'],
+        [4, 'col-12 col-md-6 order-md-4'],
+      ],
+      [
+        [5, 'col-12 col-md-6 order-md-1'],
+        [7, 'col-12 col-md-6 order-md-3'],
+        [6, 'col-12 col-md-6 order-md-2'],
+        [8, 'col-12 col-md-6 order-md-4'],
+      ],
+    ]);
+  });
+
   it('pone dos imágenes seguidas sin descripción en la misma fila', () => {
     component.idVisita = 9;
     component.dataForm.set([

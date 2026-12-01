@@ -832,15 +832,14 @@ export class Gestion implements OnInit, OnDestroy {
       pares = [];
     };
 
-    for (let indice = 0; indice < campos.length; indice += 1) {
-      const campo = campos[indice];
+    const descripciones = this.descripcionesDeImagenes(campos);
+    const usadas = new Set(descripciones.values());
+    for (const campo of campos) {
+      if (usadas.has(campo)) {
+        continue;
+      }
       if (this.esImagen(campo)) {
-        const siguiente = campos[indice + 1];
-        const descripcion = siguiente && !this.esImagen(siguiente) ? siguiente : null;
-        pares.push({ imagen: campo, descripcion });
-        if (descripcion) {
-          indice += 1;
-        }
+        pares.push({ imagen: campo, descripcion: descripciones.get(campo) ?? null });
         continue;
       }
       cerrarPares();
@@ -849,6 +848,55 @@ export class Gestion implements OnInit, OnDestroy {
     cerrarPares();
     this.bloquesPorCampos.set(campos, bloques);
     return bloques;
+  }
+
+  /**
+   * Descripción de cada imagen. Primero por número de registro en el código
+   * (`v13_imagen_registro3` con `v13_descripcion_registro3`), porque algunos tipos de visita
+   * traen las posiciones como imagen 1, imagen 2, descripción 1, descripción 2.
+   * Si el código no trae número, se usa el campo de texto que sigue a la imagen.
+   */
+  private descripcionesDeImagenes(campos: VisitaCampo[]): Map<VisitaCampo, VisitaCampo> {
+    const resultado = new Map<VisitaCampo, VisitaCampo>();
+    const porNumero = new Map<string, VisitaCampo>();
+    for (const campo of campos) {
+      const numero = this.numeroRegistro(campo);
+      const esDescripcion = this.normalizarTexto(campo.codigo ?? '').includes('descrip');
+      if (numero && esDescripcion && !this.esImagen(campo)) {
+        porNumero.set(numero, campo);
+      }
+    }
+    const usadas = new Set<VisitaCampo>();
+    for (const campo of campos) {
+      const numero = this.esImagen(campo) ? this.numeroRegistro(campo) : null;
+      const descripcion = numero ? porNumero.get(numero) : undefined;
+      if (descripcion && !usadas.has(descripcion)) {
+        resultado.set(campo, descripcion);
+        usadas.add(descripcion);
+      }
+    }
+    const reservadas = new Set(porNumero.values());
+    campos.forEach((campo, indice) => {
+      const siguiente = campos[indice + 1];
+      if (
+        this.esImagen(campo) &&
+        !resultado.has(campo) &&
+        siguiente &&
+        !this.esImagen(siguiente) &&
+        !usadas.has(siguiente) &&
+        !reservadas.has(siguiente)
+      ) {
+        resultado.set(campo, siguiente);
+        usadas.add(siguiente);
+      }
+    });
+    return resultado;
+  }
+
+  /** Número final del código del campo (`..._registro3` → `3`), o null si no lo tiene. */
+  private numeroRegistro(campo: VisitaCampo): string | null {
+    const coincidencia = /(\d+)$/.exec(this.normalizarTexto(campo.codigo ?? ''));
+    return coincidencia ? String(Number(coincidencia[1])) : null;
   }
 
   contextoCampo(campo: VisitaCampo, etiqueta: string, ocultarEtiqueta = false) {
