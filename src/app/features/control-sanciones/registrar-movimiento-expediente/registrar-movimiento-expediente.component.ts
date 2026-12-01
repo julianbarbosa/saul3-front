@@ -34,7 +34,9 @@ import { PermisosService } from '../../../core/services/permisos.service';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
 import { PageHeader } from '../../../shared/components/header/header';
+import { InputText } from '../../../shared/components/input-text/input-text';
 import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
+import { Select, SelectOption } from '../../../shared/components/select/select';
 import { ColumnaTabla, Table } from '../../../shared/components/table/table';
 import { MascaraExpedienteDirective } from './mascara-expediente.directive';
 import {
@@ -67,6 +69,8 @@ interface HistorialTrasladoFila {
     FormsModule,
     HasPermissionDirective,
     PageHeader,
+    InputText,
+    Select,
     ModalMensajeComponent,
     MascaraExpedienteDirective,
     Table,
@@ -325,11 +329,37 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
     this.cdr.detectChanges();
   }
 
+  readonly opcionesIncremento: SelectOption[] = [
+    { value: '0', label: '0%' },
+    { value: '50', label: '50%' },
+    { value: '75', label: '75%' },
+  ];
+
   compararValorNumerico(a: number | null | undefined, b: number | null | undefined): boolean {
     if (a == null || b == null) {
       return a === b;
     }
     return Number(a) === Number(b);
+  }
+
+  valorIncrementoTexto(): string {
+    return this.valorNumeroTexto(this.data.incremento);
+  }
+
+  valorNumeroTexto(valor: string | number | null | undefined): string {
+    return valor === null || valor === undefined || valor === '' ? '' : String(valor);
+  }
+
+  aNumeroOpcional(valor: string): number | undefined {
+    if (valor.trim() === '') {
+      return undefined;
+    }
+    const n = Number(valor);
+    return Number.isFinite(n) ? n : undefined;
+  }
+
+  actualizarIncremento(valor: string): void {
+    this.data.incremento = this.aNumeroOpcional(valor);
   }
 
   codigoEstadoExpediente(): string {
@@ -538,11 +568,6 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
     return t.length > 0 ? t : null;
   }
 
-  fechaExpedienteTexto(val: unknown): string | null {
-    const s = this.fmt(val);
-    return s.length > 0 ? s : null;
-  }
-
   nombreResponsableExpediente(): string | null {
     const r = this.expediente?.responsable;
     if (!r) {
@@ -558,9 +583,6 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
       return [];
     }
     const fields: FormViewerField[] = [];
-    if (exp.id != null) {
-      fields.push({ label: 'Id', value: exp.id, type: 'text', colMd: 6 });
-    }
     const responsable = this.nombreResponsableExpediente();
     if (responsable) {
       fields.push({ label: 'Responsable', value: responsable, type: 'text', colMd: 6 });
@@ -576,13 +598,11 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
     if (folios) {
       fields.push({ label: 'Folios', value: folios, type: 'text', colMd: 6 });
     }
-    const fechaDecision = this.fechaExpedienteTexto(exp.fechaDecision);
-    if (fechaDecision) {
-      fields.push({ label: 'Fecha decisión', value: fechaDecision, type: 'text', colMd: 6 });
+    if (exp.fechaDecision != null) {
+      fields.push({ label: 'Fecha decisión', value: exp.fechaDecision, type: 'date', colMd: 6 });
     }
-    const fechaEjecutoria = this.fechaExpedienteTexto(exp.fechaEjecutoria);
-    if (fechaEjecutoria) {
-      fields.push({ label: 'Fecha ejecutoria', value: fechaEjecutoria, type: 'text', colMd: 6 });
+    if (exp.fechaEjecutoria != null) {
+      fields.push({ label: 'Fecha ejecutoria', value: exp.fechaEjecutoria, type: 'date', colMd: 6 });
     }
     return fields;
   }
@@ -608,8 +628,8 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
       { label: 'Expediente', value: this.textoCampoComparendo(c.expediente), type: 'text', colMd: 6 },
       {
         label: 'Fecha comparendo',
-        value: this.fechaHoraComparendo(c.fechacomparendo) || '—',
-        type: 'text',
+        value: c.fechacomparendo,
+        type: 'date',
         colMd: 6,
       },
       { label: 'Identificación ', value: identificacion, type: 'text', colMd: 6 },

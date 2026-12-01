@@ -44,6 +44,22 @@ function parseYmdLocal(value: string): Date | null {
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
+/** Meses en mayúsculas para formato d/MMM/YYYY (ej. 3/MAR/2026). */
+const MESES_ABREV_ES = [
+  'ENE',
+  'FEB',
+  'MAR',
+  'ABR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AGO',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DIC',
+] as const;
+
 function toDate(value: unknown): Date | null {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? null : value;
@@ -51,6 +67,13 @@ function toDate(value: unknown): Date | null {
   if (typeof value === 'number') {
     const d = new Date(value);
     return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof value === 'object' && value !== null && 'timestamp' in value) {
+    const ts = (value as { timestamp: unknown }).timestamp;
+    if (typeof ts === 'number' && Number.isFinite(ts)) {
+      const d = new Date(ts * 1000);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
   }
   if (typeof value === 'string') {
     const ymd = parseYmdLocal(value);
@@ -63,26 +86,20 @@ function toDate(value: unknown): Date | null {
   return null;
 }
 
-function formatDateValue(value: unknown, locale: string): string {
-  if (typeof value === 'string') {
-    const ymd = parseYmdLocal(value);
-    if (ymd) {
-      return new Intl.DateTimeFormat(locale, {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(ymd);
-    }
-  }
+/** Formato fijo: d/MMM/YYYY (día sin cero a la izquierda, mes en español mayúsculas). */
+export function formatDateDdMmmYyyy(date: Date): string {
+  const day = date.getDate();
+  const month = MESES_ABREV_ES[date.getMonth()];
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function formatDateValue(value: unknown, _locale: string): string {
   const date = toDate(value);
   if (!date) {
     return String(value);
   }
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  return formatDateDdMmmYyyy(date);
 }
 
 function formatTimeValue(value: unknown, locale: string): string {
