@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 
 import { ValidacionCampo } from '../validacion-campo';
 
@@ -14,10 +14,13 @@ export class InputText extends ValidacionCampo {
   @Input({ required: true }) label = '';
   @Input() override id = 'input-text';
   @Input() placeholder = '';
+  @Input() autocomplete: string | null = null;
   /** Oculta la etiqueta visual. El vínculo con el control se conserva. */
   @Input() ocultarEtiqueta = false;
   /** Tipo nativo del input: fecha, hora y número usan el control del navegador, como en SAUL. */
-  @Input() type: 'text' | 'date' | 'time' | 'number' = 'text';
+  @Input() type: 'text' | 'email' | 'password' | 'date' | 'time' | 'number' = 'text';
+  /** En `type="password"`, muestra el control para ver u ocultar la contraseña. */
+  @Input() conVisibilidadContrasena = true;
   /** Solo para `type="number"` (SAUL usa 0.01). */
   @Input() step: string | null = null;
   @Output() valueChange = new EventEmitter<string>();
@@ -25,8 +28,28 @@ export class InputText extends ValidacionCampo {
   /** Evento `change` nativo: en `type="time"` es cuando SAUL guarda (ng-change). */
   @Output() changed = new EventEmitter<string>();
 
+  readonly mostrarContrasena = signal(false);
+
+  get tipoInput(): string {
+    if (this.type !== 'password') {
+      return this.type;
+    }
+    return this.mostrarContrasena() ? 'text' : 'password';
+  }
+
+  get conToggleContrasena(): boolean {
+    return this.type === 'password' && this.conVisibilidadContrasena;
+  }
+
+  alternarVisibilidadContrasena(): void {
+    this.mostrarContrasena.update((visible) => !visible);
+  }
+
   onInput(event: Event): void {
     this.registrarEntrada(event);
+    if (!this.readOnly && !this.disabled) {
+      this.valueChange.emit(this.valorActual);
+    }
   }
 
   onBlur(event: Event): void {

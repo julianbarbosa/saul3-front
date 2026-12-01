@@ -6,9 +6,41 @@
  * provoque el efecto de “página de escritorio encogida” en móviles.
  * `clip` (no `hidden`) para no romper position: sticky en menús internos.
  */
-html,
+/* Nunito Sans — familia unificada (archivos en public/assets/fonts) */
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/Nunito_Sans/static/NunitoSans-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/assets/fonts/Nunito_Sans/static/NunitoSans-SemiBold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/Nunito_Sans/static/NunitoSans-Bold.ttf') format('truetype');
+}
+
+html {
+  font-size: 16px;
+  overflow-x: clip;
+}
+
 body {
   overflow-x: clip;
+  font-family: 'Nunito Sans', sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .contenido-principal {
@@ -33,12 +65,15 @@ textarea {
 
 h1 {
   font-size: 1.5rem;
+  color: #0943b5;
 }
 h2 {
   font-size: 1.25rem;
+  color: #000000;
 }
 h3 {
   font-size: 1rem;
+  color: #000000;
 }
 
 /* Encabezado de cards: azul claro (Bootstrap primary subtle) */
