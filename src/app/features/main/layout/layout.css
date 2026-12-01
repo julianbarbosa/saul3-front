@@ -85,3 +85,18 @@
     display: none;
   }
 }
+
+/* Columna estrecha cuando el menú está retraído (solo iconos). */
+@media (min-width: 768px) {
+  .custom-col-md-2:has(app-menu.menu-host--retraido) {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 5.25rem;
+  }
+
+  .custom-col-md-2:has(app-menu.menu-host--retraido) + .custom-col-md-10 {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+  }
+}

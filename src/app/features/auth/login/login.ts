@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Footer } from '../../../core/footer/footer';
 import { Header } from '../../../core/header/header';
 import { AuthService } from '../../../core/services/auth.service';
+import { Button } from '../../../shared/components/button/button';
 import {
   InputText,
   MENSAJE_CAMPO_REQUERIDO,
@@ -11,7 +12,7 @@ import {
 
 @Component({
   selector: 'app-login',
-  imports: [Header, Footer, ReactiveFormsModule, InputText],
+  imports: [Header, Footer, ReactiveFormsModule, InputText, Button],
   templateUrl: './login.html',
   styleUrl: './login.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

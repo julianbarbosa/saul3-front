@@ -1,6 +1,9 @@
 /* Estilos globales del proyecto (sobreescriben mintic.css si es necesario) */
 /* mintic.css se incluye en angular.json (public/assets/css/mintic.css) */
 
+/* Botón guía KIT (tablas y usos sin app-button) */
+@import './app/shared/components/button/button.css';
+
 /*
  * Contención horizontal global (R1): evita que un hijo ensanche el documento y
  * provoque el efecto de “página de escritorio encogida” en móviles.

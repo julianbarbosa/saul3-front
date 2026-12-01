@@ -1,41 +1,70 @@
-<div class="mb-3">
-  <div class="accordion" id="accordionSideMenu">
-    @for (module of modules(); track module.id; let first = $first) {
+<nav
+  class="menu-panel"
+  [class.menu-panel--retraido]="retraido()"
+  aria-label="Menú principal"
+>
+  <button
+    type="button"
+    class="menu-panel__titulo"
+    [attr.aria-expanded]="!retraido()"
+    [attr.aria-label]="retraido() ? 'Expandir menú' : 'Contraer menú'"
+    (click)="alternarRetraido()"
+  >
+    <i class="bi bi-list menu-panel__icono" aria-hidden="true"></i>
+    <span class="menu-panel__etiqueta">Menú</span>
+  </button>
+
+  <div class="accordion menu-accordion" id="accordionSideMenu">
+    @for (module of modules(); track module.id) {
       <div class="accordion-item">
-        <h6 class="accordion-header">
+        <h2 class="accordion-header">
           <button
-            class="accordion-button"
-            [class.collapsed]="!first"
+            class="accordion-button menu-accordion__cabecera"
+            [class.collapsed]="!esModuloExpandido(module)"
+            [class.menu-accordion__cabecera--modulo-activo]="esModuloActivo(module)"
             type="button"
-            data-bs-toggle="collapse"
-            [attr.data-bs-target]="'#collapse-' + module.id"
-            [attr.aria-expanded]="first"
+            [attr.aria-expanded]="esModuloExpandido(module)"
             [attr.aria-controls]="'collapse-' + module.id"
+            [attr.title]="retraido() ? module.label : null"
+            (click)="clickCabeceraModulo(module)"
           >
-            {{ module.label }}
+            <i
+              [class]="'menu-accordion__icono ' + iconoClase(module.icon)"
+              aria-hidden="true"
+            ></i>
+            <span class="menu-accordion__texto">{{ module.label }}</span>
           </button>
-        </h6>
+        </h2>
         <div
           [id]="'collapse-' + module.id"
-          class="accordion-collapse collapse"
-          [class.show]="first"
-          data-bs-parent="#accordionSideMenu"
+          class="accordion-collapse collapse menu-accordion__colapsable"
+          [class.show]="esModuloExpandido(module)"
         >
-          <div class="accordion-body">
-            <ul class="list-group list-group-flush">
+          <div class="menu-accordion__cuerpo">
+            <ul class="menu-lista">
               @for (child of module.children; track child.id) {
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                  <div class="paraquecentre">
-                    <div class="izquierda">
-                      @if (isNavigable(child.path)) {
-                        <a role="button" (click)="navigateTo(module, child)">
-                          {{ child.label }}
-                        </a>
-                      } @else {
-                        <span class="menu-item-static">{{ child.label }}</span>
+                <li class="menu-lista__item">
+                  @if (isNavigable(child.path)) {
+                    <a
+                      class="menu-enlace"
+                      [class.menu-enlace--activo]="esHijoActivo(module, child)"
+                      [attr.aria-current]="esHijoActivo(module, child) ? 'page' : null"
+                      role="button"
+                      (click)="navigateTo(module, child)"
+                    >
+                      @if (child.icon) {
+                        <i [class]="'menu-enlace__icono ' + iconoClase(child.icon)" aria-hidden="true"></i>
                       }
-                    </div>
-                  </div>
+                      <span class="menu-enlace__texto">{{ child.label }}</span>
+                    </a>
+                  } @else {
+                    <span class="menu-enlace menu-enlace--estatico">
+                      @if (child.icon) {
+                        <i [class]="'menu-enlace__icono ' + iconoClase(child.icon)" aria-hidden="true"></i>
+                      }
+                      <span class="menu-enlace__texto">{{ child.label }}</span>
+                    </span>
+                  }
                 </li>
               }
             </ul>
@@ -44,4 +73,4 @@
       </div>
     }
   </div>
-</div>
+</nav>

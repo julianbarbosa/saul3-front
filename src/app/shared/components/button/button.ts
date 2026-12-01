@@ -4,6 +4,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
   selector: 'app-button',
   imports: [],
   templateUrl: './button.html',
+  styleUrl: './button.css',
 })
 export class Button {
   @Input({ required: true }) label = '';

@@ -51,9 +51,13 @@
               <div class="login-card__alert" role="alert">{{ error() }}</div>
             }
 
-            <button type="submit" class="login-card__submit" [disabled]="cargando()">
-              Ingresar
-            </button>
+            <app-button
+              class="login-card__submit"
+              type="submit"
+              label="Ingresar"
+              [bloque]="true"
+              [disabled]="cargando()"
+            />
 
             <p class="login-card__register">
               <span class="login-card__register-hint">No tiene una cuenta?</span>
