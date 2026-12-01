@@ -8,7 +8,8 @@ export function initPermisosAlArranque(): Promise<void> {
   const auth = inject(AuthService);
   const permisos = inject(PermisosService);
 
-  if (!auth.isAuthenticated()) {
+  // `sesionActiva` incluye el access vencido con refresh vigente: el interceptor lo renueva al cargar.
+  if (!auth.sesionActiva()) {
     return Promise.resolve();
   }
 

@@ -1,5 +1,5 @@
-import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -25,6 +25,15 @@ import {
   AUTH_ROLES_SESSION_KEY_LEGACY,
   MENSAJE_SESION_CERRADA_INACTIVIDAD,
 } from '../constants/auth-cookie-keys';
+import {
+  MENSAJE_ACCESO_DENEGADO,
+  MENSAJE_CREDENCIALES_INVALIDAS,
+  MENSAJE_DEMASIADOS_INTENTOS,
+  MENSAJE_ERROR_INICIO_SESION,
+  MENSAJE_SIN_CONEXION,
+} from '../constants/mensajes-auth';
+import { PARAM_RETORNO, RUTA_LOGIN } from '../constants/rutas';
+import { HTTP_SKIP_LOADING } from '../interceptors/http-loading.interceptor';
 import {
   deleteAuthCookie,
   getAuthCookie,
@@ -68,10 +77,54 @@ export class AuthService {
   private refresh$: Observable<string> | null = null;
   private controlInactividadIntervalId: ReturnType<typeof setInterval> | null = null;
 
+  private readonly _sesionActiva = signal(this.haySesionRecuperable());
+
+  /** Estado reactivo de la sesión: úsalo en plantillas en lugar de `isAuthenticated()` (lee cookies). */
+  readonly sesionActiva = this._sesionActiva.asReadonly();
+
   constructor() {
     if (getAuthCookie(AUTH_COOKIE_KEY) === 'true') {
       this.iniciarControlInactividad();
     }
+  }
+
+  /**
+   * Sesión abierta aunque el access haya vencido: mientras el refresh siga vigente el interceptor
+   * la renueva sola. Es el criterio de `sesionActiva` (p. ej. mostrar "Cerrar sesión") y de
+   * `verificarSesion$` (guards), para que la UI y la navegación no se contradigan.
+   */
+  private haySesionRecuperable(): boolean {
+    return (
+      getAuthCookie(AUTH_COOKIE_KEY) === 'true' &&
+      !!this.obtenerRefreshToken() &&
+      !this.refreshTokenExpirado()
+    );
+  }
+
+  /**
+   * Confirma la sesión para los guards: access vigente, o lo renueva con el refresh.
+   * Si no es recuperable limpia el estado local, así la UI (header) no queda desfasada.
+   */
+  verificarSesion$(): Observable<boolean> {
+    if (this.isAuthenticated()) {
+      return of(true);
+    }
+    if (!this.haySesionRecuperable()) {
+      this.limpiarSesionLocal();
+      return of(false);
+    }
+    return this.refrescarToken().pipe(
+      map(() => true),
+      catchError((error: unknown) => {
+        // Una caída de red o un 5xx no invalida la sesión: solo el rechazo explícito del refresh.
+        const rechazado =
+          error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403);
+        if (rechazado || !(error instanceof HttpErrorResponse)) {
+          this.limpiarSesionLocal();
+        }
+        return of(false);
+      }),
+    );
   }
 
   isAuthenticated(): boolean {
@@ -111,7 +164,10 @@ export class AuthService {
   cerrarSesionPorExpiracion(
     mensaje: string = MENSAJE_SESION_CERRADA_INACTIVIDAD,
   ): void {
-    this.redirigirLoginTrasCierre(mensaje);
+    // Se captura antes de limpiar para que, tras volver a ingresar, el usuario retome donde estaba.
+    const urlActual = this.router.url;
+    const volverA = urlActual.split('?')[0] === RUTA_LOGIN ? null : urlActual;
+    this.redirigirLoginTrasCierre(mensaje, volverA);
   }
 
   consumirMensajeCierreSesion(): string | null {
@@ -122,12 +178,14 @@ export class AuthService {
     return mensaje;
   }
 
-  private redirigirLoginTrasCierre(mensaje?: string): void {
+  private redirigirLoginTrasCierre(mensaje?: string, volverA: string | null = null): void {
     this.limpiarSesionLocal();
     if (mensaje?.trim()) {
       sessionStorage.setItem(AUTH_MENSAJE_CIERRE_SESSION_KEY, mensaje.trim());
     }
-    void this.router.navigate(['/']);
+    void this.router.navigate([RUTA_LOGIN], {
+      queryParams: volverA ? { [PARAM_RETORNO]: volverA } : undefined,
+    });
   }
 
   private iniciarControlInactividad(): void {
@@ -325,6 +383,7 @@ export class AuthService {
     sessionStorage.removeItem(AUTH_ROLES_SESSION_KEY);
     sessionStorage.removeItem(AUTH_ROLES_SESSION_KEY_LEGACY);
 
+    this._sesionActiva.set(true);
     this.iniciarControlInactividad();
     this.permisos.cargar().subscribe();
   }
@@ -383,48 +442,86 @@ export class AuthService {
   }
 
   login(usuario: string, contrasena: string): Observable<LoginResult> {
+    // El feedback de carga lo da el botón del formulario: se omite el overlay global.
+    const headers = new HttpHeaders({ [HTTP_SKIP_LOADING]: '1' });
+
     return this.http
-      .post<LoginResponse>(`${environment.SAUL3_API_URL}/auth/login`, {
-        usuario,
-        contrasena,
-      })
+      .post<LoginResponse>(
+        `${environment.SAUL3_API_URL}/auth/login`,
+        { usuario, contrasena },
+        { headers },
+      )
       .pipe(
-        map((response) => {
+        tap((response) => {
           if (response.success && response.data) {
             const { id, username, nombre, email, roles, ...tokenPar } = response.data;
-            this.establecerSesion(
-              {
-                id,
-                username,
-                nombre,
-                correo: email,
-                roles,
-              },
-              tokenPar,
-            );
+            this.establecerSesion({ id, username, nombre, correo: email, roles }, tokenPar);
+          }
+        }),
+        map((response): LoginResult => {
+          if (response.success && response.data) {
             return { success: true, message: response.message };
           }
           return {
             success: false,
-            message: response.message ?? 'Usuario o contraseña incorrectos.',
+            motivo: 'credenciales',
+            message: response.message || MENSAJE_CREDENCIALES_INVALIDAS,
           };
         }),
-        catchError((error) =>
-          of({
-            success: false,
-            message:
-              error?.error?.message ??
-              'No fue posible iniciar sesión. Intente nuevamente.',
-          }),
-        ),
+        // Solo errores de red/HTTP: un fallo al guardar la sesión no debe disfrazarse de "credenciales".
+        catchError((error: unknown) => {
+          if (error instanceof HttpErrorResponse) {
+            return of(this.falloLogin(error));
+          }
+          // Pudo quedar una sesión a medio guardar: se limpia antes de propagar el error.
+          this.limpiarSesionLocal();
+          return throwError(() => error);
+        }),
       );
   }
 
+  /** Traduce el fallo HTTP del login a motivo + mensaje en español; evita mostrar textos crudos del servidor. */
+  private falloLogin(error: HttpErrorResponse): LoginResult {
+    const mensajeServidor: unknown = error.error?.message;
+    const mensaje = typeof mensajeServidor === 'string' ? mensajeServidor.trim() : '';
+
+    switch (error.status) {
+      case 0:
+        // Sin respuesta HTTP: red caída, CORS o servidor inaccesible.
+        return { success: false, motivo: 'sin-conexion', message: MENSAJE_SIN_CONEXION };
+      case 401:
+        return {
+          success: false,
+          motivo: 'credenciales',
+          message: mensaje || MENSAJE_CREDENCIALES_INVALIDAS,
+        };
+      case 422:
+        // Validación de Laravel: el texto llega en inglés, así que se usa siempre el mensaje propio.
+        return { success: false, motivo: 'credenciales', message: MENSAJE_CREDENCIALES_INVALIDAS };
+      case 403:
+        // El backend responde 403 "Usuario inactivo.": el motivo debe llegar al usuario.
+        return {
+          success: false,
+          motivo: 'acceso-denegado',
+          message: mensaje || MENSAJE_ACCESO_DENEGADO,
+        };
+      case 429:
+        return {
+          success: false,
+          motivo: 'demasiados-intentos',
+          message: mensaje || MENSAJE_DEMASIADOS_INTENTOS,
+        };
+      default:
+        return { success: false, motivo: 'error-servidor', message: MENSAJE_ERROR_INICIO_SESION };
+    }
+  }
+
   irAlInicio(): void {
-    void this.router.navigate(['/']);
+    void this.router.navigate([RUTA_LOGIN]);
   }
 
   limpiarSesionLocal(): void {
+    this._sesionActiva.set(false);
     this.detenerControlInactividad();
     this.permisos.limpiar();
     deleteAuthCookie(AUTH_COOKIE_KEY);
@@ -444,7 +541,7 @@ export class AuthService {
   cerrarSesion$(): Observable<void> {
     const limpiarLocal = (): void => {
       this.limpiarSesionLocal();
-      void this.router.navigate(['/']);
+      void this.router.navigate([RUTA_LOGIN]);
     };
 
     if (!this.obtenerToken()) {
@@ -456,6 +553,7 @@ export class AuthService {
       .post<{ success: boolean; message?: string }>(
         `${environment.SAUL3_API_URL}/auth/logout`,
         {},
+        { headers: new HttpHeaders({ [HTTP_SKIP_LOADING]: '1' }) },
       )
       .pipe(
         catchError(() => of({ success: false })),

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { invitadoGuard } from './core/guards/invitado.guard';
 import { Forbidden } from './features/auth/forbidden/forbidden';
 import { Login } from './features/auth/login/login';
 import { Layout } from './features/main/layout/layout';
@@ -12,6 +13,7 @@ export const routes: Routes = [
   {
     path: '',
     component: Login,
+    canActivate: [invitadoGuard],
     title: 'Iniciar sesión - Sistema Gestión de Procesos Administrativos',
   },
   {

@@ -1,13 +1,37 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { finalize } from 'rxjs';
+import {
+  MENSAJE_CREDENCIALES_INVALIDAS,
+  MENSAJE_ERROR_INICIO_SESION,
+} from '../../../core/constants/mensajes-auth';
+import { PARAM_RETORNO } from '../../../core/constants/rutas';
 import { Footer } from '../../../core/footer/footer';
 import { Header } from '../../../core/header/header';
+import { LoginResult, MotivoFalloLogin } from '../../../core/interfaces/auth.interface';
 import { AuthService } from '../../../core/services/auth.service';
+import { rutaRetornoSegura } from '../../../core/utils/ruta-retorno.util';
 import {
   InputText,
   MENSAJE_CAMPO_REQUERIDO,
 } from '../../../shared/components/input-text/input-text';
+
+interface FalloLogin {
+  motivo: MotivoFalloLogin;
+  mensaje: string;
+}
 
 @Component({
   selector: 'app-login',
@@ -17,13 +41,20 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Login {
-  private auth = inject(AuthService);
-  private router = inject(Router);
-  private formBuilder = inject(FormBuilder);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  private readonly alertaError = viewChild<ElementRef<HTMLElement>>('alertaError');
 
   readonly cargando = signal(false);
   readonly validarCampos = signal(false);
-  readonly error = signal('');
+  /** Último fallo de autenticación; se descarta en cuanto el usuario modifica un campo. */
+  readonly fallo = signal<FalloLogin | null>(null);
   /** Aviso al volver por cierre de sesión (inactividad / expiración). */
   readonly mensajeAviso = signal('');
 
@@ -38,9 +69,6 @@ export class Login {
       if (aviso) {
         this.mensajeAviso.set(aviso);
       }
-      if (this.auth.isAuthenticated()) {
-        void this.router.navigate(['/main']);
-      }
     });
   }
 
@@ -53,13 +81,11 @@ export class Login {
   }
 
   onUsuarioChange(valor: string): void {
-    this.loginForm.controls.usuario.setValue(valor);
-    this.loginForm.controls.usuario.markAsDirty();
+    this.actualizarCampo('usuario', valor);
   }
 
   onContrasenaChange(valor: string): void {
-    this.loginForm.controls.contrasena.setValue(valor);
-    this.loginForm.controls.contrasena.markAsDirty();
+    this.actualizarCampo('contrasena', valor);
   }
 
   onUsuarioBlur(): void {
@@ -88,6 +114,10 @@ export class Login {
   }
 
   iniciarSesion(): void {
+    if (this.cargando()) {
+      return;
+    }
+
     this.validarCampos.set(true);
 
     if (this.loginForm.invalid) {
@@ -98,31 +128,66 @@ export class Login {
     const { usuario, contrasena } = this.loginForm.getRawValue();
     const correo = (usuario ?? '').trim().toLowerCase();
     this.cargando.set(true);
-    this.error.set('');
+    this.fallo.set(null);
     this.mensajeAviso.set('');
 
-    this.auth.login(correo, contrasena!).subscribe({
-      next: (result) => {
-        this.aplicarResultadoLogin(result.success, result.message);
-      },
-      error: () => {
-        this.aplicarResultadoLogin(
-          false,
-          'No fue posible iniciar sesión. Intente nuevamente.',
-        );
-      },
-    });
+    this.auth
+      .login(correo, contrasena ?? '')
+      .pipe(
+        finalize(() => this.cargando.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (resultado) => {
+          if (resultado.success) {
+            void this.router.navigateByUrl(
+              rutaRetornoSegura(this.ruta.snapshot.queryParamMap.get(PARAM_RETORNO)),
+            );
+            return;
+          }
+          this.mostrarFallo(resultado);
+        },
+        // Error no HTTP (p. ej. fallo al guardar la sesión): sin esto el usuario no vería nada.
+        error: () =>
+          this.mostrarFallo({
+            success: false,
+            motivo: 'error-servidor',
+            message: MENSAJE_ERROR_INICIO_SESION,
+          }),
+      });
   }
 
-  /** Aplaza la UI al siguiente macrotick (evita NG0100 con el doble chequeo de desarrollo). */
-  private aplicarResultadoLogin(success: boolean, message?: string): void {
-    setTimeout(() => {
-      this.cargando.set(false);
-      if (success) {
-        void this.router.navigate(['/main']);
-        return;
-      }
-      this.error.set(message ?? 'Usuario o contraseña incorrectos.');
-    }, 0);
+  /** Aplica el valor emitido por el campo; el fallo previo deja de ser vigente solo si el valor cambió. */
+  private actualizarCampo(campo: 'usuario' | 'contrasena', valor: string): void {
+    const control = this.loginForm.controls[campo];
+    if (control.value !== valor) {
+      control.setValue(valor);
+      this.fallo.set(null);
+    }
+    control.markAsDirty();
+  }
+
+  /**
+   * Credenciales rechazadas: se vacía la contraseña (no reenviar la misma) y el foco va a ella.
+   * Otros fallos (bloqueo, red, servidor) conservan lo digitado y llevan el foco a la alerta.
+   */
+  private mostrarFallo(resultado: LoginResult): void {
+    const motivo = resultado.motivo ?? 'credenciales';
+    this.fallo.set({ motivo, mensaje: resultado.message || MENSAJE_CREDENCIALES_INVALIDAS });
+
+    if (motivo === 'credenciales') {
+      this.loginForm.controls.contrasena.reset('');
+      afterNextRender(() => this.enfocarContrasena(), { injector: this.injector });
+      return;
+    }
+    // El foco en la alerta hace que lectores de pantalla y teclado lleguen al mensaje.
+    afterNextRender(() => this.alertaError()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private enfocarContrasena(): void {
+    // Selector por atributo: el id del host y el del input son iguales y `#id` devolvería el host.
+    this.elemento.nativeElement
+      .querySelector<HTMLInputElement>('app-input-text[id="login-contrasena"] input')
+      ?.focus();
   }
 }

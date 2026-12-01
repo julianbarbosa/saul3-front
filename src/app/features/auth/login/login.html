@@ -44,11 +44,15 @@
             <a class="login-card__link login-card__link--recover" href="#">Recuperar contraseña</a>
 
             @if (mensajeAviso()) {
-              <div class="login-card__alert login-card__alert--info" role="status">{{ mensajeAviso() }}</div>
+              <div class="login-card__alert login-card__alert--info" role="status">
+                {{ mensajeAviso() }}
+              </div>
             }
 
-            @if (error()) {
-              <div class="login-card__alert" role="alert">{{ error() }}</div>
+            @if (fallo(); as detalle) {
+              <div #alertaError class="login-card__alert" role="alert" tabindex="-1">
+                {{ detalle.mensaje }}
+              </div>
             }
 
             <button type="submit" class="login-card__submit" [disabled]="cargando()">

@@ -21,6 +21,8 @@ export class InputText extends ValidacionCampo {
   @Input() type: 'text' | 'email' | 'password' | 'date' | 'time' | 'number' = 'text';
   /** En `type="password"`, muestra el control para ver u ocultar la contraseña. */
   @Input() conVisibilidadContrasena = true;
+  /** En `type="password"`, avisa cuando Bloq Mayús está activo (suele causar contraseñas mal escritas). */
+  @Input() avisoBloqMayus = true;
   /** Solo para `type="number"` (SAUL usa 0.01). */
   @Input() step: string | null = null;
   /** Atributo nativo `min` (p. ej. `type="date"` o `number`). */
@@ -31,6 +33,30 @@ export class InputText extends ValidacionCampo {
   @Output() changed = new EventEmitter<string>();
 
   readonly mostrarContrasena = signal(false);
+  readonly bloqMayusActivo = signal(false);
+
+  get idAvisoBloqMayus(): string {
+    return `${this.id}-bloq-mayus`;
+  }
+
+  /** Ids que describen el control (error y/o aviso de Bloq Mayús), o `null` si no hay. */
+  get descripcion(): string | null {
+    const ids = [
+      this.enError ? this.idError : null,
+      this.bloqMayusActivo() ? this.idAvisoBloqMayus : null,
+    ].filter((id): id is string => id !== null);
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
+
+  detectarBloqMayus(evento: KeyboardEvent | MouseEvent): void {
+    if (this.avisoBloqMayus && this.type === 'password') {
+      this.bloqMayusActivo.set(evento.getModifierState('CapsLock'));
+    }
+  }
+
+  ocultarAvisoBloqMayus(): void {
+    this.bloqMayusActivo.set(false);
+  }
 
   get tipoInput(): string {
     if (this.type !== 'password') {
@@ -55,6 +81,7 @@ export class InputText extends ValidacionCampo {
   }
 
   onBlur(event: Event): void {
+    this.ocultarAvisoBloqMayus();
     this.marcarTocado();
     if (this.readOnly) {
       return;

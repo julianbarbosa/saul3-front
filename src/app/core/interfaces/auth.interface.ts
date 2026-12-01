@@ -29,7 +29,17 @@ export interface RefreshTokenResponse {
   data: TokenParData | null;
 }
 
+/** Causa de un inicio de sesión fallido; la interfaz decide título y tratamiento según el motivo. */
+export type MotivoFalloLogin =
+  | 'credenciales'
+  | 'acceso-denegado'
+  | 'demasiados-intentos'
+  | 'sin-conexion'
+  | 'error-servidor';
+
 export interface LoginResult {
   success: boolean;
   message?: string;
+  /** Solo presente cuando `success` es false. */
+  motivo?: MotivoFalloLogin;
 }

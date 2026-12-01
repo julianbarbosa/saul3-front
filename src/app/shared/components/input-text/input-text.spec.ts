@@ -70,4 +70,72 @@ describe('InputText', () => {
       expect(error()).toBeNull();
     });
   });
+
+  describe('aviso de Bloq Mayús', () => {
+    const raiz = (): HTMLElement => fixture.nativeElement;
+    const control = (): HTMLInputElement => raiz().querySelector('input')!;
+    const aviso = (): HTMLElement | null => raiz().querySelector('.campo__ayuda');
+    const pintar = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const tecla = (tipo: 'keydown' | 'keyup', bloqMayus: boolean): KeyboardEvent => {
+      const evento = new KeyboardEvent(tipo, { key: 'a' });
+      vi.spyOn(evento, 'getModifierState').mockImplementation(
+        (modificador) => modificador === 'CapsLock' && bloqMayus,
+      );
+      return evento;
+    };
+
+    beforeEach(async () => {
+      fixture.componentRef.setInput('label', 'Contraseña');
+      fixture.componentRef.setInput('id', 'clave');
+      fixture.componentRef.setInput('type', 'password');
+      await pintar();
+    });
+
+    it('aparece al escribir con Bloq Mayús y se asocia al control', async () => {
+      control().dispatchEvent(tecla('keydown', true));
+      await pintar();
+
+      expect(aviso()?.textContent).toContain('Bloq Mayús');
+      expect(control().getAttribute('aria-describedby')).toBe('clave-bloq-mayus');
+    });
+
+    it('se oculta cuando Bloq Mayús se desactiva', async () => {
+      control().dispatchEvent(tecla('keydown', true));
+      control().dispatchEvent(tecla('keyup', false));
+      await pintar();
+
+      expect(aviso()).toBeNull();
+      expect(control().getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('se oculta al salir del campo', async () => {
+      control().dispatchEvent(tecla('keydown', true));
+      await pintar();
+
+      control().dispatchEvent(new Event('blur'));
+      await pintar();
+
+      expect(aviso()).toBeNull();
+    });
+
+    it('convive con el error de validación en aria-describedby', async () => {
+      fixture.componentRef.setInput('required', true);
+      fixture.componentRef.setInput('validar', true);
+      control().dispatchEvent(tecla('keydown', true));
+      await pintar();
+
+      expect(control().getAttribute('aria-describedby')).toBe('clave-error clave-bloq-mayus');
+    });
+
+    it('no aparece si avisoBloqMayus está desactivado', async () => {
+      fixture.componentRef.setInput('avisoBloqMayus', false);
+      control().dispatchEvent(tecla('keydown', true));
+      await pintar();
+
+      expect(aviso()).toBeNull();
+    });
+  });
 });

@@ -25,9 +25,12 @@
         [attr.autocomplete]="autocomplete ?? 'current-password'"
         [attr.aria-required]="required || null"
         [attr.aria-invalid]="enError || null"
-        [attr.aria-describedby]="enError ? idError : null"
+        [attr.aria-describedby]="descripcion"
         (input)="onInput($event)"
         (change)="onChange($event)"
+        (keydown)="detectarBloqMayus($event)"
+        (keyup)="detectarBloqMayus($event)"
+        (mousedown)="detectarBloqMayus($event)"
         (blur)="onBlur($event)"
       />
       <button
@@ -61,11 +64,25 @@
       [attr.autocomplete]="autocomplete"
       [attr.aria-required]="required || null"
       [attr.aria-invalid]="enError || null"
-      [attr.aria-describedby]="enError ? idError : null"
+      [attr.aria-describedby]="descripcion"
       (input)="onInput($event)"
       (change)="onChange($event)"
+      (keydown)="detectarBloqMayus($event)"
+      (keyup)="detectarBloqMayus($event)"
+      (mousedown)="detectarBloqMayus($event)"
       (blur)="onBlur($event)"
     />
+  }
+
+  @if (type === 'password') {
+    <div aria-live="polite">
+      @if (bloqMayusActivo()) {
+        <small class="campo__ayuda" [id]="idAvisoBloqMayus">
+          <i class="bi bi-capslock" aria-hidden="true"></i>
+          Bloq Mayús está activado.
+        </small>
+      }
+    </div>
   }
 
   @if (enError) {
