@@ -116,6 +116,9 @@ describe('EstilosVisitaService', () => {
 
   it('claseEstado y claseBoton arman las clases de la guía', () => {
     expect(servicio.claseEstado('Vencida')).toBe('ssj-estado ssj-estado--peligro');
+    expect(servicio.varianteEtiquetaEstado('Vencida')).toBe('error');
+    expect(servicio.varianteEtiquetaEstado('Visitada')).toBe('completado');
+    expect(servicio.varianteEtiquetaEstado('Pendiente por visita')).toBe('pendiente');
     expect(servicio.claseBoton()).toBe('ssj-boton');
     expect(servicio.claseBoton({ variante: 'peligro', relleno: true, pequeno: true })).toBe(
       'ssj-boton ssj-boton--peligro ssj-boton--relleno ssj-boton--pequeno',
