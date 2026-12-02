@@ -4,9 +4,16 @@
   [class.ssj-boton--exito]="variante === 'exito'"
   [class.ssj-boton--peligro]="variante === 'peligro'"
   [class.ssj-boton--bloque]="bloque"
+  [class.ssj-boton--pequeno]="compacto"
+  [class.ssj-boton--solo-icono]="soloIcono"
   [type]="type"
   [disabled]="disabled"
+  [attr.title]="title"
+  [attr.aria-label]="ariaLabel || (soloIcono ? label : null)"
   (click)="onClick()"
 >
-  {{ label }}
+  @if (icono) {
+    <i [class]="'bi bi-' + icono" aria-hidden="true"></i>
+  }
+  <span [class.visually-hidden]="soloIcono">{{ label }}</span>
 </button>

@@ -56,6 +56,7 @@
             "pedagogia_imprimir_asistencia",
             "pedagogia_listar_comportamiento_contrario",
             "pedagogia_crear",
+            "pedagogia_editar_programacion",
             "pedagogia_inicial"
           ],
           "children": [

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { PedagogiaService } from '../../../core/services/pedagogia.service';
 import { ProgramarPedagogia } from './programar-pedagogia';
@@ -29,9 +29,11 @@ describe('ProgramarPedagogia', () => {
         },
       }),
     );
-    guardarProgramacionPedagogia = vi.fn().mockReturnValue(
-      of({ success: true, message: 'Programación creada correctamente.', data: null }),
-    );
+    guardarProgramacionPedagogia = vi
+      .fn()
+      .mockReturnValue(
+        of({ success: true, message: 'Programación creada correctamente.', data: null }),
+      );
 
     await TestBed.configureTestingModule({
       imports: [ProgramarPedagogia],
@@ -56,8 +58,39 @@ describe('ProgramarPedagogia', () => {
     expect(datosInicialesProgramacionPedagogia).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.textContent).toContain('Cultura ciudadana');
     expect(fixture.nativeElement.textContent).toContain('Pedro A Perez Muriel A');
-    expect(fixture.nativeElement.querySelector('#fecha-pedagogia option[value="2026-12-10"]'))
-      .toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('#fecha-pedagogia option[value="2026-12-10"]'),
+    ).toBeTruthy();
+  });
+
+  it('presenta los campos con los componentes compartidos', () => {
+    const raiz = fixture.nativeElement as HTMLElement;
+
+    expect(raiz.querySelector('app-page-header h1')?.textContent?.trim()).toBe(
+      'Programar Pedagogía',
+    );
+    expect(raiz.querySelectorAll('app-select')).toHaveLength(6);
+    expect(raiz.querySelectorAll('app-input-text')).toHaveLength(2);
+    expect(raiz.querySelector('app-textarea')).not.toBeNull();
+    expect(raiz.querySelector('app-button button[type="submit"]')).not.toBeNull();
+    expect(raiz.querySelector('app-modal-mensaje')).not.toBeNull();
+    expect(raiz.querySelector('input#cupo-pedagogia')?.getAttribute('max')).toBe('50');
+  });
+
+  it('actualiza duración y fecha desde los select compartidos para generar horarios', () => {
+    const raiz = fixture.nativeElement as HTMLElement;
+    const duracion = raiz.querySelector('select#duracion-pedagogia') as HTMLSelectElement;
+    const fecha = raiz.querySelector('select#fecha-pedagogia') as HTMLSelectElement;
+
+    duracion.value = '60';
+    duracion.dispatchEvent(new Event('change'));
+    fecha.value = '2026-12-10';
+    fecha.dispatchEvent(new Event('change'));
+
+    expect(fixture.componentInstance.formulario.controls.duracion.value).toBe('60');
+    expect(fixture.componentInstance.formulario.controls.fecha.value).toBe('2026-12-10');
+    expect(fixture.componentInstance.horasDisponibles()[0]).toBe('08:00');
+    expect(fixture.componentInstance.horasDisponibles().at(-1)).toBe('19:00');
   });
 
   it('genera horarios en intervalos de diez minutos según duración y fecha', () => {
@@ -82,32 +115,103 @@ describe('ProgramarPedagogia', () => {
       cupo: 10,
       capacitadorId: '7903',
       modalidad: 'presencial',
+      lugar: 'Iglesia de La Ermita',
+      observaciones: 'Tener en cuenta documento de identidad',
+    });
+
+    componente.guardar();
+
+    expect(guardarProgramacionPedagogia).toHaveBeenCalledWith({
+      cupo: 10,
+      pedagogia: { id: 1 },
+      responsable: { id: 7903 },
+      duracion: 60,
+      fechaCita: { fecha: '2026-12-10' },
+      fechaInicialISO: '2026-12-10T08:00:00-05:00',
+      modalidad: 'Presencial',
+      lugar: 'Iglesia de La Ermita',
+      observaciones: 'Tener en cuenta documento de identidad',
+    });
+    expect(componente.resultado()?.tipo).toBe('exito');
+  });
+
+  it('no envía un cupo superior al máximo aceptado por backend', () => {
+    const componente = fixture.componentInstance;
+    componente.formulario.setValue({
+      duracion: '60',
+      fecha: '2026-12-10',
+      hora: '08:00',
+      pedagogiaId: '1',
+      cupo: 51,
+      capacitadorId: '7903',
+      modalidad: 'presencial',
       lugar: 'Control a Construcciones HOLA',
       observaciones: '',
     });
 
     componente.guardar();
 
-    const fechaInicial = new Date(2026, 11, 10, 8, 0);
-    expect(guardarProgramacionPedagogia).toHaveBeenCalledWith({
-      duracion: 60,
-      fechaCita: { fecha: '2026-12-10' },
-      horaCita: { hora: fechaInicial },
-      pedagogia: {
-        id: 1,
-        tipo: 'Pedagogía',
-        nombre: 'Cultura ciudadana',
-        descripcion: 'Jornada pedagógica',
-      },
+    expect(componente.formulario.controls.cupo.invalid).toBe(true);
+    expect(guardarProgramacionPedagogia).not.toHaveBeenCalled();
+  });
+
+  it('no envía un cupo decimal porque el backend requiere un entero', () => {
+    const componente = fixture.componentInstance;
+    componente.formulario.controls.cupo.setValue(30.5);
+
+    componente.guardar();
+
+    expect(componente.formulario.controls.cupo.invalid).toBe(true);
+    expect(guardarProgramacionPedagogia).not.toHaveBeenCalled();
+  });
+
+  it('bloquea el botón durante el guardado y limpia el formulario al tener éxito', () => {
+    const respuesta = new Subject<{ success: boolean; msg: string }>();
+    guardarProgramacionPedagogia.mockReturnValue(respuesta);
+    const componente = fixture.componentInstance;
+    componente.formulario.setValue({
+      duracion: '60',
+      fecha: '2026-12-10',
+      hora: '08:00',
+      pedagogiaId: '1',
       cupo: 10,
-      responsable: { id: 7903, nombre: 'Pedro A Perez Muriel A' },
+      capacitadorId: '7903',
       modalidad: 'presencial',
-      lugar: 'Control a Construcciones HOLA',
-      observaciones: '',
-      fechaInicialISO: fechaInicial.toISOString(),
-      fechaFinalISO: new Date(fechaInicial.getTime() + 60 * 60_000).toISOString(),
+      lugar: 'Iglesia de La Ermita',
+      observaciones: 'Tener en cuenta documento de identidad',
     });
-    expect(componente.resultado()?.tipo).toBe('exito');
+    componente.horasDisponibles.set(['08:00']);
+
+    componente.guardar();
+    fixture.detectChanges();
+
+    const boton = fixture.nativeElement.querySelector(
+      'app-button button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(componente.guardando()).toBe(true);
+    expect(boton.disabled).toBe(true);
+
+    componente.guardar();
+    expect(guardarProgramacionPedagogia).toHaveBeenCalledOnce();
+
+    respuesta.next({ success: true, msg: 'Programación creada.' });
+    respuesta.complete();
+    fixture.detectChanges();
+
+    expect(componente.formulario.getRawValue()).toEqual({
+      duracion: '',
+      fecha: '',
+      hora: '',
+      pedagogiaId: '',
+      cupo: null,
+      capacitadorId: '',
+      modalidad: '',
+      lugar: '',
+      observaciones: '',
+    });
+    expect(componente.horasDisponibles()).toEqual([]);
+    expect(componente.formularioEnviado()).toBe(false);
+    expect(componente.guardando()).toBe(false);
   });
 
   it('no guarda cuando faltan campos requeridos', () => {

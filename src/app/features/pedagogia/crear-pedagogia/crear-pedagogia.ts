@@ -8,13 +8,31 @@ import {
   CrearPedagogiaPayload,
   PedagogiaService,
 } from '../../../core/services/pedagogia.service';
-import { ColumnaTabla, Table } from '../../../shared/components/table/table';
+import { Button } from '../../../shared/components/button/button';
+import { Etiqueta } from '../../../shared/components/etiqueta/etiqueta';
+import { PageHeader } from '../../../shared/components/header/header';
+import { InputText } from '../../../shared/components/input-text/input-text';
+import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
+import { Select } from '../../../shared/components/select/select';
+import { ColumnaTabla, OpcionFiltro, Table } from '../../../shared/components/table/table';
+import { Textarea } from '../../../shared/components/textarea/textarea';
 
 type Registro = Record<string, unknown>;
 
 @Component({
   selector: 'app-crear-pedagogia',
-  imports: [ReactiveFormsModule, RouterLink, Table],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    Button,
+    Etiqueta,
+    InputText,
+    ModalMensajeComponent,
+    PageHeader,
+    Select,
+    Table,
+    Textarea,
+  ],
   templateUrl: './crear-pedagogia.html',
 })
 export class CrearPedagogia implements OnInit {
@@ -28,15 +46,13 @@ export class CrearPedagogia implements OnInit {
   });
   readonly tipos = ['Pedagogía', 'Actividad Comunitaria'];
   readonly comportamientos = signal<ComportamientoContrario[]>([]);
+  private readonly filtrosActivos = signal({ descripcion: '' });
+  private readonly opcionesComportamiento = signal<OpcionFiltro[]>([]);
   readonly comportamientosFiltrados = computed(() => {
-    const termino = this.normalizar(this.busqueda());
-    return this.comportamientos().filter((comportamiento) =>
-      this.normalizar(comportamiento.descripcion).includes(termino),
+    const descripcion = this.filtrosActivos().descripcion.trim();
+    return this.comportamientos().filter(
+      (comportamiento) => !descripcion || comportamiento.descripcion === descripcion,
     );
-  });
-  readonly filasPagina = computed(() => {
-    const inicio = (this.page - 1) * this.pageSize;
-    return this.comportamientosFiltrados().slice(inicio, inicio + this.pageSize);
   });
   readonly columnas = computed<ColumnaTabla[]>(() => [
     { label: 'Seleccionar', campo: null, width: '8%', template: this.celdaSeleccion() },
@@ -44,11 +60,12 @@ export class CrearPedagogia implements OnInit {
       label: 'Comportamiento contrario',
       campo: 'descripcion',
       width: '92%',
-      activateFilter: false,
+      tipoFiltro: 'seleccion',
+      options: this.opcionesComportamiento(),
     },
   ]);
   readonly seleccionados = signal<Set<number>>(new Set());
-  readonly busqueda = signal('');
+  readonly totalSeleccionados = computed(() => this.seleccionados().size);
   readonly cargandoComportamientos = signal(false);
   readonly guardando = signal(false);
   readonly formularioEnviado = signal(false);
@@ -65,16 +82,35 @@ export class CrearPedagogia implements OnInit {
     this.cargarComportamientos();
   }
 
+  filasPagina(): ComportamientoContrario[] {
+    const inicio = (this.page - 1) * this.pageSize;
+    return this.comportamientosFiltrados().slice(inicio, inicio + this.pageSize);
+  }
+
   totalFiltrado(): number {
     return this.comportamientosFiltrados().length;
   }
 
-  onBusqueda(evento: Event): void {
-    this.busqueda.set((evento.target as HTMLInputElement).value);
-    this.page = 1;
+  actualizarNombre(valor: string): void {
+    this.formulario.controls.nombre.setValue(valor);
   }
 
-  onPaginacion(evento: { page: number; pageSize: number }): void {
+  actualizarDescripcion(valor: string): void {
+    this.formulario.controls.descripcion.setValue(valor);
+  }
+
+  actualizarTipo(valor: string): void {
+    this.formulario.controls.tipo.setValue(valor);
+  }
+
+  cerrarResultado(): void {
+    this.resultado.set(null);
+  }
+
+  onPaginacion(evento: { filter: Record<string, string>; page: number; pageSize: number }): void {
+    this.filtrosActivos.set({
+      descripcion: evento.filter['descripcion'] ?? '',
+    });
     this.page = evento.page;
     this.pageSize = evento.pageSize;
   }
@@ -171,6 +207,7 @@ export class CrearPedagogia implements OnInit {
           return;
         }
         this.comportamientos.set(resultado.comportamientos);
+        this.sincronizarOpcionesFiltro(resultado.comportamientos);
       },
       error: (error: unknown) => {
         this.cargandoComportamientos.set(false);
@@ -189,9 +226,10 @@ export class CrearPedagogia implements OnInit {
     });
   }
 
-  private extraerComportamientos(
-    respuesta: unknown,
-  ): { comportamientos: ComportamientoContrario[]; error: string | null } {
+  private extraerComportamientos(respuesta: unknown): {
+    comportamientos: ComportamientoContrario[];
+    error: string | null;
+  } {
     const registro = this.aRegistro(respuesta);
     if (registro?.['success'] === false) {
       return {
@@ -220,11 +258,7 @@ export class CrearPedagogia implements OnInit {
       const fila = this.aRegistro(item);
       const id = fila?.['id'];
       const descripcion = fila?.['descripcion'];
-      if (
-        typeof id !== 'number' ||
-        !Number.isSafeInteger(id) ||
-        typeof descripcion !== 'string'
-      ) {
+      if (typeof id !== 'number' || !Number.isSafeInteger(id) || typeof descripcion !== 'string') {
         return {
           comportamientos: [],
           error: 'El servicio devolvió un comportamiento contrario inválido.',
@@ -236,18 +270,22 @@ export class CrearPedagogia implements OnInit {
     return { comportamientos, error: null };
   }
 
-  private normalizar(valor: string): string {
-    return valor
-      .trim()
-      .toLocaleLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
+  private sincronizarOpcionesFiltro(comportamientos: ComportamientoContrario[]): void {
+    const descripciones = [
+      ...new Set(
+        comportamientos
+          .map((comportamiento) => comportamiento.descripcion)
+          .filter((descripcion) => descripcion.trim() !== ''),
+      ),
+    ].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+    this.opcionesComportamiento.set(
+      descripciones.map((descripcion) => ({ label: descripcion, value: descripcion })),
+    );
   }
 
   private aRegistro(valor: unknown): Registro | null {
-    return valor && typeof valor === 'object' && !Array.isArray(valor)
-      ? (valor as Registro)
-      : null;
+    return valor && typeof valor === 'object' && !Array.isArray(valor) ? (valor as Registro) : null;
   }
 
   private textoError(valor: unknown): string | null {

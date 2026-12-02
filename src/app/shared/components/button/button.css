@@ -107,3 +107,9 @@ app-button:has(.ssj-boton--bloque) {
   padding: 0.25rem 0.875rem;
   font-size: 0.9375rem;
 }
+
+.ssj-boton--solo-icono {
+  min-width: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 1rem;
+}
