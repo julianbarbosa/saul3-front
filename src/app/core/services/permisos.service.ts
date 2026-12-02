@@ -32,9 +32,7 @@ export class PermisosService {
     if (!codigo?.trim()) {
       return false;
     }
-    const tienePermiso = this.permisosSet().has(codigo.trim());
-    console.log(codigo.trim() + '= '+tienePermiso);
-    return tienePermiso;
+    return this.permisosSet().has(codigo.trim());
   }
 
   tieneAlguno(codigos: readonly string[]): boolean {

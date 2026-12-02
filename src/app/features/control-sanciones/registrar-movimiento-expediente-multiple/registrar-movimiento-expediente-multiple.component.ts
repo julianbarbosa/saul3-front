@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -41,9 +40,7 @@ export type ExpedienteFilaVista = ExpedienteListadoItem & {
 
 @Component({
   selector: 'app-registrar-movimiento-expediente-multiple',
-  standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     PageHeader,
     ModalMensajeComponent,

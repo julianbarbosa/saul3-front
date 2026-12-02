@@ -6,7 +6,6 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
  */
 @Component({
   selector: 'app-page-header',
-  standalone: true,
   imports: [],
   templateUrl: './header.html',
   styleUrl: './header.css',

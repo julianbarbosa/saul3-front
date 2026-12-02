@@ -10,22 +10,24 @@ export interface Barrio {
   codigo: string;
 }
 
+export interface Comuna {
+  idcomuna: number;
+  codigo: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CatastroService {
   private http = inject(HttpClient);
 
   getBarrios(): Observable<Barrio[]> {
-    const data = this.http
+    return this.http
       .get<ResponseI>(`${environment.SAUL3_API_URL}/catastro/barrio`)
       .pipe(map((r) => (r?.success && Array.isArray(r.data) ? (r.data as Barrio[]) : [])));
-      console.log(data);
-      return data;
   }
 
- 
-  getComunas(): Observable<any> {
+  getComunas(): Observable<Comuna[]> {
     return this.http
-        .get<any>(`${environment.SAUL3_API_URL}/catastro/comuna`)
-        .pipe(map((r) => r.data));
+      .get<ResponseI>(`${environment.SAUL3_API_URL}/catastro/comuna`)
+      .pipe(map((r) => (r?.success && Array.isArray(r.data) ? (r.data as Comuna[]) : [])));
   }
 }

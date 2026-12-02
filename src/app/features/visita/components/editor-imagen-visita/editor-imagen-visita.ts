@@ -5,7 +5,6 @@ import {
   computed,
   DestroyRef,
   ElementRef,
-  HostListener,
   inject,
   input,
   output,
@@ -62,6 +61,7 @@ const COLOR_VALIDO = /^#[0-9a-f]{6}$/i;
   templateUrl: './editor-imagen-visita.html',
   styleUrl: './editor-imagen-visita.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.delete)': 'alPresionarSuprimir()' },
 })
 export class EditorImagenVisita {
   /** Imagen a editar: un archivo recién seleccionado o la imagen guardada descargada como Blob. */
@@ -178,13 +178,20 @@ export class EditorImagenVisita {
 
   agregarLinea(): void {
     this.agregarObjeto(
-      new Line([0, 0, 160, 0], { stroke: this.color(), strokeWidth: GROSOR_TRAZO, strokeUniform: true }),
+      new Line([0, 0, 160, 0], {
+        stroke: this.color(),
+        strokeWidth: GROSOR_TRAZO,
+        strokeUniform: true,
+      }),
     );
   }
 
   agregarFlecha(): void {
     const largo = 160;
-    const linea = new Line([0, 0, largo - 14, 0], { stroke: this.color(), strokeWidth: GROSOR_TRAZO });
+    const linea = new Line([0, 0, largo - 14, 0], {
+      stroke: this.color(),
+      strokeWidth: GROSOR_TRAZO,
+    });
     const punta = new Triangle({
       width: 18,
       height: 18,
@@ -261,7 +268,6 @@ export class EditorImagenVisita {
   }
 
   /** Supr elimina la selección, salvo mientras se escribe en un texto. */
-  @HostListener('document:keydown.delete')
   protected alPresionarSuprimir(): void {
     const activo = this.canvas?.getActiveObject();
     if (activo instanceof IText && activo.isEditing) {
@@ -364,7 +370,8 @@ export class EditorImagenVisita {
       const primera = objeto.getObjects()[0];
       return primera ? this.colorDe(primera) : null;
     }
-    const valor = objeto instanceof IText || objeto instanceof Triangle ? objeto.fill : objeto.stroke;
+    const valor =
+      objeto instanceof IText || objeto instanceof Triangle ? objeto.fill : objeto.stroke;
     return typeof valor === 'string' ? valor : null;
   }
 
@@ -382,7 +389,10 @@ export class EditorImagenVisita {
 
     const escala = Math.min(1, this.anchoDisponible() / anchoReal);
 
-    canvas.setDimensions({ width: Math.round(anchoReal * escala), height: Math.round(altoReal * escala) });
+    canvas.setDimensions({
+      width: Math.round(anchoReal * escala),
+      height: Math.round(altoReal * escala),
+    });
     imagen.set({ scaleX: escala, scaleY: escala, originX: 'center', originY: 'center' });
     canvas.centerObject(imagen);
     imagen.setCoords();

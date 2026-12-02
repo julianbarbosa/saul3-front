@@ -86,12 +86,11 @@ export class CreaObjecionComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (resp) => {
-          const r = resp as any;
-          const puede = r?.success === true || r?.puede === true || r?.data === true;
+          const puede = resp?.success === true;
           this.puedeObjetar.set(puede);
           if (!puede) {
             this.mensajeNoPuedeObjetar.set(
-              r?.msg || r?.message || 'No puede realizar una objeción en este momento.',
+              resp?.msg || resp?.message || 'No puede realizar una objeción en este momento.',
             );
           }
           this.cargando.set(false);
@@ -153,13 +152,12 @@ export class CreaObjecionComponent implements OnInit {
       )
       .subscribe({
         next: (resp) => {
-          const r = resp as any;
-          if (r?.success === false) {
+          if (resp?.success === false) {
             this.errorEnvio.set(true);
-            this.mensajeErrorEnvio.set(r?.msg || 'No se pudo registrar la objeción.');
+            this.mensajeErrorEnvio.set(resp.msg || 'No se pudo registrar la objeción.');
             return;
           }
-          this.idObjecionCreada.set(r?.idObjecion ?? r?.data?.id ?? r?.id ?? null);
+          this.idObjecionCreada.set(resp?.idObjecion ?? null);
           this.objecionExitosa.set(true);
         },
         error: (err) => {

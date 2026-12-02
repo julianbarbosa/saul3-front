@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, SecurityContext } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  SecurityContext,
+} from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 import { FormViewerField } from './form-viewer-field';
@@ -11,7 +18,6 @@ import {
 
 @Component({
   selector: 'app-form-viewer',
-  standalone: true,
   imports: [],
   templateUrl: './form-viewer.html',
   styleUrl: './form-viewer.css',

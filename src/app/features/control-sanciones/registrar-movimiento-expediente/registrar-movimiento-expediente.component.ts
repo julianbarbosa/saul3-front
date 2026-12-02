@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -64,9 +63,7 @@ interface HistorialTrasladoFila {
 
 @Component({
   selector: 'app-registrar-movimiento-expediente',
-  standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     HasPermissionDirective,
     PageHeader,

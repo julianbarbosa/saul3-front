@@ -5,6 +5,11 @@ import { environment } from '../../../environments/environment';
 import { HTTP_SKIP_LOADING } from '../interceptors/http-loading.interceptor';
 import { ResponseI } from '../interfaces/response.interface';
 
+/** Respuesta de `comparendo/pedagogiacomparendo` cuando la inscripción se registra. */
+export interface RespuestaInscripcionPedagogia extends Omit<ResponseI, 'message' | 'data'> {
+  id?: number;
+}
+
 export interface ProgramacionPedagogia {
   idProgramacionPedagogia: number;
   idpedagogia: number;
@@ -104,9 +109,7 @@ export class PedagogiaService {
     return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/pedagogia/inicial`);
   }
 
-  guardarProgramacionPedagogia(
-    payload: CrearProgramacionPedagogiaPayload,
-  ): Observable<ResponseI> {
+  guardarProgramacionPedagogia(payload: CrearProgramacionPedagogiaPayload): Observable<ResponseI> {
     return this.http.post<ResponseI>(
       `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`,
       payload,
@@ -127,7 +130,9 @@ export class PedagogiaService {
   }
 
   listarProgramacionesPedagogia(): Observable<ResponseI> {
-    return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`);
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`,
+    );
   }
 
   listarAsistentesProgramacion(idProgramacion: number | string): Observable<ResponseI> {
@@ -154,7 +159,10 @@ export class PedagogiaService {
     );
   }
 
-  getProgramacionPedagogia(numeroComparendo: string, identificacion: string): Observable<ResponseI> {
+  getProgramacionPedagogia(
+    numeroComparendo: string,
+    identificacion: string,
+  ): Observable<ResponseI> {
     const numero = encodeURIComponent(numeroComparendo.trim());
     const doc = encodeURIComponent(identificacion.trim());
     // Spinner propio en lista-pedagogia; evita CD cruzado con el overlay global (NG0100).
@@ -169,12 +177,12 @@ export class PedagogiaService {
     idComparendo: number,
     idProgramacionPedagogia: number,
     contacto?: string,
-  ): Observable<ResponseI> {
+  ): Observable<RespuestaInscripcionPedagogia> {
     const url = contacto
       ? `${environment.SAUL3_API_URL}/comparendo/pedagogiacomparendo/${identificacion}/${idComparendo}/${idProgramacionPedagogia}/${contacto}`
       : `${environment.SAUL3_API_URL}/comparendo/pedagogiacomparendo/${identificacion}/${idComparendo}/${idProgramacionPedagogia}`;
 
-    return this.http.get<ResponseI>(url);
+    return this.http.get<RespuestaInscripcionPedagogia>(url);
   }
 
   certificadoInscripcionPedagogia(id: number): Observable<Blob> {

@@ -3,7 +3,6 @@ import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-main',
-  standalone: true,
   templateUrl: './main.html',
   styleUrl: './main.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

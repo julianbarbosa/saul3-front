@@ -85,7 +85,7 @@ export interface ColumnaTabla {
    * Plantilla propia para la celda (botones, enlaces). Recibe la fila como `$implicit`.
    * Si viene, tiene prioridad sobre `toHtml` y el texto plano.
    */
-  template?: TemplateRef<{ $implicit: any }>;
+  template?: TemplateRef<{ $implicit: unknown }>;
   /** La cabecera se puede pulsar para ordenar por `campo` (el orden lo hace quien consulta). */
   sortable?: boolean;
   /**

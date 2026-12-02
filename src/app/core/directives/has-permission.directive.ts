@@ -1,11 +1,4 @@
-import {
-  Directive,
-  effect,
-  inject,
-  input,
-  TemplateRef,
-  ViewContainerRef,
-} from '@angular/core';
+import { Directive, effect, inject, input, TemplateRef, ViewContainerRef } from '@angular/core';
 
 import { PermisosService } from '../services/permisos.service';
 
@@ -16,7 +9,6 @@ import { PermisosService } from '../services/permisos.service';
  */
 @Directive({
   selector: '[hasPermission]',
-  standalone: true,
 })
 export class HasPermissionDirective {
   private readonly templateRef = inject(TemplateRef<unknown>);

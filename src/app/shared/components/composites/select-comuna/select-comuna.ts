@@ -34,7 +34,7 @@ export class SelectComuna {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((lista) => {
         this.comunas.set(
-          lista.map((c: any) => ({
+          lista.map((c) => ({
             value: String(c.idcomuna),
             label: c.codigo,
           })),

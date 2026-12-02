@@ -1,19 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { HttpLoadingService } from '../../services/http-loading.service';
 
 @Component({
   selector: 'app-http-loading-overlay',
-  standalone: true,
-  imports: [CommonModule],
   template: `
     @if (httpLoading.visible()) {
-      <div
-        class="http-loading-overlay"
-        role="alert"
-        aria-live="polite"
-        aria-busy="true">
-          <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
+      <div class="http-loading-overlay" role="alert" aria-live="polite" aria-busy="true">
+        <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
       </div>
     }
   `,

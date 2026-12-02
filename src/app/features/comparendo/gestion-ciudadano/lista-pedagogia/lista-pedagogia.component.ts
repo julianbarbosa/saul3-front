@@ -305,9 +305,8 @@ export class ListaPedagogiaComponent implements OnInit {
       )
       .subscribe({
         next: (resp) => {
-          const r = resp as any;
-          if (r?.success === false) {
-            const msg: string = r?.msg || '';
+          if (resp?.success === false) {
+            const msg = resp.msg || '';
             if (msg.toLowerCase().includes('activa')) {
               this.yaInscrito.set(true);
               this.confirmandoInscripcion.set(false);
@@ -317,7 +316,7 @@ export class ListaPedagogiaComponent implements OnInit {
             }
             return;
           }
-          this.pedagogiaId.set((r?.id ?? r?.data?.id)?.toString() || '');
+          this.pedagogiaId.set(resp?.id?.toString() ?? '');
           this.fechaInscripcion.set(new Date());
           this.confirmandoInscripcion.set(false);
           this.inscripcionExitosa.set(true);

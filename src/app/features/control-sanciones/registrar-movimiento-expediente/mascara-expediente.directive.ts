@@ -1,4 +1,4 @@
-import { AfterViewInit, Directive, ElementRef, HostListener, Injector, inject } from '@angular/core';
+import { AfterViewInit, Directive, ElementRef, Injector, inject } from '@angular/core';
 import { NgControl } from '@angular/forms';
 import {
   esDigitoFamiliaExpedientePermitido,
@@ -44,7 +44,14 @@ function posicionTrasDigitosCuerpo(formateado: string, digitosCuerpoDeseados: nu
 
 @Directive({
   selector: 'input[appMascaraExpediente]',
-  standalone: true,
+  host: {
+    '(paste)': 'alPegar($event)',
+    '(input)': 'alEscribir()',
+    '(keydown)': 'alPulsarTecla($event)',
+    '(click)': 'ajustarCursor()',
+    '(keyup)': 'ajustarCursor()',
+    '(focus)': 'ajustarCursor()',
+  },
 })
 export class MascaraExpedienteDirective implements AfterViewInit {
   private readonly el = inject(ElementRef<HTMLInputElement>);
@@ -56,7 +63,6 @@ export class MascaraExpedienteDirective implements AfterViewInit {
     setTimeout(() => this.aplicar(this.el.nativeElement.value, null));
   }
 
-  @HostListener('paste', ['$event'])
   alPegar(event: ClipboardEvent): void {
     const pegado = (event.clipboardData?.getData('text') ?? '').trim();
     if (!pegado.startsWith(PREFIJO_EXPEDIENTE)) {
@@ -74,13 +80,11 @@ export class MascaraExpedienteDirective implements AfterViewInit {
     this.aplicar(combinado, null);
   }
 
-  @HostListener('input')
   alEscribir(): void {
     const input = this.el.nativeElement;
     this.aplicar(input.value, input.selectionStart);
   }
 
-  @HostListener('keydown', ['$event'])
   alPulsarTecla(event: KeyboardEvent): void {
     const input = this.el.nativeElement;
     const start = input.selectionStart ?? 0;
@@ -132,7 +136,9 @@ export class MascaraExpedienteDirective implements AfterViewInit {
     }
 
     if (/^\d$/.test(event.key)) {
-      const digitosAntesDelCursor = digitosTrasPrefijo(input.value.slice(0, Math.max(start, limite))).length;
+      const digitosAntesDelCursor = digitosTrasPrefijo(
+        input.value.slice(0, Math.max(start, limite)),
+      ).length;
       if (digitosAntesDelCursor === 0 && !esDigitoFamiliaExpedientePermitido(event.key)) {
         event.preventDefault();
         return;
@@ -145,9 +151,6 @@ export class MascaraExpedienteDirective implements AfterViewInit {
     }
   }
 
-  @HostListener('click')
-  @HostListener('keyup')
-  @HostListener('focus')
   ajustarCursor(): void {
     const input = this.el.nativeElement;
     const start = input.selectionStart ?? 0;
@@ -179,7 +182,10 @@ export class MascaraExpedienteDirective implements AfterViewInit {
     let pos =
       cursorOrigen == null
         ? formateado.length
-        : Math.max(PREFIJO_EXPEDIENTE.length, posicionTrasDigitosCuerpo(formateado, digitosCuerpoAntes));
+        : Math.max(
+            PREFIJO_EXPEDIENTE.length,
+            posicionTrasDigitosCuerpo(formateado, digitosCuerpoAntes),
+          );
     if (pos === formateado.length - 1 && formateado.endsWith('-')) {
       pos = formateado.length;
     }

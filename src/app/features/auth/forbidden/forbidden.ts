@@ -5,7 +5,6 @@ import { Footer } from '../../../core/footer/footer';
 
 @Component({
   selector: 'app-forbidden',
-  standalone: true,
   imports: [Header, Footer, RouterLink],
   template: `
     <app-header></app-header>
