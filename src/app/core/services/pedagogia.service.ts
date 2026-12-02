@@ -83,17 +83,15 @@ export interface FechaPedagogia {
 }
 
 export interface CrearProgramacionPedagogiaPayload {
+  cupo: number;
+  pedagogia: { id: number };
+  responsable: { id: number };
   duracion: number;
   fechaCita: { fecha: string };
-  horaCita: { hora: Date };
-  pedagogia: CatalogoPedagogia;
-  cupo: number;
-  responsable: CapacitadorPedagogia;
-  modalidad: 'presencial' | 'virtual';
+  fechaInicialISO: string;
+  modalidad: 'Presencial' | 'Virtual';
   lugar: string;
   observaciones: string;
-  fechaInicialISO: string;
-  fechaFinalISO: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -104,11 +102,27 @@ export class PedagogiaService {
     return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/pedagogia/inicial`);
   }
 
-  guardarProgramacionPedagogia(
-    payload: CrearProgramacionPedagogiaPayload,
-  ): Observable<ResponseI> {
+  obtenerDetalleProgramacionPedagogia(idProgramacion: number | string): Observable<ResponseI> {
+    const id = encodeURIComponent(String(idProgramacion));
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia/${id}`,
+    );
+  }
+
+  guardarProgramacionPedagogia(payload: CrearProgramacionPedagogiaPayload): Observable<ResponseI> {
     return this.http.post<ResponseI>(
       `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`,
+      payload,
+    );
+  }
+
+  actualizarProgramacionPedagogia(
+    idProgramacion: number | string,
+    payload: CrearProgramacionPedagogiaPayload,
+  ): Observable<ResponseI> {
+    const id = encodeURIComponent(String(idProgramacion));
+    return this.http.put<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia/${id}`,
       payload,
     );
   }
@@ -127,7 +141,9 @@ export class PedagogiaService {
   }
 
   listarProgramacionesPedagogia(): Observable<ResponseI> {
-    return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`);
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`,
+    );
   }
 
   listarAsistentesProgramacion(idProgramacion: number | string): Observable<ResponseI> {
@@ -154,7 +170,10 @@ export class PedagogiaService {
     );
   }
 
-  getProgramacionPedagogia(numeroComparendo: string, identificacion: string): Observable<ResponseI> {
+  getProgramacionPedagogia(
+    numeroComparendo: string,
+    identificacion: string,
+  ): Observable<ResponseI> {
     const numero = encodeURIComponent(numeroComparendo.trim());
     const doc = encodeURIComponent(identificacion.trim());
     // Spinner propio en lista-pedagogia; evita CD cruzado con el overlay global (NG0100).

@@ -15,6 +15,11 @@ export class Button {
   @Input() variante: 'primario' | 'exito' | 'peligro' = 'primario';
   /** «Middle button»: ocupa todo el ancho disponible. */
   @Input() bloque = false;
+  @Input() icono: string | null = null;
+  @Input() title: string | null = null;
+  @Input() ariaLabel: string | null = null;
+  @Input() soloIcono = false;
+  @Input() compacto = false;
 
   @Output() clicked = new EventEmitter<void>();
 

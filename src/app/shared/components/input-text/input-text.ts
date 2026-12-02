@@ -25,6 +25,8 @@ export class InputText extends ValidacionCampo {
   @Input() step: string | null = null;
   /** Atributo nativo `min` (p. ej. `type="date"` o `number`). */
   @Input() min: string | null = null;
+  /** Atributo nativo `max` para límites de fecha o número. */
+  @Input() max: string | null = null;
   @Output() valueChange = new EventEmitter<string>();
   @Output() blurred = new EventEmitter<void>();
   /** Evento `change` nativo: en `type="time"` es cuando SAUL guarda (ng-change). */

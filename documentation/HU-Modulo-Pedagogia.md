@@ -1,6 +1,6 @@
 # Historias de Usuario — Módulo de Pedagogía
 
-**Alcance:** cuatro HU independientes: crear pedagogía, programar jornada, consultar programaciones y registrar/imprimir asistencia. Administración de tipos, calendario, agregar asistentes manualmente y editar programación quedan pendientes de definición.
+**Alcance:** cuatro HU: crear, programar y consultar/editar pedagogías, y registrar asistencia. Tipos, calendario y asistentes manuales pendientes.
 
 ## Ficha consolidada
 
@@ -11,13 +11,13 @@
 | Flujo | Menú Pedagogía → crear o programar → consultar listado → abrir asistentes → marcar, confirmar e imprimir. |
 | Rutas | Crear `/gestion-acceso-justicia/pedagogia/crear`; programar `/gestion-acceso-justicia/pedagogia/programar`; listar `/gestion-acceso-justicia/pedagogia/listar`; asistencia `/gestion-acceso-justicia/comparendo/pedagogia/{id}/asistencia`. |
 | Precondición común | Sesión autenticada y autorización por operación; permiso visible en menú: `pedagogia_programar`. Para asistencia, programación existente y acceso autorizado al ID. |
-| Integraciones | `GET /api/controlpolicivo/comportamientocontrario`; `POST /api/controlpolicivo/pedagogia`; `GET /api/pedagogia/inicial`; `GET /api/controlpolicivo/programacionpedagogia`; `POST /api/controlpolicivo/programacionpedagogia` [SUPUESTO]; `GET /api/controlpolicivo/registrarasistenciapedagogia/{id}`; `POST /api/controlpolicivo/asistentesprogramacionpedagogia`; `GET /api/programacion-pedagogia/{id}/imprimir-asistencia`. |
+| Integraciones | `GET /api/controlpolicivo/comportamientocontrario`; `POST /api/controlpolicivo/pedagogia`; `GET /api/pedagogia/inicial`; `GET`/`POST /api/controlpolicivo/programacionpedagogia`; `GET /api/controlpolicivo/registrarasistenciapedagogia/{id}`; `POST /api/controlpolicivo/asistentesprogramacionpedagogia`; `GET /api/programacion-pedagogia/{id}/imprimir-asistencia`. |
 | Material | HTML/controlador AngularJS y payloads JSON compartidos; capturas de las tablas; implementación existente del módulo. Versión Angular destino: confirmar con Dev. |
 
 ### Supuestos y datos por confirmar
 
 - [SUPUESTO] `GET /api/pedagogia/inicial` solo carga capacitadores, pedagogías y fechas. Las horas se generan cada 10 minutos desde 08:00 hasta el último inicio que permite terminar a las 20:00; el código original tiene desactivada la consulta de eventos.
-- [SUPUESTO] La creación de programación usa `POST /api/controlpolicivo/programacionpedagogia`, inferido de `ProgramacionPedagogia.save` y del endpoint de listado; confirmar método, URL y payload con backend.
+- Backend confirma `POST /api/controlpolicivo/programacionpedagogia`: cupo entero 0–50, fecha ISO con offset `-05:00` y permiso `pedagogia_crear_programacion`.
 - [SUPUESTO] Tipos de creación: “Pedagogía” y “Actividad Comunitaria” según el HTML original. El ejemplo de payload contiene “Comparendo”; confirmar catálogo válido.
 - Longitudes, límites de rendimiento, clasificación oficial, retención y estado de asistencia ya registrada en una carga inicial no están especificados.
 - DoD general: objetivo de cobertura unitaria 80% [SUPUESTO; confirmar con el equipo].
@@ -199,8 +199,8 @@ Feature: Crear una pedagogía
 | RN-02 | Duraciones: 20/40/60/80/100 minutos. | HTML original |
 | RN-03 | Slots cada 10 minutos desde 08:00 hasta 20:00 menos duración; la consulta de eventos está comentada. | Controlador original |
 | RN-04 | Fecha, hora, pedagogía, cupo, capacitador, modalidad y lugar requeridos; observaciones opcionales. | HTML original |
-| RN-05 | Cupo máximo 100; mínimo 0 e integer [SUPUESTO]. | HTML original / confirmar |
-| RN-06 | Enviar objeto de programación con `fechaInicialISO` y `fechaFinalISO`. [SUPUESTO] POST `/api/controlpolicivo/programacionpedagogia`. | `ProgramacionPedagogia.save` + GET existente |
+| RN-05 | Cupo entero entre 0 y 50. | Validación backend |
+| RN-06 | POST `/api/controlpolicivo/programacionpedagogia` con cupo, IDs, duración, fecha, ISO, modalidad, lugar y observaciones. | Contrato backend |
 
 6. **Campos y datos**
 
@@ -209,12 +209,12 @@ Feature: Crear una pedagogía
 | Duración | Entero/minutos | Sí | Enumeración 20, 40, 60, 80, 100. |
 | Fecha/hora | Fecha y hora | Sí | Fecha del catálogo; hora generada en slots. |
 | Pedagogía | Objeto/ID | Sí | ID existente del catálogo. |
-| Cupo | Entero [SUPUESTO] | Sí | 0–100 [SUPUESTO]. |
+| Cupo | Entero | Sí | 0–50; backend también valida. |
 | Capacitador/responsable | Objeto/ID/nombre | Sí | ID del catálogo; nombre es dato personal. |
-| Modalidad | Enum | Sí | `presencial` o `virtual`. |
+| Modalidad | Enum | Sí | UI: `presencial`/`virtual`; JSON: `Presencial`/`Virtual`. |
 | Lugar | Texto/URL | Sí | No vacío; máximo y formato URL por definir. |
 | Observaciones | Texto | No | Máximo por definir; puede incluir datos personales. |
-| Inicio/fin ISO | Fecha-hora | Sí | Calcular según fecha, hora y duración; zona horaria por acordar. |
+| `fechaInicialISO` | Fecha-hora | Sí | Combinar fecha y hora seleccionadas con offset `-05:00`. |
 
 7. **Capacidades esenciales**
 
@@ -271,8 +271,8 @@ Feature: Programar una jornada
   Scenario: Guardar jornada válida
     Given todos los campos requeridos tienen valores válidos
     When selecciona "Crear Programación de Pedagogía"
-    Then se envía POST "/api/controlpolicivo/programacionpedagogia" [SUPUESTO]
-    And el body incluye fechaCita, horaCita, pedagogía, cupo, responsable, modalidad, lugar, observaciones y fechas ISO
+    Then se envía POST "/api/controlpolicivo/programacionpedagogia"
+    And el body sigue el contrato mínimo con cupo, IDs, duración, fecha, ISO "-05:00", modalidad, lugar y observaciones
     And se informa el resultado devuelto por la API
 
   @CA-04 @Negativo
@@ -283,7 +283,8 @@ Feature: Programar una jornada
     Examples:
       | duracion | cupo |
       | 30       | 20   |
-      | 60       | 101  |
+      | 60       | 51   |
+      | 60       | 30.5 |
       | 60       | -1   |
 
   @CA-05 @Error
@@ -294,13 +295,13 @@ Feature: Programar una jornada
 
   @CA-06 @Seguridad
   Scenario: Usuario sin permiso
-    Given la sesión carece de "pedagogia_programar"
+    Given la sesión carece de "pedagogia_crear_programacion"
     When abre la ruta o POST directamente
     Then el servidor deniega la solicitud y no crea programación
 
   @CA-07 @Seguridad
   Scenario: Manipular IDs/cupo
-    Given el POST contiene ID inexistente o cupo sobre 100
+    Given el POST contiene ID inexistente o cupo sobre 50
     When el servidor valida la solicitud
     Then rechaza el payload y no persiste datos inválidos
 ```
@@ -328,21 +329,21 @@ Feature: Programar una jornada
 - [ ] Auditoría, docs, demo y aceptación PO completos.
 
 **b) DoD específico**
-- [ ] Endpoint/payload real confirmado; slots y fechas ISO probados en zona horaria acordada.
+- [ ] Contrato del POST probado; cupos y fecha ISO `-05:00` verificados.
 - [ ] Probadas modalidades presencial/virtual y errores de API.
 
 13. **Notas para QA**
 
-- CA-01/02: catálogos, cinco duraciones y límites 08:00/20:00; CA-03/04: payload/ISO y valores inválidos.
+- CA-01/02: catálogos, cinco duraciones y límites 08:00/20:00; CA-03/04: payload mínimo, ISO `-05:00`, cupo 0–50 e inválidos.
 - CA-05/06/07: GET/POST 401/422/500/timeout, permiso y alteración de IDs/cupo.
 
 14. **Preguntas para refinamiento y supuestos**
 
 | # | Pregunta o supuesto | Dirigida a |
 |---|---|---|
-| 1 | Confirmar método, URL y payload de `ProgramacionPedagogia.save`. | Dev |
+| 1 | Menú frontend usa `pedagogia_programar`, pero POST requiere `pedagogia_crear_programacion`; confirmar alineación de permisos. | PO / CISO |
 | 2 | ¿Se bloquean horarios por eventos existentes? El controlador compartido deja esa consulta desactivada. | PO / Dev |
-| 3 | Definir zona horaria, cupo mínimo, si acepta 0/decimales y máximo de textos. | PO / Dev |
+| 3 | Definir longitudes máximas y confirmar horarios contra programaciones existentes. | PO / Dev |
 | 4 | ¿Capacitadores incluyen dirección? Definir métricas de rendimiento. | PO / Dev |
 
 ---
@@ -351,14 +352,13 @@ Feature: Programar una jornada
 
 0. **Aplicabilidad normativa**
 
-- IA: No; listado y paginación sin decisión automática.
-- Privacidad/publicación: posible nombre de usuario; Ley 1581/2012, Decreto 1377/2013, ISO/IEC 27701, ASVS V14; clasificar conforme Ley 1712/2014.
-- Acceso y API: Sí; autorización por recurso, validar ID y salida segura (ASVS V1-V4, V6-V8, V12-V13; [VERIFICAR]).
-- Siempre: errores/auditoría seguros (ASVS V16, ISO/IEC 27002, NIST SSDF).
+- IA: No. Privacidad: usuario/lugar; aplicar Ley 1581/2012, Decreto 1377/2013 e ISO/IEC 27701; clasificar bajo Ley 1712/2014.
+- Acceso/API: autorización por recurso, validar ID y salida segura (ASVS V1-V4, V6-V8, V12-V14; [VERIFICAR]).
+- Siempre: errores y auditoría seguros (ASVS V16, ISO/IEC 27002, NIST SSDF).
 
 1. **Title**: `CP : Consultar las programaciones pedagógicas`
 
-2. **Descripción**: Como funcionario autorizado, Quiero consultar el listado de programaciones, Para identificar jornadas y abrir el registro de asistencia de una programación.
+2. **Descripción**: Como funcionario autorizado, Quiero consultar y editar programaciones, Para gestionar jornadas y abrir el registro de asistencia.
 
 3. **Prioridad**: Must — punto de acceso a jornadas y asistentes.
 
@@ -368,43 +368,40 @@ Feature: Programar una jornada
 
 | ID | Regla | Fuente |
 |---|---|---|
-| RN-01 | Consultar `GET /api/controlpolicivo/programacionpedagogia`. | Endpoint PO |
-| RN-02 | Mostrar Acciones, ID, fecha, hora, cupo, cupo usado, pedagogía, lugar, creado y usuario. | JSON de ejemplo |
-| RN-03 | Paginación local: 10 inicial; opciones 10/20/50. | Interfaz actual |
-| RN-04 | Registrar asistencia abre nueva pestaña con el ID de la fila. Agregar asistente/Editar son visuales y fuera de alcance. | Acuerdo previo |
+| RN-01 | Consultar `GET /api/controlpolicivo/programacionpedagogia`; mostrar campos disponibles. | Endpoint/JSON |
+| RN-02 | Paginación local: 10 inicial; opciones 10/20/50. | Interfaz |
+| RN-03 | Asistencia abre pestaña nueva. Editar carga detalle con GET, muestra modal y guarda con `PUT /api/controlpolicivo/programacionpedagogia/{id}`. Agregar asistente: visual. | Acuerdo previo |
 
 6. **Campos y datos**
 
 | Campo | Tipo | Obligatorio | Validación / clasificación |
 |---|---|---|---|
 | ID | Entero | Sí | Identificador de programación; no autoriza por sí solo acceso. |
-| Fecha, hora, cupo, cupo usado | Fecha/hora/enteros | Según API | Mostrar valores recibidos. |
-| Pedagogía, lugar | Texto | Según API | Escapar contenido; clasificación de lugar por definir. |
-| Creado | Fecha/hora | Según API | Mostrar valor recibido. |
-| Usuario | Texto | Según API | Dato personal; no mostrar ID interno. |
+| Fecha, hora, cupo, cupo usado | Fecha/hora/enteros | Según API | Mostrar respuesta. |
+| Pedagogía, lugar, creado | Texto/fecha | Según API | Escapar; clasificar lugar. |
+| Usuario | Texto | Según API | Dato personal; no exponer ID interno. |
+| Edición | Cupo, IDs de pedagogía/responsable, duración, fecha/hora, modalidad, lugar, observaciones | Según API | Precargar desde fila y validar antes del PUT. |
 
 7. **Capacidades esenciales**
 
 | Capacidad mínima | Justificación |
 |---|---|
-| Consultar con estados carga, vacío y error distintos. | Evitar confundir falla con ausencia de registros. |
-| Presentar campos y paginar. | Revisar jornadas. |
-| Abrir asistencia con el ID de fila en pestaña nueva. | Conservar contexto. |
+| Estados carga/vacío/error, campos y paginación. | Consultar jornadas. |
+| Abrir asistencia en nueva pestaña y editar en modal precargado; cargar catálogos al abrir. | Conservar contexto y actualizar. |
 
 8. **Diagrama de flujo**
 
 ```mermaid
 flowchart TD
-  A[Entrar a Listar Pedagogía] --> B{Autorizado}
+  A[Entrar] --> B{Autorizado}
   B -- No --> X[Denegar]
-  B -- Sí --> C[GET programacionpedagogia]
+  B -- Sí --> C[GET listado]
   C --> D{Respuesta válida}
   D -- No --> E[Mostrar error]
-  D -- Sí --> F{Hay filas}
-  F -- No --> G[Mostrar vacío]
-  F -- Sí --> H[Tabla paginada]
-  H --> I[Registrar asistencia]
-  I --> J[Abrir ruta con ID]
+  D -- Sí --> F[Tabla paginada o vacío]
+  F --> G[Asistencia: abrir ruta]
+  F --> H[Editar: modal y catálogos]
+  H --> I[Precargar fila y PUT por ID]
 ```
 
 9. **Criterios de aceptación**
@@ -413,54 +410,59 @@ flowchart TD
 Feature: Consultar programaciones
   Background:
     Given la ruta es "/gestion-acceso-justicia/pedagogia/listar"
-    And el menú es "Medida Correctiva Pedagogía > Listar Pedagogía"
-    And el permiso administrativo se evalúa en cada solicitud
+    And se evalúa autorización administrativa
 
   @CA-01 @HappyPath
   Scenario: Mostrar listado
-    Given la persona autenticada tiene permiso y la API devuelve programación 4388
+    Given la API autorizada devuelve la programación 4388
     When abre el listado
-    Then se muestran los campos disponibles del JSON y sus valores
-    And el texto de API no se interpreta como HTML
+    Then se muestran campos disponibles y el texto no se interpreta como HTML
 
   @CA-02 @HappyPath
   Scenario: Paginación
     Given la API devuelve más filas que el tamaño de página
-    When avanza una página
-    Then se presentan las siguientes filas sin duplicarlas
+    When avanza
+    Then ve las siguientes filas sin duplicarlas
 
   @CA-03 @HappyPath
   Scenario: Abrir asistencia
-    Given existe una fila con ID 4388
+    Given existe la fila 4388
     When selecciona "Registrar asistencia"
-    Then abre nueva pestaña en "/gestion-acceso-justicia/comparendo/pedagogia/4388/asistencia"
+    Then abre la ruta de asistencia en pestaña nueva
 
-  @CA-04 @Error
+  @CA-04 @HappyPath
+  Scenario: Editar programación
+    Given la fila 4388 contiene los datos de programación
+    When edita y guarda cambios válidos
+    Then el modal precargado envía PUT "/api/controlpolicivo/programacionpedagogia/4388"
+    And se refresca el listado
+
+  @CA-05 @Error
   Scenario: Falla la consulta
     Given la API responde 500 o timeout
-    When abre el listado
-    Then se muestra error distinto del estado vacío
-
-  @CA-05 @Seguridad
-  Scenario: Sin permiso
-    Given la persona no tiene "pedagogia_programar"
-    When consulta ruta o endpoint directamente
-    Then la solicitud es rechazada y no se entregan datos
+    When consulta
+    Then ve error, distinto de lista vacía
 
   @CA-06 @Seguridad
+  Scenario: Sin permiso
+    Given la persona no tiene "pedagogia_programar"
+    When consulta ruta o API
+    Then se deniega sin entregar datos
+
+  @CA-07 @Seguridad
   Scenario: Alterar ID de asistencia
-    Given modifica el ID de la URL a una programación ajena
-    When solicita sus asistentes
-    Then el servidor valida acceso al objeto y no entrega datos ajenos
+    Given cambia el ID por una programación ajena
+    When solicita asistentes
+    Then el servidor deniega el acceso al objeto ajeno
 ```
 
 10. **Requisitos de seguridad y privacidad**
 
 | ID | Requisito | Control | CA |
 |---|---|---|---|
-| RS-01 | Autorizar listado y cada recurso en backend; prevenir IDOR. | ASVS V8 [VERIFICAR] | CA-05, CA-06 |
-| RS-02 | Minimizar datos personales y escapar datos de API. | Ley 1581/2012, ISO/IEC 27701, ASVS V3/V14 | CA-01 |
-| RS-03 | No filtrar datos personales innecesarios en logs; auditar acceso y error. | ASVS V16; ISO/IEC 27002 | CA-04, CA-05 |
+| RS-01 | Autorizar listado/edición y recursos; prevenir IDOR. | ASVS V8 [VERIFICAR] | CA-06, CA-07 |
+| RS-02 | Minimizar datos personales y escapar respuesta API. | Ley 1581/2012, ISO/IEC 27701, ASVS V3/V14 | CA-01 |
+| RS-03 | Logs sin datos personales innecesarios; auditar acceso/error. | ASVS V16; ISO/IEC 27002 | CA-05, CA-06 |
 
 11. **Requisitos no funcionales**
 
@@ -476,13 +478,12 @@ Feature: Consultar programaciones
 - [ ] Auditoría, docs, demo y aceptación PO completos.
 
 **b) DoD específico**
-- [ ] Verificados campos de respuesta, lista vacía, errores y paginación.
-- [ ] Enlace usa ID de fila correcto y abre pestaña nueva.
+- [ ] Verificados respuesta, vacío/errores, paginación, enlace y edición (precarga, PUT, refresco).
 
 13. **Notas para QA**
 
-- CA-01/02/03: filas ficticias, texto especial, >10 filas y enlace correcto; CA-04: errores HTTP, timeout, respuesta inválida y lista vacía.
-- CA-05/06: probar permiso y IDs propio, ajeno e inexistente.
+- CA-01/02/03: datos ficticios, texto especial, paginación y enlace; CA-04: precarga, PUT y refresco.
+- CA-05/06/07: errores, permiso y acceso con IDs propio/ajeno/inexistente.
 
 14. **Preguntas para refinamiento y supuestos**
 
@@ -491,7 +492,7 @@ Feature: Consultar programaciones
 | 1 | ¿Qué permisos separan listar, programar y asistencia? | PO / CISO |
 | 2 | Clasificación de lugar y nombre de usuario; filtros adicionales requeridos. | PO / CISO |
 | 3 | Definir volumen máximo y tiempos de respuesta. | PO / Dev |
-| 4 | ¿Qué comportamiento tendrán Agregar asistente y Editar programación? | PO |
+| 4 | Confirmar permiso de edición y definir Agregar asistente. | PO / CISO |
 
 ---
 

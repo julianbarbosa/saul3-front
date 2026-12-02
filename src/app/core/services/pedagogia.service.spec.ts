@@ -31,25 +31,27 @@ describe('PedagogiaService', () => {
     });
   });
 
+  it('consulta el detalle de una programación por ID', () => {
+    service.obtenerDetalleProgramacionPedagogia(4388).subscribe();
+
+    const request = httpTesting.expectOne(
+      'http://localhost:8000/api/controlpolicivo/programacionpedagogia/4388',
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({ success: true, data: { id: 4388 } });
+  });
+
   it('guarda una programación de pedagogía', () => {
-    const fechaInicial = new Date(2026, 11, 10, 8, 0);
     const payload = {
+      cupo: 30,
+      pedagogia: { id: 15 },
+      responsable: { id: 7903 },
       duracion: 60,
       fechaCita: { fecha: '2026-12-10' },
-      horaCita: { hora: fechaInicial },
-      pedagogia: {
-        id: 1,
-        tipo: 'Pedagogía',
-        nombre: 'Cultura ciudadana',
-        descripcion: 'Jornada pedagógica',
-      },
-      cupo: 10,
-      responsable: { id: 7903, nombre: 'Pedro A Perez Muriel A' },
-      modalidad: 'presencial' as const,
-      lugar: 'Control a Construcciones HOLA',
-      observaciones: '',
-      fechaInicialISO: fechaInicial.toISOString(),
-      fechaFinalISO: new Date(fechaInicial.getTime() + 60 * 60_000).toISOString(),
+      fechaInicialISO: '2026-12-10T08:00:00-05:00',
+      modalidad: 'Presencial' as const,
+      lugar: 'Iglesia de La Ermita',
+      observaciones: 'Tener en cuenta documento de identidad',
     };
 
     service.guardarProgramacionPedagogia(payload).subscribe();
@@ -60,6 +62,29 @@ describe('PedagogiaService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(payload);
     request.flush({ success: true, message: 'Programación creada.', data: null });
+  });
+
+  it('actualiza una programación de pedagogía por ID', () => {
+    const payload = {
+      cupo: 20,
+      pedagogia: { id: 1 },
+      responsable: { id: 7903 },
+      duracion: 60,
+      fechaCita: { fecha: '2026-12-15' },
+      fechaInicialISO: '2026-12-15T09:00:00-05:00',
+      modalidad: 'Presencial' as const,
+      lugar: 'Iglesia de La Ermita',
+      observaciones: 'Tener en cuenta documento de identidad',
+    };
+
+    service.actualizarProgramacionPedagogia(4388, payload).subscribe();
+
+    const request = httpTesting.expectOne(
+      'http://localhost:8000/api/controlpolicivo/programacionpedagogia/4388',
+    );
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual(payload);
+    request.flush({ success: true, message: 'Programación actualizada.', data: null });
   });
 
   it('consulta los comportamientos contrarios', () => {
@@ -82,9 +107,7 @@ describe('PedagogiaService', () => {
 
     service.crearPedagogia(payload).subscribe();
 
-    const request = httpTesting.expectOne(
-      'http://localhost:8000/api/controlpolicivo/pedagogia',
-    );
+    const request = httpTesting.expectOne('http://localhost:8000/api/controlpolicivo/pedagogia');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(payload);
     request.flush({ success: true, message: 'OK', data: null });
