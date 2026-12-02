@@ -13,11 +13,31 @@ describe('InputText', () => {
 
     fixture = TestBed.createComponent(InputText);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('label', 'Campo');
     await fixture.whenStable();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('conserva lo escrito y lo reemplaza cuando el padre cambia value', async () => {
+    const emitidos: string[] = [];
+    component.valueChange.subscribe((valor) => emitidos.push(valor));
+    fixture.componentRef.setInput('value', 'inicial');
+    await fixture.whenStable();
+    const control: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    expect(control.value).toBe('inicial');
+
+    control.value = 'escrito';
+    control.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(emitidos).toEqual(['escrito']);
+    expect(control.value).toBe('escrito');
+
+    fixture.componentRef.setInput('value', 'desde el padre');
+    await fixture.whenStable();
+    expect(control.value).toBe('desde el padre');
   });
 
   describe('estados KIT UI SAUL3', () => {

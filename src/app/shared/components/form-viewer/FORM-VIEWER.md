@@ -101,7 +101,7 @@ En plantilla, sin parsear en TypeScript:
 <app-form-viewer [fieldsJson]="jsonDesdeApi" />
 ```
 
-`fieldsJson` acepta `FormViewerField[]` o `string` JSON. Si también se usa `[fields]`, asignar `fieldsJson` después actualiza el arreglo interno.
+`fieldsJson` acepta `FormViewerField[]` o `string` JSON. Si también se usa `[fields]`, `fieldsJson` prevalece mientras no sea `null`.
 
 ## Ejemplo alineado con visita (encabezado)
 

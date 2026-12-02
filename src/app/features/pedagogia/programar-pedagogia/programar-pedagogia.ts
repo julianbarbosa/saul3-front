@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ResponseI } from '../../../core/interfaces/response.interface';
@@ -17,6 +17,7 @@ type Registro = Record<string, unknown>;
   selector: 'app-programar-pedagogia',
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './programar-pedagogia.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProgramarPedagogia implements OnInit {
   private readonly formBuilder = inject(FormBuilder);

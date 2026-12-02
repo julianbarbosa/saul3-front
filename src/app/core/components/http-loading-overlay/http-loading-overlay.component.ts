@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpLoadingService } from '../../services/http-loading.service';
 
@@ -41,6 +41,7 @@ import { HttpLoadingService } from '../../services/http-loading.service';
       }
     `,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HttpLoadingOverlayComponent {
   protected readonly httpLoading = inject(HttpLoadingService);

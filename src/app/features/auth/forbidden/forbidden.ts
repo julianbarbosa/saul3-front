@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Header } from '../../../core/header/header';
 import { Footer } from '../../../core/footer/footer';
@@ -19,5 +19,6 @@ import { Footer } from '../../../core/footer/footer';
     </main>
     <app-footer></app-footer>
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Forbidden {}

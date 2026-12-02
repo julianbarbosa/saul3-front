@@ -80,7 +80,7 @@
       [vistaPrevia]="vistaPrevia(campo.codigo)"
       [urlGuardada]="urlImagenGuardada(campo)"
       [noDisponible]="imagenNoDisponible(campo.codigo)"
-      [bloqueado]="modoObservacion"
+      [bloqueado]="modoObservacion()"
       [imagenEdicion]="imagenEdicion(campo.codigo)"
       [preparandoEdicion]="preparandoEdicion() === campo.codigo"
       (archivoChange)="onArchivoSeleccionado(campo, $event)"
@@ -220,7 +220,7 @@
         <button
           type="button"
           class="gestion-sidebar__link"
-          [class.gestion-sidebar__link--active]="categoriaActivaId === categoriaMapaId"
+          [class.gestion-sidebar__link--active]="categoriaActivaId() === categoriaMapaId"
           (click)="irACategoria(categoriaMapaId)"
         >
           {{ categoriaMapaNombre }}
@@ -231,7 +231,7 @@
           <button
             type="button"
             class="gestion-sidebar__link"
-            [class.gestion-sidebar__link--active]="categoriaActivaId === categoria.id"
+            [class.gestion-sidebar__link--active]="categoriaActivaId() === categoria.id"
             (click)="irACategoria(categoria.id)"
           >
             {{ categoria.nombre }}
@@ -242,15 +242,15 @@
   </nav>
 </ng-template>
 
-@if (idVisita !== null) {
-  <div class="gestion-layout" [class.gestion-layout--pasos]="visualizacion === 'normal'">
+@if (idVisita() !== null) {
+  <div class="gestion-layout" [class.gestion-layout--pasos]="visualizacion() === 'normal'">
     <!-- En Normal los pasos hacen de menú; el menú lateral queda para Acordeón y Horizontal. -->
-    @if (visualizacion !== 'normal') {
+    @if (visualizacion() !== 'normal') {
       <ng-container [ngTemplateOutlet]="menuCategorias" />
     }
 
     <div class="gestion-layout__content">
-      @if (visualizacion === 'normal') {
+      @if (visualizacion() === 'normal') {
         <!-- Pasos numerados (KIT UI SAUL3, pág. 12): un paso por categoría, solo uno abierto. -->
         <section class="gestion-pasos" aria-labelledby="gestion-pasos-titulo">
           <h2 id="gestion-pasos-titulo" class="gestion-pasos__titulo">Categorías</h2>
@@ -306,7 +306,7 @@
         </section>
       }
 
-      @if (visualizacion === 'acordion') {
+      @if (visualizacion() === 'acordion') {
         <section class="gestion-page gestion-page--acordion">
           <details class="gestion-accordion__item" [id]="idSeccionCategoria(categoriaMapaId)" open>
             <summary class="gestion-accordion__summary">{{ categoriaMapaNombre }}</summary>
@@ -329,7 +329,7 @@
         </section>
       }
 
-      @if (visualizacion === 'horizontal') {
+      @if (visualizacion() === 'horizontal') {
         <section class="gestion-page">
           <div class="gestion-horizontal-nav">
             <app-button

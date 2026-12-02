@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Button } from '../../../shared/components/button/button';
 import { PageHeader } from '../../../shared/components/header/header';
@@ -28,6 +28,7 @@ const MENSAJE_EXITO_RNMC =
   imports: [Select, InputText, Button, ModalMensajeComponent, PageHeader],
   templateUrl: './sincronizar.html',
   styleUrl: './sincronizar.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Sincronizar implements OnInit {
   private comparendoService = inject(ComparendoService);

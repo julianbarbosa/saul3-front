@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   computed,
@@ -95,6 +96,7 @@ interface BloqueCampos {
   ],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Gestion implements OnInit, OnDestroy {
   /** Id reservado para la categoría fija «Mapa» (no viene del API). */
@@ -213,10 +215,10 @@ export class Gestion implements OnInit, OnDestroy {
    */
   readonly pasosHechos = signal<ReadonlySet<number>>(new Set());
 
-  visualizacion: ModoVisualizacion = 'normal';
+  readonly visualizacion = signal<ModoVisualizacion>('normal');
   readonly visualizaciones = ['Normal', 'Acordion', 'Horizontal'];
-  categoriaHorizontalIndice = 0;
-  categoriaActivaId: number | null = null;
+  readonly categoriaHorizontalIndice = signal(0);
+  readonly categoriaActivaId = signal<number | null>(null);
 
   private readonly etiquetaPorModo: Record<ModoVisualizacion, string> = {
     normal: 'Normal',
@@ -241,7 +243,7 @@ export class Gestion implements OnInit, OnDestroy {
   /** Barrios de catastro para el campo «Barrio o Urbanización». */
   readonly barrios = signal<Barrio[]>([]);
 
-  idVisita: number | null = null;
+  readonly idVisita = signal<number | null>(null);
   /** Signal: así Angular (zoneless) redibuja el aviso aunque se asigne desde una respuesta HTTP. */
   readonly mensajeError = signal('');
   /** true mientras saul3 arma el PDF del informe (evita dobles clics). */
@@ -250,7 +252,7 @@ export class Gestion implements OnInit, OnDestroy {
    * Como `esModoObservacion` de SAUL (`accion === 'observar'`): se ve todo, no se guarda nada.
    * Se activa con `/visita/gestionar?accion=observar`.
    */
-  modoObservacion = false;
+  readonly modoObservacion = signal(false);
 
   private readonly versionCampo = new Map<string, number>();
   private readonly archivosPendientes = new Map<string, { file: File; vistaPrevia: string }>();
@@ -273,11 +275,11 @@ export class Gestion implements OnInit, OnDestroy {
   private readonly extensionesImagen = ['png', 'jpeg', 'jpg'];
 
   get visualizacionSeleccionada(): string {
-    return this.etiquetaPorModo[this.visualizacion];
+    return this.etiquetaPorModo[this.visualizacion()];
   }
 
   get esCategoriaMapaHorizontal(): boolean {
-    return this.categoriaHorizontalIndice === 0;
+    return this.categoriaHorizontalIndice() === 0;
   }
 
   get categoriaHorizontalActual(): VisitaCategoria | null {
@@ -285,7 +287,7 @@ export class Gestion implements OnInit, OnDestroy {
       return null;
     }
     const categorias = this.dataForm();
-    const indiceDatos = this.categoriaHorizontalIndice - 1;
+    const indiceDatos = this.categoriaHorizontalIndice() - 1;
     if (indiceDatos < 0 || indiceDatos >= categorias.length) {
       return null;
     }
@@ -297,23 +299,23 @@ export class Gestion implements OnInit, OnDestroy {
   }
 
   get indiceCategoriaHorizontalVisible(): number {
-    return this.totalCategoriasHorizontal === 0 ? 0 : this.categoriaHorizontalIndice + 1;
+    return this.totalCategoriasHorizontal === 0 ? 0 : this.categoriaHorizontalIndice() + 1;
   }
 
   get puedeIrCategoriaAnterior(): boolean {
-    return this.categoriaHorizontalIndice > 0;
+    return this.categoriaHorizontalIndice() > 0;
   }
 
   get puedeIrCategoriaSiguiente(): boolean {
-    return this.categoriaHorizontalIndice < this.totalCategoriasHorizontal - 1;
+    return this.categoriaHorizontalIndice() < this.totalCategoriasHorizontal - 1;
   }
 
   ngOnInit(): void {
     this.catastroService.getBarrios().subscribe((lista) => this.barrios.set(lista));
-    this.modoObservacion = this.route.snapshot?.queryParamMap?.get('accion') === 'observar';
+    this.modoObservacion.set(this.route.snapshot?.queryParamMap?.get('accion') === 'observar');
     const id = this.resolverIdVisita();
     if (!Number.isFinite(id) || id <= 0) {
-      this.idVisita = null;
+      this.idVisita.set(null);
       this.dataForm.set([]);
       return;
     }
@@ -347,7 +349,7 @@ export class Gestion implements OnInit, OnDestroy {
     this.liberarSelecciones();
     this.liberarImagenesGuardadas();
     this.imagenesNoDisponibles.clear();
-    this.idVisita = idVisita;
+    this.idVisita.set(idVisita);
     this.visitaDetalle.set(null);
     this.mensajeError.set('');
     try {
@@ -359,15 +361,15 @@ export class Gestion implements OnInit, OnDestroy {
     } catch (error) {
       // Antes, este error cortaba el método y nunca se consultaba el encabezado.
       console.error('No se pudo generar el formulario de la visita', error);
-      if (this.idVisita === idVisita) {
+      if (this.idVisita() === idVisita) {
         this.dataForm.set([]);
         this.mensajeError.set(
           'No se pudo cargar el formulario de la visita. Intente recargar la página.',
         );
       }
     }
-    this.categoriaHorizontalIndice = 0;
-    this.categoriaActivaId = this.categoriaMapaId;
+    this.categoriaHorizontalIndice.set(0);
+    this.categoriaActivaId.set(this.categoriaMapaId);
     // Después de generar (haya salido bien o no), se consultan los datos de la visita.
     await this.consultarVisita(idVisita);
   }
@@ -380,13 +382,13 @@ export class Gestion implements OnInit, OnDestroy {
     try {
       const visita = await firstValueFrom(this.visitaService.findById(idVisita));
       // Si mientras tanto se abrió otra visita, esta respuesta ya no aplica.
-      if (this.idVisita === idVisita) {
+      if (this.idVisita() === idVisita) {
         this.visitaDetalle.set(visita);
       }
     } catch (error) {
       console.error('No se pudo consultar la visita', error);
       // Si ya hay un aviso (por ejemplo, del formulario), no se reemplaza.
-      if (this.idVisita === idVisita && !this.mensajeError()) {
+      if (this.idVisita() === idVisita && !this.mensajeError()) {
         this.mensajeError.set(
           'No se pudo consultar la información de la visita. Intente recargar la página.',
         );
@@ -399,7 +401,7 @@ export class Gestion implements OnInit, OnDestroy {
    * La pestaña se abre antes de la petición para que el navegador no la bloquee como ventana emergente.
    */
   async generarInforme(): Promise<void> {
-    const idVisita = this.idVisita;
+    const idVisita = this.idVisita();
     if (idVisita === null || this.generandoInforme()) {
       return;
     }
@@ -440,11 +442,11 @@ export class Gestion implements OnInit, OnDestroy {
   }
 
   onVisualizacionChange(etiqueta: string): void {
-    this.visualizacion = this.modoPorEtiqueta[etiqueta] ?? 'normal';
-    if (this.visualizacion === 'horizontal') {
-      this.categoriaHorizontalIndice = 0;
+    this.visualizacion.set(this.modoPorEtiqueta[etiqueta] ?? 'normal');
+    if (this.visualizacion() === 'horizontal') {
+      this.categoriaHorizontalIndice.set(0);
     }
-    this.categoriaActivaId = this.categoriaMapaId;
+    this.categoriaActivaId.set(this.categoriaMapaId);
   }
 
   estadoPaso(indice: number): EstadoPaso {
@@ -470,7 +472,7 @@ export class Gestion implements OnInit, OnDestroy {
       return;
     }
     this.pasoActual.set(indice);
-    this.categoriaActivaId = this.pasos()[indice].id;
+    this.categoriaActivaId.set(this.pasos()[indice].id);
     this.llevarPasoALaVista(indice);
   }
 
@@ -537,10 +539,10 @@ export class Gestion implements OnInit, OnDestroy {
     if (!conPendientes) {
       return true;
     }
-    if (this.visualizacion === 'normal') {
+    if (this.visualizacion() === 'normal') {
       const indice = this.pasos().findIndex((paso) => paso.id === conPendientes.id);
       this.pasoActual.set(indice);
-      this.categoriaActivaId = conPendientes.id;
+      this.categoriaActivaId.set(conPendientes.id);
     } else {
       this.irACategoria(conPendientes.id);
     }
@@ -582,15 +584,15 @@ export class Gestion implements OnInit, OnDestroy {
   }
 
   irACategoria(id: number): void {
-    this.categoriaActivaId = id;
+    this.categoriaActivaId.set(id);
 
-    if (this.visualizacion === 'horizontal') {
+    if (this.visualizacion() === 'horizontal') {
       if (this.esCategoriaMapa(id)) {
-        this.categoriaHorizontalIndice = 0;
+        this.categoriaHorizontalIndice.set(0);
       } else {
         const indice = this.dataForm().findIndex((categoria) => categoria.id === id);
         if (indice >= 0) {
-          this.categoriaHorizontalIndice = indice + 1;
+          this.categoriaHorizontalIndice.set(indice + 1);
         }
       }
       return;
@@ -606,24 +608,24 @@ export class Gestion implements OnInit, OnDestroy {
 
   irCategoriaAnterior(): void {
     if (this.puedeIrCategoriaAnterior) {
-      this.categoriaHorizontalIndice -= 1;
+      this.categoriaHorizontalIndice.update((indice) => indice - 1);
       this.actualizarCategoriaActivaHorizontal();
     }
   }
 
   irCategoriaSiguiente(): void {
     if (this.puedeIrCategoriaSiguiente) {
-      this.categoriaHorizontalIndice += 1;
+      this.categoriaHorizontalIndice.update((indice) => indice + 1);
       this.actualizarCategoriaActivaHorizontal();
     }
   }
 
   private actualizarCategoriaActivaHorizontal(): void {
     if (this.esCategoriaMapaHorizontal) {
-      this.categoriaActivaId = this.categoriaMapaId;
+      this.categoriaActivaId.set(this.categoriaMapaId);
       return;
     }
-    this.categoriaActivaId = this.categoriaHorizontalActual?.id ?? null;
+    this.categoriaActivaId.set(this.categoriaHorizontalActual?.id ?? null);
   }
 
   esSelect(campo: VisitaCampo): boolean {
@@ -672,7 +674,7 @@ export class Gestion implements OnInit, OnDestroy {
       return;
     }
     this.visitaService
-      .buscarVisitasDuplicadas(seleccion.valor, seleccion.npn, this.idVisita)
+      .buscarVisitasDuplicadas(seleccion.valor, seleccion.npn, this.idVisita())
       .subscribe({
         next: (visitas) => {
           this.duplicadosPorCampo.update((mapa) => new Map(mapa).set(campo.id, visitas));
@@ -702,7 +704,7 @@ export class Gestion implements OnInit, OnDestroy {
 
   /** Solo lectura del campo (API) o de toda la visita (modo observación). */
   soloLectura(campo: VisitaCampo): boolean {
-    return campo.soloLectura || this.modoObservacion;
+    return campo.soloLectura || this.modoObservacion();
   }
 
   /** Input nativo según el tipo de SAUL: `fecha` → date, `hora` → time, `numero`/`decimal` → number. */
@@ -1027,7 +1029,7 @@ export class Gestion implements OnInit, OnDestroy {
    * la guardada (se descarga como Blob). La original nunca se modifica.
    */
   async editarImagen(campo: VisitaCampo): Promise<void> {
-    if (this.soloLectura(campo) || this.idVisita === null || this.preparandoEdicion() !== null) {
+    if (this.soloLectura(campo) || this.idVisita() === null || this.preparandoEdicion() !== null) {
       return;
     }
 
@@ -1041,11 +1043,11 @@ export class Gestion implements OnInit, OnDestroy {
     if (!descarga) {
       return;
     }
-    const idVisita = this.idVisita;
+    const idVisita = this.idVisita();
     this.preparandoEdicion.set(campo.codigo);
     try {
       const imagen = await firstValueFrom(descarga);
-      if (this.idVisita === idVisita) {
+      if (this.idVisita() === idVisita) {
         this.mensajeError.set('');
         this.edicion.set({ codigo: campo.codigo, imagen });
       }
@@ -1071,16 +1073,16 @@ export class Gestion implements OnInit, OnDestroy {
 
   /** Valida la imagen, la deja como pendiente (vista previa) y la guarda en saul3. */
   private async procesarArchivo(campo: VisitaCampo, archivo: File): Promise<void> {
-    if (this.soloLectura(campo) || this.idVisita === null) {
+    if (this.soloLectura(campo) || this.idVisita() === null) {
       return;
     }
 
-    const idVisita = this.idVisita;
+    const idVisita = this.idVisita();
     const seleccion = (this.seleccionEnCurso.get(campo.codigo) ?? 0) + 1;
     this.seleccionEnCurso.set(campo.codigo, seleccion);
 
     const error = await this.validadorImagen.validar(archivo);
-    if (this.seleccionEnCurso.get(campo.codigo) !== seleccion || this.idVisita !== idVisita) {
+    if (this.seleccionEnCurso.get(campo.codigo) !== seleccion || this.idVisita() !== idVisita) {
       return;
     }
     if (error) {
@@ -1232,11 +1234,11 @@ export class Gestion implements OnInit, OnDestroy {
 
   saveItem(campo: VisitaCampo | undefined): void {
     // Igual que SAUL: en modo observación no se guarda nada (bloquearModoObservacion).
-    if (campo === undefined || this.soloLectura(campo) || this.idVisita === null) {
+    const idVisita = this.idVisita();
+    if (campo === undefined || this.soloLectura(campo) || idVisita === null) {
       return;
     }
 
-    const idVisita = this.idVisita;
     let valorEnviado = campo.valor;
     let archivo: File | null = null;
 
@@ -1288,6 +1290,8 @@ export class Gestion implements OnInit, OnDestroy {
             this.imagenesNoDisponibles.delete(campo.codigo);
             this.liberarSeleccion(campo.codigo);
           }
+          // Campo mutado en sitio y mapas planos tras una respuesta HTTP: con OnPush se pide el repintado.
+          this.cdr.markForCheck();
         }
       },
       error: () => {

@@ -3,17 +3,20 @@ import { NgbPopover } from '@ng-bootstrap/ng-bootstrap';
 import type { Options as OpcionesPopper } from '@popperjs/core';
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
+  computed,
+  effect,
   ElementRef,
-  EventEmitter,
   inject,
-  Input,
-  OnChanges,
+  input,
+  linkedSignal,
+  model,
   OnDestroy,
-  Output,
+  output,
   signal,
-  SimpleChanges,
   TemplateRef,
+  untracked,
 } from '@angular/core';
 import { firstValueFrom, isObservable, Observable } from 'rxjs';
 
@@ -109,48 +112,61 @@ export interface OrdenTablaEvento {
   imports: [NgTemplateOutlet, NgbPopover],
   templateUrl: './table.html',
   styleUrl: './table.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Table implements OnChanges, AfterViewInit, OnDestroy {
-  @Input() filters: FiltroTabla[] = [];
-  @Input() data: unknown[] | null = null;
-  @Input() columns: ColumnaTabla[] = [];
-  @Input() total = 0;
-  @Input() page = 1;
-  @Input() pageSize = 10;
-  @Input() pageSizeOptions: number[] = [10, 20, 50, 100];
-  @Input() styleFilters = 'col-md-2';
-  @Input() textoRegistros = 'registros';
-  @Input() textoMostrar = 'Mostrar';
-  @Input() mostrarEnlaceRelacionar = false;
-  @Input() mostrarBotonLimpiar = true;
-  @Input() mostrarBotonAplicar = true;
+export class Table implements AfterViewInit, OnDestroy {
+  readonly filters = input<FiltroTabla[]>([]);
+  readonly data = input<unknown[] | null>(null);
+  readonly columns = input<ColumnaTabla[]>([]);
+  readonly total = input(0);
+  /**
+   * Página y tamaño de página: el padre los fija y la tabla los cambia al paginar.
+   * Al cambiar emiten `pageChange` y `pageSizeChange` (salidas del `model`): solo si el valor
+   * cambió. Por eso `pageChange` ya no sale cuando la página era 1 y se vuelve a 1 (p. ej. al filtrar);
+   * `filtersChange` sí sale siempre con la página y el tamaño vigentes.
+   */
+  readonly page = model(1);
+  readonly pageSize = model(10);
+  readonly pageSizeOptions = input<number[]>([10, 20, 50, 100]);
+  readonly styleFilters = input('col-md-2');
+  readonly textoRegistros = input('registros');
+  readonly textoMostrar = input('Mostrar');
+  readonly mostrarEnlaceRelacionar = input(false);
+  readonly mostrarBotonLimpiar = input(true);
+  readonly mostrarBotonAplicar = input(true);
   /** Barra «Mostrar», contador y controles de página (por defecto visible). */
-  @Input() mostrarPaginacion = true;
-  @Input() mostrarBotonEditar = false;
-  @Input() editFilter = false;
+  readonly mostrarPaginacion = input(true);
+  readonly mostrarBotonEditar = input(false);
+  readonly editFilter = input(false);
   /** Primera columna con checkbox por fila y “seleccionar página” en cabecera. */
-  @Input() showCheckboxes = false;
+  readonly showCheckboxes = input(false);
   /** Campo del objeto fila usado como identificador de selección (p. ej. `id`). */
-  @Input() rowIdField = 'id';
+  readonly rowIdField = input('id');
   /** Columna por la que está ordenado el listado (solo pinta el indicador). */
-  @Input() sortBy: string | null = null;
-  @Input() sortDir: DireccionOrden = 'ASC';
+  readonly sortBy = input<string | null>(null);
+  readonly sortDir = input<DireccionOrden>('ASC');
   /** Clase CSS opcional por fila (ej. `table-danger`). */
-  @Input() rowClass: ((row: any) => string | null) | null = null;
+  readonly rowClass = input<((row: any) => string | null) | null>(null);
 
-  @Output() pageChange = new EventEmitter<number>();
-  @Output() pageSizeChange = new EventEmitter<number>();
-  @Output() filtersApply = new EventEmitter<FiltroTabla[]>();
-  @Output() filtersUpdate = new EventEmitter<Record<string, string>>();
+  /**
+   * Estado que la tabla modifica por su cuenta: parte de lo que entrega el padre y se
+   * reinicia cuando el padre entrega otro valor.
+   */
+  protected readonly filtrosActuales = linkedSignal(() => this.filters());
+  protected readonly ordenCampo = linkedSignal(() => this.sortBy());
+  protected readonly ordenDireccion = linkedSignal(() => this.sortDir());
+
+  readonly filtersApply = output<FiltroTabla[]>();
+  readonly filtersUpdate = output<Record<string, string>>();
 
   /** Emite el filtro atómico: qué columna cambió y su nuevo valor. */
-  @Output() filtroColumna = new EventEmitter<FiltroColumnaEvento>();
+  readonly filtroColumna = output<FiltroColumnaEvento>();
 
   /**
    * Emite el estado completo de todos los filtros activos.
    * Los campos sin valor se excluyen.
    */
-  @Output() filtersChange = new EventEmitter<{
+  readonly filtersChange = output<{
     filter: Record<string, string>;
     page: number;
     pageSize: number;
@@ -158,18 +174,26 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   }>();
 
   /** IDs de filas seleccionadas (persisten al cambiar de página). */
-  @Output() selectionChange = new EventEmitter<string[]>();
+  readonly selectionChange = output<string[]>();
 
   /** Clic en el botón Editar de la barra de filtros. */
-  @Output() editClick = new EventEmitter<void>();
+  readonly editClick = output<void>();
 
   /** Clic en el enlace Relacionar de la paginación superior. */
-  @Output() relacionarClick = new EventEmitter<void>();
+  readonly relacionarClick = output<void>();
 
   /** Clic en una cabecera `sortable`: misma columna alterna ASC/DESC; otra columna empieza en ASC. */
-  @Output() sortChange = new EventEmitter<OrdenTablaEvento>();
+  readonly sortChange = output<OrdenTablaEvento>();
 
-  paginas: number[] = [];
+  readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
+
+  /** Ventana de páginas visibles alrededor de la actual. */
+  readonly paginas = computed(() => {
+    const ventana = 2;
+    const inicio = Math.max(1, this.page() - ventana);
+    const fin = Math.min(this.totalPaginas(), this.page() + ventana);
+    return Array.from({ length: fin - inicio + 1 }, (_, i) => inicio + i);
+  });
 
   /**
    * true en pantallas angostas (celular): cada fila se muestra como tarjeta.
@@ -181,16 +205,16 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private observadorTamano: ResizeObserver | null = null;
   private medicionPendiente: number | null = null;
-  totalPaginas = 1;
   defaultFilter: FiltroTabla[] = [];
 
   private readonly textosTypeahead = signal<Record<string, string>>({});
   private readonly sugerenciasTypeaheadEstado = signal<Record<string, Record<string, unknown>[]>>({});
   private readonly typeaheadAbiertoEstado = signal<Record<string, boolean>>({});
 
-  /** Estado interno de los filtros de columna. */
-  private _activeFilters: Record<string, string> = {};
-  private readonly _selectedRowKeys = new Set<string>();
+  /** Filtros de columna aplicados (campo → valor). Signal: cambian también desde temporizadores. */
+  private readonly filtrosColumna = signal<Readonly<Record<string, string>>>({});
+  /** Claves de las filas marcadas; se reemplaza el conjunto en cada cambio (nunca se muta). */
+  private readonly clavesSeleccionadas = signal<ReadonlySet<string>>(new Set());
   /** Espera entre teclas antes de notificar el filtro de texto. */
   private readonly inputFilterDelayMs = 2000;
   /** Pausa tras la última tecla en el filtro de una columna (tarjeta del embudo). */
@@ -210,20 +234,14 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   private readonly cierreTypeahead = new Map<string, ReturnType<typeof setTimeout>>();
   private vivo = true;
 
-  get rangoDesde(): number {
-    return (this.page - 1) * this.pageSize + 1;
-  }
+  readonly rangoDesde = computed(() => (this.page() - 1) * this.pageSize() + 1);
 
-  get rangoHasta(): number {
-    return Math.min(this.page * this.pageSize, this.total);
-  }
+  readonly rangoHasta = computed(() => Math.min(this.page() * this.pageSize(), this.total()));
 
-  get colspanTabla(): number {
-    return this.columns.length + (this.showCheckboxes ? 1 : 0);
-  }
+  readonly colspanTabla = computed(() => this.columns().length + (this.showCheckboxes() ? 1 : 0));
 
   get allRowsOnPageSelected(): boolean {
-    const rows = this.data ?? [];
+    const rows = this.data() ?? [];
     if (!rows.length) {
       return false;
     }
@@ -231,15 +249,41 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   get hayFilasSeleccionadas(): boolean {
-    return this._selectedRowKeys.size > 0;
+    return this.clavesSeleccionadas().size > 0;
   }
 
-  get usaLayoutFijo(): boolean {
-    if (this.showCheckboxes) {
+  readonly usaLayoutFijo = computed(() => {
+    if (this.showCheckboxes()) {
       return true;
     }
-    return this.columns.some((column) => this.getColumnWidth(column) != null);
-  }
+    return this.columns().some((column) => this.getColumnWidth(column) != null);
+  });
+
+  /** Reemplaza al antiguo `ngOnChanges` (filtros): guarda la plantilla de reinicio y resuelve las etiquetas typeahead. */
+  private readonly sincronizarFiltrosEntrantes = effect(() => {
+    const entrantes = this.filters();
+    untracked(() => {
+      if (Array.isArray(entrantes) && entrantes.length > 0) {
+        this.defaultFilter = this.cloneFilters(entrantes);
+        this.sincronizarTextosTypeahead(entrantes);
+      }
+    });
+  });
+
+  /** Reemplaza al antiguo `ngOnChanges` (columnas): aplica los valores iniciales de filtro y vuelve a medir. */
+  private readonly sincronizarColumnas = effect(() => {
+    const columnas = this.columns();
+    untracked(() => {
+      this.inicializarFiltrosColumnaPorDefecto(columnas);
+      this.reevaluarModo();
+    });
+  });
+
+  /** Otros datos pueden necesitar otro ancho: se vuelve a medir. */
+  private readonly reevaluarAlCambiarDatos = effect(() => {
+    this.data();
+    untracked(() => this.reevaluarModo());
+  });
 
   ngAfterViewInit(): void {
     if (typeof ResizeObserver === 'undefined') {
@@ -262,26 +306,6 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
       clearTimeout(timer);
     }
     this.cierreTypeahead.clear();
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['filters']?.currentValue) {
-      const incoming = changes['filters'].currentValue as FiltroTabla[];
-      if (Array.isArray(incoming) && incoming.length > 0) {
-        this.defaultFilter = this.cloneFilters(incoming);
-        this.sincronizarTextosTypeahead(incoming);
-      }
-    }
-    if (changes['columns']?.currentValue) {
-      this.inicializarFiltrosColumnaPorDefecto(changes['columns'].currentValue as ColumnaTabla[]);
-    }
-    if (changes['total'] || changes['pageSize'] || changes['page']) {
-      this.calcularPaginacion();
-    }
-    // Otros datos u otras columnas pueden necesitar otro ancho: se vuelve a medir.
-    if (changes['data'] || changes['columns']) {
-      this.reevaluarModo();
-    }
   }
 
   /** Vuelve a decidir el modo en el siguiente cuadro (cuando el DOM ya se dibujó). */
@@ -319,7 +343,7 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   tieneFiltrosEntrada(): boolean {
-    return this.columns.some((column) => column.filtroEntrada);
+    return this.columns().some((column) => column.filtroEntrada);
   }
 
   /** La columna tiene un filtro aplicado: el embudo queda relleno aunque la tarjeta esté cerrada. */
@@ -328,26 +352,26 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   get cantidadFiltrosColumna(): number {
-    return Object.values(this._activeFilters).filter((valor) => String(valor).trim() !== '').length;
+    return Object.values(this.filtrosColumna()).filter((valor) => String(valor).trim() !== '').length;
   }
 
   esColumnaOrdenada(column: ColumnaTabla): boolean {
-    return !!column.sortable && this.claveConsulta(column) === this.sortBy;
+    return !!column.sortable && this.claveConsulta(column) === this.ordenCampo();
   }
 
   ariaOrden(column: ColumnaTabla): 'ascending' | 'descending' | null {
     if (!this.esColumnaOrdenada(column)) {
       return null;
     }
-    return this.sortDir === 'ASC' ? 'ascending' : 'descending';
+    return this.ordenDireccion() === 'ASC' ? 'ascending' : 'descending';
   }
 
   etiquetaOrden(column: ColumnaTabla): string {
     if (!this.esColumnaOrdenada(column)) {
       return `Ordenar por ${column.label}`;
     }
-    const actual = this.sortDir === 'ASC' ? 'ascendente' : 'descendente';
-    const siguiente = this.sortDir === 'ASC' ? 'descendente' : 'ascendente';
+    const actual = this.ordenDireccion() === 'ASC' ? 'ascendente' : 'descendente';
+    const siguiente = this.ordenDireccion() === 'ASC' ? 'descendente' : 'ascendente';
     return `Ordenado por ${column.label}, ${actual}. Cambiar a ${siguiente}`;
   }
 
@@ -393,9 +417,10 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
     if (!column.sortable || !campo) {
       return;
     }
-    const direccion: DireccionOrden = this.sortBy === campo && this.sortDir === 'ASC' ? 'DESC' : 'ASC';
-    this.sortBy = campo;
-    this.sortDir = direccion;
+    const direccion: DireccionOrden =
+      this.ordenCampo() === campo && this.ordenDireccion() === 'ASC' ? 'DESC' : 'ASC';
+    this.ordenCampo.set(campo);
+    this.ordenDireccion.set(direccion);
     this.sortChange.emit({ campo, direccion });
   }
 
@@ -403,58 +428,35 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
     if (!column.sortable) {
       return '';
     }
-    if (this.claveConsulta(column) !== this.sortBy) {
+    if (this.claveConsulta(column) !== this.ordenCampo()) {
       return '↕';
     }
-    return this.sortDir === 'ASC' ? '▲' : '▼';
+    return this.ordenDireccion() === 'ASC' ? '▲' : '▼';
   }
 
   claseFila(row: unknown): string | null {
-    return this.rowClass ? this.rowClass(row) : null;
-  }
-
-  calcularPaginacion(): void {
-    this.totalPaginas = Math.max(1, Math.ceil(this.total / this.pageSize));
-    const ventana = 2;
-    const inicio = Math.max(1, this.page - ventana);
-    const fin = Math.min(this.totalPaginas, this.page + ventana);
-    this.paginas = Array.from({ length: fin - inicio + 1 }, (_, i) => inicio + i);
+    return this.rowClass()?.(row) ?? null;
   }
 
   cambiarPagina(p: number): void {
-    if (p < 1 || p > this.totalPaginas || p === this.page) return;
-    this.page = p;
-    this.pageChange.emit(this.page);
-    this.filtersChange.emit({
-      filter: { ...this._activeFilters, ...this._buildFiltrosSuperiores() },
-      page: this.page,
-      pageSize: this.pageSize,
-    });
+    if (p < 1 || p > this.totalPaginas() || p === this.page()) return;
+    this.page.set(p);
+    this.emitirFiltersChange();
   }
 
   onPaginaAnterior(): void {
-    this.cambiarPagina(this.page - 1);
+    this.cambiarPagina(this.page() - 1);
   }
 
   onPaginaSiguiente(): void {
-    this.cambiarPagina(this.page + 1);
+    this.cambiarPagina(this.page() + 1);
   }
 
+  /** Cambia el tamaño de página (emite `pageSizeChange`) y vuelve a la página 1 (emite `pageChange` si cambió). */
   onCambiarLimite(nuevoLimite: number): void {
-    this.pageSize = nuevoLimite;
-    this.onPageSizeChange();
-  }
-
-  onPageSizeChange(): void {
-    this.page = 1;
-    this.calcularPaginacion();
-    this.pageSizeChange.emit(this.pageSize);
-    this.pageChange.emit(1);
-    this.filtersChange.emit({
-      filter: { ...this._activeFilters, ...this._buildFiltrosSuperiores() },
-      page: this.page,
-      pageSize: this.pageSize,
-    });
+    this.pageSize.set(nuevoLimite);
+    this.page.set(1);
+    this.emitirFiltersChange();
   }
 
   onEditar(): void {
@@ -466,13 +468,9 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
 
   applyFilters(): void {
     this.cancelarInputFilterTimer();
-    this.page = 1;
-    this.filtersApply.emit(this.filters);
-    this.filtersChange.emit({
-      filter: { ...this._activeFilters, ...this._buildFiltrosSuperiores() },
-      page: this.page,
-      pageSize: this.pageSize,
-    });
+    this.page.set(1);
+    this.filtersApply.emit(this.filtrosActuales());
+    this.emitirFiltersChange();
   }
 
   valorTextoFiltro(filter: FiltroTabla): string {
@@ -497,12 +495,8 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
 
   /** Emite el mapa de filtros superiores al cambiar un select (p. ej. subgrupo). */
   onSelectFilterChange(): void {
-    this.page = 1;
-    this.filtersChange.emit({
-      filter: { ...this._activeFilters, ...this._buildFiltrosSuperiores() },
-      page: this.page,
-      pageSize: this.pageSize,
-    });
+    this.page.set(1);
+    this.emitirFiltersChange();
   }
 
   /** Typeahead: sincroniza `filter.value` y emite `filtersChange`. */
@@ -624,12 +618,8 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
     this.cancelarInputFilterTimer();
     this.inputFilterTimer = setTimeout(() => {
       this.inputFilterTimer = null;
-      this.page = 1;
-      this.filtersChange.emit({
-        filter: { ...this._activeFilters, ...this._buildFiltrosSuperiores() },
-        page: this.page,
-        pageSize: this.pageSize,
-      });
+      this.page.set(1);
+      this.emitirFiltersChange();
     }, this.inputFilterDelayMs);
   }
 
@@ -655,15 +645,19 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
 
   cleanFilters(): void {
     this.cancelarInputFilterTimer();
-    this.filters = this.cloneFilters(this.defaultFilter);
-    this._activeFilters = {};
+    this.filtrosActuales.set(this.cloneFilters(this.defaultFilter));
+    this.filtrosColumna.set({});
     this.textosTypeahead.set({});
     this.sugerenciasTypeaheadEstado.set({});
     this.typeaheadAbiertoEstado.set({});
     this.clearRowSelection();
-    this.page = 1;
-    this.calcularPaginacion();
-    this.filtersChange.emit({ filter: {}, page: this.page, pageSize: this.pageSize, cleanFilters: true });
+    this.page.set(1);
+    this.filtersChange.emit({
+      filter: {},
+      page: this.page(),
+      pageSize: this.pageSize(),
+      cleanFilters: true,
+    });
   }
 
   mostrarIconoFiltro(column: ColumnaTabla): boolean {
@@ -737,9 +731,9 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   getFilterNgClass(filter: FiltroTabla): string {
     const extra = filter.className;
     if (typeof extra === 'string' && extra.trim()) {
-      return `${this.styleFilters} ${extra.trim()}`;
+      return `${this.styleFilters()} ${extra.trim()}`;
     }
-    return this.styleFilters;
+    return this.styleFilters();
   }
 
   placeholderIconoFiltro(column: ColumnaTabla): string {
@@ -759,8 +753,9 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
 
   valorFiltroColumna(column: ColumnaTabla): string {
     const campo = this.claveConsulta(column);
-    if (campo && campo in this._activeFilters) {
-      return this._activeFilters[campo] ?? '';
+    const aplicados = this.filtrosColumna();
+    if (campo && campo in aplicados) {
+      return aplicados[campo] ?? '';
     }
     return this.valorInicialFiltro(column);
   }
@@ -770,21 +765,19 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
    * Si el valor queda vacío, elimina la clave del mapa.
    */
   onFiltroColumna(campo: string, valor: string): void {
-    if (valor.trim() === '') {
-      delete this._activeFilters[campo];
-    } else {
-      this._activeFilters[campo] = valor;
-    }
-
-    this.page = 1;
-    this.calcularPaginacion();
-    this.filtroColumna.emit({ campo, valor });
-    this.pageChange.emit(1);
-    this.filtersChange.emit({
-      filter: { ...this._activeFilters, ...this._buildFiltrosSuperiores() },
-      page: this.page,
-      pageSize: this.pageSize,
+    this.filtrosColumna.update((actuales) => {
+      const siguientes = { ...actuales };
+      if (valor.trim() === '') {
+        delete siguientes[campo];
+      } else {
+        siguientes[campo] = valor;
+      }
+      return siguientes;
     });
+
+    this.filtroColumna.emit({ campo, valor });
+    this.page.set(1);
+    this.emitirFiltersChange();
   }
 
   onMultiselectColumna(column: ColumnaTabla, event: Event): void {
@@ -805,15 +798,13 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   clearColumnFilters(): void {
     this.cancelarInputFilterTimer();
     this.cancelarFiltroColumnaTimer();
-    this._activeFilters = {};
+    this.filtrosColumna.set({});
     // Primero la página 1: antes se emitía la página anterior y la consulta podía quedar vacía.
-    this.page = 1;
-    this.calcularPaginacion();
-    this.pageChange.emit(1);
+    this.page.set(1);
     this.filtersChange.emit({
       filter: { ...this._buildFiltrosSuperiores() },
-      page: this.page,
-      pageSize: this.pageSize,
+      page: this.page(),
+      pageSize: this.pageSize(),
     });
   }
 
@@ -833,7 +824,7 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
 
   isRowSelected(row: unknown): boolean {
     const key = this.rowSelectionKey(row);
-    return key != null && this._selectedRowKeys.has(key);
+    return key != null && this.clavesSeleccionadas().has(key);
   }
 
   onRowCheckboxChange(row: unknown, checked: boolean): void {
@@ -841,34 +832,21 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
     if (key == null) {
       return;
     }
-    if (checked) {
-      this._selectedRowKeys.add(key);
-    } else {
-      this._selectedRowKeys.delete(key);
-    }
-    this.emitSelectionChange();
+    this.actualizarSeleccion([key], checked);
   }
 
   onToggleAllOnPageChange(checked: boolean): void {
-    for (const row of this.data ?? []) {
-      const key = this.rowSelectionKey(row);
-      if (key == null) {
-        continue;
-      }
-      if (checked) {
-        this._selectedRowKeys.add(key);
-      } else {
-        this._selectedRowKeys.delete(key);
-      }
-    }
-    this.emitSelectionChange();
+    const claves = (this.data() ?? [])
+      .map((row) => this.rowSelectionKey(row))
+      .filter((clave): clave is string => clave != null);
+    this.actualizarSeleccion(claves, checked);
   }
 
   clearRowSelection(): void {
-    if (this._selectedRowKeys.size === 0) {
+    if (this.clavesSeleccionadas().size === 0) {
       return;
     }
-    this._selectedRowKeys.clear();
+    this.clavesSeleccionadas.set(new Set());
     this.emitSelectionChange();
   }
 
@@ -876,7 +854,7 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
     if (row == null || typeof row !== 'object') {
       return null;
     }
-    const raw = (row as Record<string, unknown>)[this.rowIdField];
+    const raw = (row as Record<string, unknown>)[this.rowIdField()];
     if (raw === null || raw === undefined || raw === '') {
       return null;
     }
@@ -907,17 +885,17 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   private inicializarFiltrosColumnaPorDefecto(columns: ColumnaTabla[]): void {
+    const aplicados = this.filtrosColumna();
+    const iniciales: Record<string, string> = {};
     for (const col of columns) {
       const campo = this.claveConsulta(col);
       const inicial = col.valorInicial;
-      if (
-        campo &&
-        inicial != null &&
-        String(inicial).trim() !== '' &&
-        !(campo in this._activeFilters)
-      ) {
-        this._activeFilters[campo] = String(inicial);
+      if (campo && inicial != null && String(inicial).trim() !== '' && !(campo in aplicados)) {
+        iniciales[campo] = String(inicial);
       }
+    }
+    if (Object.keys(iniciales).length > 0) {
+      this.filtrosColumna.set({ ...aplicados, ...iniciales });
     }
   }
 
@@ -945,7 +923,7 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   private _buildFiltrosSuperiores(): Record<string, string> {
-    return this.filters
+    return this.filtrosActuales()
       .filter((f) => f.value != null && String(f.value).trim() !== '')
       .reduce<Record<string, string>>((acc, f) => {
         acc[f.campo] = String(f.value);
@@ -953,8 +931,31 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
       }, {});
   }
 
+  /** Estado completo de filtros, página y tamaño de página. */
+  private emitirFiltersChange(): void {
+    this.filtersChange.emit({
+      filter: { ...this.filtrosColumna(), ...this._buildFiltrosSuperiores() },
+      page: this.page(),
+      pageSize: this.pageSize(),
+    });
+  }
+
+  /** Marca o desmarca las claves indicadas y avisa al padre. */
+  private actualizarSeleccion(claves: readonly string[], marcar: boolean): void {
+    const siguientes = new Set(this.clavesSeleccionadas());
+    for (const clave of claves) {
+      if (marcar) {
+        siguientes.add(clave);
+      } else {
+        siguientes.delete(clave);
+      }
+    }
+    this.clavesSeleccionadas.set(siguientes);
+    this.emitSelectionChange();
+  }
+
   private emitSelectionChange(): void {
-    this.selectionChange.emit([...this._selectedRowKeys]);
+    this.selectionChange.emit([...this.clavesSeleccionadas()]);
   }
 
   private sincronizarTextosTypeahead(filters: FiltroTabla[]): void {

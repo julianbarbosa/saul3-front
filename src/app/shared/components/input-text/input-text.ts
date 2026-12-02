@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { ValidacionCampo } from '../validacion-campo';
 
@@ -9,47 +9,46 @@ export { MENSAJE_CAMPO_REQUERIDO } from '../validacion-campo';
   imports: [],
   templateUrl: './input-text.html',
   styleUrls: ['../campo-formulario.css', './input-text.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InputText extends ValidacionCampo {
-  @Input({ required: true }) label = '';
-  @Input() override id = 'input-text';
-  @Input() placeholder = '';
-  @Input() autocomplete: string | null = null;
+  readonly label = input.required<string>();
+  override readonly id = input('input-text');
+  readonly placeholder = input('');
+  readonly autocomplete = input<string | null>(null);
   /** Oculta la etiqueta visual. El vínculo con el control se conserva. */
-  @Input() ocultarEtiqueta = false;
+  readonly ocultarEtiqueta = input(false);
   /** Tipo nativo del input: fecha, hora y número usan el control del navegador, como en SAUL. */
-  @Input() type: 'text' | 'email' | 'password' | 'date' | 'time' | 'number' = 'text';
+  readonly type = input<'text' | 'email' | 'password' | 'date' | 'time' | 'number'>('text');
   /** En `type="password"`, muestra el control para ver u ocultar la contraseña. */
-  @Input() conVisibilidadContrasena = true;
+  readonly conVisibilidadContrasena = input(true);
   /** En `type="password"`, avisa cuando Bloq Mayús está activo (suele causar contraseñas mal escritas). */
-  @Input() avisoBloqMayus = true;
+  readonly avisoBloqMayus = input(true);
   /** Solo para `type="number"` (SAUL usa 0.01). */
-  @Input() step: string | null = null;
+  readonly step = input<string | null>(null);
   /** Atributo nativo `min` (p. ej. `type="date"` o `number`). */
-  @Input() min: string | null = null;
-  @Output() valueChange = new EventEmitter<string>();
-  @Output() blurred = new EventEmitter<void>();
+  readonly min = input<string | null>(null);
+  readonly valueChange = output<string>();
+  readonly blurred = output<void>();
   /** Evento `change` nativo: en `type="time"` es cuando SAUL guarda (ng-change). */
-  @Output() changed = new EventEmitter<string>();
+  readonly changed = output<string>();
 
   readonly mostrarContrasena = signal(false);
   readonly bloqMayusActivo = signal(false);
 
-  get idAvisoBloqMayus(): string {
-    return `${this.id}-bloq-mayus`;
-  }
+  readonly idAvisoBloqMayus = computed(() => `${this.id()}-bloq-mayus`);
 
   /** Ids que describen el control (error y/o aviso de Bloq Mayús), o `null` si no hay. */
-  get descripcion(): string | null {
+  readonly descripcion = computed<string | null>(() => {
     const ids = [
-      this.enError ? this.idError : null,
-      this.bloqMayusActivo() ? this.idAvisoBloqMayus : null,
+      this.enError() ? this.idError() : null,
+      this.bloqMayusActivo() ? this.idAvisoBloqMayus() : null,
     ].filter((id): id is string => id !== null);
     return ids.length > 0 ? ids.join(' ') : null;
-  }
+  });
 
   detectarBloqMayus(evento: KeyboardEvent | MouseEvent): void {
-    if (this.avisoBloqMayus && this.type === 'password') {
+    if (this.avisoBloqMayus() && this.type() === 'password') {
       this.bloqMayusActivo.set(evento.getModifierState('CapsLock'));
     }
   }
@@ -58,16 +57,17 @@ export class InputText extends ValidacionCampo {
     this.bloqMayusActivo.set(false);
   }
 
-  get tipoInput(): string {
-    if (this.type !== 'password') {
-      return this.type;
+  readonly tipoInput = computed<string>(() => {
+    const tipo = this.type();
+    if (tipo !== 'password') {
+      return tipo;
     }
     return this.mostrarContrasena() ? 'text' : 'password';
-  }
+  });
 
-  get conToggleContrasena(): boolean {
-    return this.type === 'password' && this.conVisibilidadContrasena;
-  }
+  readonly conToggleContrasena = computed(
+    () => this.type() === 'password' && this.conVisibilidadContrasena(),
+  );
 
   alternarVisibilidadContrasena(): void {
     this.mostrarContrasena.update((visible) => !visible);
@@ -75,15 +75,15 @@ export class InputText extends ValidacionCampo {
 
   onInput(event: Event): void {
     this.registrarEntrada(event);
-    if (!this.readOnly && !this.disabled) {
-      this.valueChange.emit(this.valorActual);
+    if (!this.readOnly() && !this.disabled()) {
+      this.valueChange.emit(this.valorActual());
     }
   }
 
   onBlur(event: Event): void {
     this.ocultarAvisoBloqMayus();
     this.marcarTocado();
-    if (this.readOnly) {
+    if (this.readOnly()) {
       return;
     }
     this.valueChange.emit((event.target as HTMLInputElement).value);
@@ -91,7 +91,7 @@ export class InputText extends ValidacionCampo {
   }
 
   onChange(event: Event): void {
-    if (this.readOnly) {
+    if (this.readOnly()) {
       return;
     }
     this.registrarEntrada(event);

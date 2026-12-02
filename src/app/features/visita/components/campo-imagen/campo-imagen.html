@@ -1,19 +1,19 @@
 <div class="form-group gestion-imagen">
-  <label [for]="'campo-' + campo.id" [class.gestion-imagen__etiqueta--oculta]="ocultarEtiqueta">
-    {{ etiqueta }}
+  <label [for]="'campo-' + campo().id" [class.gestion-imagen__etiqueta--oculta]="ocultarEtiqueta()">
+    {{ etiqueta() }}
   </label>
   <div class="form-control gestion-archivo">
-    <span class="gestion-archivo__nombre">{{ nombre }}</span>
+    <span class="gestion-archivo__nombre">{{ nombre() }}</span>
     @if (editable && !editando) {
       <!-- capture="environment": en celular abre la cámara trasera. Oculto en escritorio. -->
       <label class="gestion-archivo__boton gestion-archivo__boton--camara">
         <input
           class="gestion-archivo__input"
-          [id]="'campo-' + campo.id + '-camara'"
+          [id]="'campo-' + campo().id + '-camara'"
           type="file"
           [accept]="accept"
           capture="environment"
-          [attr.aria-label]="'Tomar foto para ' + etiqueta"
+          [attr.aria-label]="'Tomar foto para ' + etiqueta()"
           (change)="archivoChange.emit($event)"
           (blur)="blurred.emit()"
         />
@@ -22,7 +22,7 @@
       <label class="gestion-archivo__boton">
         <input
           class="gestion-archivo__input"
-          [id]="'campo-' + campo.id"
+          [id]="'campo-' + campo().id"
           type="file"
           [accept]="accept"
           (change)="archivoChange.emit($event)"
@@ -32,25 +32,25 @@
       </label>
     }
   </div>
-  @if (imagenEdicion) {
+  @if (imagenEdicion(); as imagen) {
     <!-- Mientras se edita, el editor reemplaza la vista previa. -->
     <app-editor-imagen-visita
-      [imagen]="imagenEdicion"
-      [nombreBase]="nombre"
+      [imagen]="imagen"
+      [nombreBase]="nombre()"
       (guardado)="edicionGuardada.emit($event)"
       (cancelado)="edicionCancelada.emit()"
     />
   } @else {
-    @if (vistaPrevia) {
-      <img class="gestion-imagen__vista" [src]="vistaPrevia" [alt]="'Vista previa de ' + nombre" />
+    @if (vistaPrevia(); as vista) {
+      <img class="gestion-imagen__vista" [src]="vista" [alt]="'Vista previa de ' + nombre()" />
       <app-button label="Quitar selección" (clicked)="quitar.emit()" />
     }
-    @if (urlGuardada) {
-      @if (!noDisponible) {
+    @if (urlGuardada(); as url) {
+      @if (!noDisponible()) {
         <img
           class="gestion-imagen__vista"
-          [src]="urlGuardada"
-          [alt]="etiqueta"
+          [src]="url"
+          [alt]="etiqueta()"
           (error)="noDisponibleChange.emit()"
         />
       } @else {
@@ -61,8 +61,8 @@
     }
     @if (puedeEditar) {
       <app-button
-        [label]="preparandoEdicion ? 'Cargando imagen…' : 'Editar imagen'"
-        [disabled]="preparandoEdicion"
+        [label]="preparandoEdicion() ? 'Cargando imagen…' : 'Editar imagen'"
+        [disabled]="preparandoEdicion()"
         (clicked)="editar.emit()"
       />
     }

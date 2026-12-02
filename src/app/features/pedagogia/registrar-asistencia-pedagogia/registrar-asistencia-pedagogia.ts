@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  ChangeDetectionStrategy,
   Component,
-  OnInit,
-  TemplateRef,
   computed,
   inject,
+  OnInit,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -57,6 +58,7 @@ type Registro = Record<string, unknown>;
   imports: [RouterLink, Table, FormViewer, PageHeader],
   templateUrl: './registrar-asistencia-pedagogia.html',
   styleUrl: './registrar-asistencia-pedagogia.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegistrarAsistenciaPedagogia implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -133,8 +135,8 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
     { label: 'Fecha de Inscripción', campo: 'fechaInscripcion', width: '12%', activateFilter: false },
   ]);
 
-  page = 1;
-  pageSize = 10;
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -148,8 +150,8 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
   }
 
   filasPagina(): AsistentePedagogia[] {
-    const inicio = (this.page - 1) * this.pageSize;
-    return this.filasFiltradas().slice(inicio, inicio + this.pageSize);
+    const inicio = (this.page() - 1) * this.pageSize();
+    return this.filasFiltradas().slice(inicio, inicio + this.pageSize());
   }
 
   totalFiltrado(): number {
@@ -165,17 +167,17 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
       identificacion: evento.filter['identificacion'] ?? '',
       nombreInfractor: evento.filter['nombreInfractor'] ?? '',
     });
-    this.page = evento.page;
-    this.pageSize = evento.pageSize;
+    this.page.set(evento.page);
+    this.pageSize.set(evento.pageSize);
   }
 
   onCambioPagina(pagina: number): void {
-    this.page = pagina;
+    this.page.set(pagina);
   }
 
   onCambioTamanoPagina(tamano: number): void {
-    this.pageSize = tamano;
-    this.page = 1;
+    this.pageSize.set(tamano);
+    this.page.set(1);
   }
 
   private filasFiltradas(): AsistentePedagogia[] {
@@ -358,7 +360,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
         this.programacion.set(resultado.programacion);
         this.asistentes.set(resultado.asistentes);
         this.sincronizarOpcionesFiltro(resultado.asistentes);
-        this.page = 1;
+        this.page.set(1);
       },
       error: (err: unknown) => {
         this.cargando.set(false);

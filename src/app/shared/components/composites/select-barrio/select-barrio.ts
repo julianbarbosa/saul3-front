@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, Input, input, model, OnInit, signal } from '@angular/core';
 import { CatastroService } from '../../../../core/services/catastro.service';
 import { Select, SelectOption } from '../../select/select';
 
@@ -7,14 +7,15 @@ import { Select, SelectOption } from '../../select/select';
   imports: [Select],
   templateUrl: './select-barrio.html',
   styleUrl: './select-barrio.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SelectBarrio implements OnInit {
   private readonly catastro = inject(CatastroService);
 
-  @Input() label = 'Barrio';
-  @Input() placeholder = 'Seleccione un barrio';
+  readonly label = input('Barrio');
+  readonly placeholder = input('Seleccione un barrio');
   /** idbarrio seleccionado (string). */
-  @Input() value = '';
+  readonly value = model('');
 
   barrios = signal<SelectOption[]>([]);
 

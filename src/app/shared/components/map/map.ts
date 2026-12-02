@@ -1,14 +1,15 @@
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
+  effect,
   ElementRef,
-  Input,
-  OnChanges,
-  OnDestroy,
-  SimpleChanges,
-  ViewChild,
   inject,
+  input,
   isDevMode,
+  OnDestroy,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import type MapView from '@arcgis/core/views/MapView';
 import { environment } from '../../../../environments/environment';
@@ -18,16 +19,17 @@ import { environment } from '../../../../environments/environment';
   imports: [],
   templateUrl: './map.html',
   styleUrl: './map.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
+export class MapComponent implements AfterViewInit, OnDestroy {
   /** Latitud (por defecto: Cali). */
-  @Input() latitude = 3.4516;
+  readonly latitude = input(3.4516);
   /** Longitud (por defecto: Cali). */
-  @Input() longitude = -76.5225;
-  @Input() zoom = 16;
-  @Input() markerTitle = 'Ubicación';
+  readonly longitude = input(-76.5225);
+  readonly zoom = input(16);
+  readonly markerTitle = input('Ubicación');
 
-  @ViewChild('mapViewNode', { static: true }) mapViewNode!: ElementRef<HTMLDivElement>;
+  private readonly mapViewNode = viewChild.required<ElementRef<HTMLDivElement>>('mapViewNode');
 
   private mapView: MapView | null = null;
   private mapInitPromise: Promise<void> | null = null;
@@ -37,12 +39,22 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.mapInitPromise = this.initializeMap();
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (!this.mapView || (!changes['latitude'] && !changes['longitude'] && !changes['markerTitle'])) {
-      return;
-    }
-    void this.mapInitPromise?.then(() => this.updateMarker());
-  }
+  /**
+   * Reemplaza al antiguo `ngOnChanges`: reubica el marcador cuando cambian latitud, longitud o título.
+   * `zoom` no se observa a propósito (solo se aplica en la inicialización y al reubicar).
+   * En la primera ejecución el mapa aún no existe, así que no hace nada.
+   */
+  private readonly sincronizarMarcador = effect(() => {
+    this.latitude();
+    this.longitude();
+    this.markerTitle();
+    untracked(() => {
+      if (!this.mapView) {
+        return;
+      }
+      void this.mapInitPromise?.then(() => this.updateMarker());
+    });
+  });
 
   ngOnDestroy(): void {
     void this.mapView?.destroy();
@@ -50,7 +62,7 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private async initializeMap(): Promise<void> {
-    const container = this.mapViewNode?.nativeElement;
+    const container = this.mapViewNode()?.nativeElement;
     if (!container) {
       return;
     }
@@ -85,15 +97,15 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.mapView = new MapViewModule.default({
         container,
         map,
-        center: [this.longitude, this.latitude],
-        zoom: this.zoom,
+        center: [this.longitude(), this.latitude()],
+        zoom: this.zoom(),
       });
 
       await this.mapView.when();
 
       const point = new PointModule.default({
-        longitude: this.longitude,
-        latitude: this.latitude,
+        longitude: this.longitude(),
+        latitude: this.latitude(),
       });
 
       const marker = new GraphicModule.default({
@@ -106,10 +118,10 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
             width: 2,
           },
         }),
-        attributes: { title: this.markerTitle },
+        attributes: { title: this.markerTitle() },
         popupTemplate: {
-          title: this.markerTitle,
-          content: `Lat: ${this.latitude}<br/>Lon: ${this.longitude}`,
+          title: this.markerTitle(),
+          content: `Lat: ${this.latitude()}<br/>Lon: ${this.longitude()}`,
         },
       });
 
@@ -136,8 +148,8 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.mapView.graphics.removeAll();
 
     const point = new PointModule.default({
-      longitude: this.longitude,
-      latitude: this.latitude,
+      longitude: this.longitude(),
+      latitude: this.latitude(),
     });
 
     this.mapView.graphics.add(
@@ -149,15 +161,15 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
           outline: { color: '#ffffff', width: 2 },
         }),
         popupTemplate: {
-          title: this.markerTitle,
-          content: `Lat: ${this.latitude}<br/>Lon: ${this.longitude}`,
+          title: this.markerTitle(),
+          content: `Lat: ${this.latitude()}<br/>Lon: ${this.longitude()}`,
         },
       }),
     );
 
     await this.mapView.goTo({
       center: point,
-      zoom: this.zoom,
+      zoom: this.zoom(),
     });
   }
 

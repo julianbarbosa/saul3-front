@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   MenuChildItem,
@@ -14,6 +14,7 @@ import menuData from './menu.json';
   imports: [],
   templateUrl: './menu.html',
   styleUrl: './menu.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Menu {
   private readonly router = inject(Router);

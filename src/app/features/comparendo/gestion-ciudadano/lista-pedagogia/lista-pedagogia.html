@@ -1,12 +1,12 @@
 <div
   class="py-4"
   id="pedagogiaSeccion"
-  [class.container]="!enModal"
-  [class.lista-pedagogia--modal]="enModal"
+  [class.container]="!enModal()"
+  [class.lista-pedagogia--modal]="enModal()"
 >
 
     <!-- PANTALLA 1: MODAL DE LISTA DE CURSOS -->
-    <main *ngIf="!confirmandoInscripcion && !inscripcionExitosa" class="card border-0 shadow-sm"
+    <main *ngIf="!confirmandoInscripcion() && !inscripcionExitosa()" class="card border-0 shadow-sm"
         style="border-radius: 20px; overflow: hidden;">
 
         <!-- Header estilo gobierno -->
@@ -34,7 +34,7 @@
         <div class="card-body p-4" style="background-color: #ffffff;">
 
             <!-- Error de inscripción -->
-            <div *ngIf="errorInscripcion" class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert">
+            <div *ngIf="errorInscripcion()" class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert">
                 <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                 <span>No se pudo completar la inscripción. Verifique su conexión e intente nuevamente.</span>
             </div>
@@ -114,7 +114,7 @@
                                 <p *ngIf="curso.descripcionPedagogia" class="mb-2 curso-descripcion"
                                     style="text-align: justify;">
                                     <ng-container
-                                        *ngIf="expandidosCursos.has(curso.idProgramacionPedagogia); else descCorta">
+                                        *ngIf="expandidosCursos().has(curso.idProgramacionPedagogia); else descCorta">
                                         {{ curso.descripcionPedagogia }}
                                         <a class="ver-mas-btn" role="button"
                                             (click)="toggleExpandidoCurso(curso.idProgramacionPedagogia)"> Leer
@@ -143,7 +143,7 @@
                             <!-- Columna derecha -->
                             <div class="col-md-3 d-flex flex-column justify-content-center align-items-center gap-2 p-3"
                                 style="background-color: #fafbff;">
-                                <ng-container *ngIf="yaInscrito; else puedeInscribirse">
+                                <ng-container *ngIf="yaInscrito(); else puedeInscribirse">
                                     <div class="text-center">
                                         <i class="bi bi-check-circle-fill text-success mb-1" style="font-size:1.3rem;" aria-hidden="true"></i>
                                         <p class="mb-0 small fw-semibold text-success">Ya inscrito</p>
@@ -160,7 +160,7 @@
                                         style="border-radius: 10px;"
                                         [class.btn-primary]="(curso.cupos_disponibles ?? 0) > 0"
                                         [class.btn-secondary]="(curso.cupos_disponibles ?? 0) === 0"
-                                        [disabled]="(curso.cupos_disponibles ?? 0) === 0 || yaInscrito">
+                                        [disabled]="(curso.cupos_disponibles ?? 0) === 0 || yaInscrito()">
                                         <i class="bi bi-pencil-square" aria-hidden="true"></i>
                                         {{ (curso.cupos_disponibles ?? 0) > 0 ? 'INSCRIBIRSE' : 'SIN CUPOS' }}
                                     </button>
@@ -186,7 +186,7 @@
     </main>
 
     <!-- PANTALLA 2: CONFIRMACIÓN — RESUMEN + CELULAR -->
-    <main *ngIf="confirmandoInscripcion && !inscripcionExitosa" class="card border-0 shadow-sm confirm-card">
+    <main *ngIf="confirmandoInscripcion() && !inscripcionExitosa()" class="card border-0 shadow-sm confirm-card">
 
         <div class="card-header bg-white border-0 py-4 px-4 d-flex align-items-center gap-3 confirm-header">
             <div class="d-inline-flex align-items-center justify-content-center rounded-circle confirm-icon">
@@ -206,45 +206,45 @@
                     <div class="col-6">
                         <p class="text-uppercase fw-bold mb-1 confirm-label">Tipo</p>
                         <p class="mb-0 fw-semibold">
-                            {{ cursoSeleccionado?.nombrePedagogia }}
+                            {{ cursoSeleccionado()?.nombrePedagogia }}
                         </p>
                     </div>
                     <div class="col-3">
                         <p class="text-uppercase fw-bold mb-1 confirm-label">Fecha</p>
                         <p class="mb-0">
                             <i class="bi bi-calendar3 text-secondary me-1" aria-hidden="true"></i>
-                            {{ cursoSeleccionado?.fecha | date:'dd/MM/yyyy' }}
+                            {{ cursoSeleccionado()?.fecha | date:'dd/MM/yyyy' }}
                         </p>
                     </div>
                     <div class="col-3">
                         <p class="text-uppercase fw-bold mb-1 confirm-label">Hora</p>
                         <p class="mb-0">
                             <i class="bi bi-clock text-secondary me-1" aria-hidden="true"></i>
-                            {{ cursoSeleccionado?.hora }}
+                            {{ cursoSeleccionado()?.hora }}
                         </p>
                     </div>
                     <div class="col-12">
                         <p class="text-uppercase fw-bold mb-1 confirm-label">Lugar</p>
                         <p class="mb-0">
                             <i class="bi bi-geo-alt-fill text-secondary me-1" aria-hidden="true"></i>
-                            {{ cursoSeleccionado?.lugar || (cursoSeleccionado?.modalidad === 'virtual' ? 'Virtual -
+                            {{ cursoSeleccionado()?.lugar || (cursoSeleccionado()?.modalidad === 'virtual' ? 'Virtual -
                             enlace por correo' : 'CAM Cali') }}
                         </p>
                     </div>
 
                     <div class="col-6">
                         <p class="text-uppercase fw-bold mb-1 confirm-label">Comparendo</p>
-                        <p class="mb-0 fw-semibold text-primary">{{ comparendoIdNum }}</p>
+                        <p class="mb-0 fw-semibold text-primary">{{ comparendoIdNum() }}</p>
                     </div>
 
                     <!-- Descripción -->
                     <div class="col-12">
                         <p class="text-uppercase fw-bold mb-1 confirm-label">Descripción</p>
-                        <p class="mb-0 curso-descripcion">{{ cursoSeleccionado?.descripcionPedagogia }}</p>
+                        <p class="mb-0 curso-descripcion">{{ cursoSeleccionado()?.descripcionPedagogia }}</p>
                     </div>
 
                     <!-- Observaciones (solo si existe) -->
-                    <div *ngIf="cursoSeleccionado?.observaciones as obs" class="col-12">
+                    <div *ngIf="cursoSeleccionado()?.observaciones as obs" class="col-12">
                         <div class="d-flex align-items-start gap-2 p-2 rounded-2 curso-observaciones">
                             <i class="bi bi-info-circle-fill mt-1 curso-observaciones-icon" aria-hidden="true"></i>
                             <span class="curso-observaciones-texto">{{ obs }}</span>
@@ -264,11 +264,11 @@
                 <input type="text" [(ngModel)]="contacto" (ngModelChange)="onContactoChange($event)"
                     (keypress)="soloNumeros($event)"
                     placeholder="Ej: 3001234567" maxlength="10" inputmode="numeric" class="form-control form-control-lg"
-                    [class.is-invalid]="contactoInvalido" autocomplete="off" />
+                    [class.is-invalid]="contactoInvalido()" autocomplete="off" />
 
                 <!-- Mensaje de error -->
-                <div *ngIf="contactoInvalido" class="invalid-feedback d-block">
-                    {{ errorMensaje }}
+                <div *ngIf="contactoInvalido()" class="invalid-feedback d-block">
+                    {{ errorMensaje() }}
                 </div>
 
                 <!-- Texto de ayuda -->
@@ -278,9 +278,9 @@
             </div>
 
             <!-- Error -->
-            <div *ngIf="errorInscripcion" class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+            <div *ngIf="errorInscripcion()" class="alert alert-danger d-flex align-items-center gap-2" role="alert">
                 <i class="bi bi-exclamation-circle-fill flex-shrink-0" aria-hidden="true"></i>
-                <span>{{ errorMensajeInscripcion || 'No se pudo completar la inscripción. Verifique su conexión e intente nuevamente.' }}</span>
+                <span>{{ errorMensajeInscripcion() || 'No se pudo completar la inscripción. Verifique su conexión e intente nuevamente.' }}</span>
             </div>
 
             <div class="bg-white border-0 pt-3 d-flex justify-content-between confirm-footer">
@@ -299,7 +299,7 @@
     </main>
 
     <!-- PANTALLA 3: COMPROBANTE DE ÉXITO (con estilo gobierno) -->
-    <main *ngIf="inscripcionExitosa" class="card border-0 shadow-sm exito-card">
+    <main *ngIf="inscripcionExitosa()" class="card border-0 shadow-sm exito-card">
         <div class="card-header bg-white border-0 text-center py-5 exito-header">
             <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3 exito-check-circle">
                 <i class="bi bi-check-lg text-white exito-check-icon"></i>
@@ -312,20 +312,20 @@
             <div class="rounded-3 p-4 exito-resumen">
                 <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2 exito-row-border">
                     <span class="text-secondary">Código de Inscripción:</span>
-                    <strong class="text-primary">{{ pedagogiaId }}</strong>
+                    <strong class="text-primary">{{ pedagogiaId() }}</strong>
                 </div>
                 <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2 exito-row-border">
                     <span class="text-secondary">Modalidad:</span>
-                    <strong>{{ cursoSeleccionado?.modalidad }}</strong>
+                    <strong>{{ cursoSeleccionado()?.modalidad }}</strong>
                 </div>
                 <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2 exito-row-border">
                     <span class="text-secondary">Fecha y Hora:</span>
-                    <strong>{{ cursoSeleccionado?.fecha | date:'dd/MM/yyyy' }} {{ cursoSeleccionado?.hora }}</strong>
+                    <strong>{{ cursoSeleccionado()?.fecha | date:'dd/MM/yyyy' }} {{ cursoSeleccionado()?.hora }}</strong>
                 </div>
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="text-secondary">Lugar:</span>
-                    <strong class="text-end exito-lugar">{{ cursoSeleccionado?.lugar ||
-                        (cursoSeleccionado?.modalidad === 'virtual' ? 'Virtual - enlace por correo' : 'CAM Cali, Avenida
+                    <strong class="text-end exito-lugar">{{ cursoSeleccionado()?.lugar ||
+                        (cursoSeleccionado()?.modalidad === 'virtual' ? 'Virtual - enlace por correo' : 'CAM Cali, Avenida
                         2N') }}</strong>
                 </div>
             </div>

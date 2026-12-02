@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -14,7 +14,8 @@ import {
   selector: 'app-crea-objecion',
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './crea-objecion.html',
-  styleUrls: []
+  styleUrls: [],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreaObjecionComponent implements OnInit {
 
@@ -29,17 +30,17 @@ export class CreaObjecionComponent implements OnInit {
   maxDias: number | null = null;
   fechaHoy: string = new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  cargando: boolean = true;
-  puedeObjetar: boolean = false;
-  mensajeNoPuedeObjetar: string = '';
-  errorAlCargar: boolean = false;
+  readonly cargando = signal(true);
+  readonly puedeObjetar = signal(false);
+  readonly mensajeNoPuedeObjetar = signal('');
+  readonly errorAlCargar = signal(false);
 
-  objecionExitosa: boolean = false;
-  idObjecionCreada: number | null = null;
-  errorEnvio: boolean = false;
-  mensajeErrorEnvio: string = '';
+  readonly objecionExitosa = signal(false);
+  readonly idObjecionCreada = signal<number | null>(null);
+  readonly errorEnvio = signal(false);
+  readonly mensajeErrorEnvio = signal('');
 
-  archivosSeleccionados: File[] = [];
+  readonly archivosSeleccionados = signal<File[]>([]);
 
   form: FormGroup = this.fb.group({
     phoneGov:     ['', [Validators.required, Validators.pattern(/^3\d{9}$/)]],
@@ -61,8 +62,8 @@ export class CreaObjecionComponent implements OnInit {
     if (this.idComparendo) {
       this.verificarValidarObjecion();
     } else {
-      this.errorAlCargar = true;
-      this.cargando = false;
+      this.errorAlCargar.set(true);
+      this.cargando.set(false);
     }
   }
 
@@ -70,15 +71,16 @@ export class CreaObjecionComponent implements OnInit {
     this.objecionSvc.validarObjecion(this.idComparendo!).subscribe({
       next: (resp) => {
         const r = resp as any;
-        this.puedeObjetar = r?.success === true || r?.puede === true || r?.data === true;
-        if (!this.puedeObjetar) {
-          this.mensajeNoPuedeObjetar = r?.msg || r?.message || 'No puede realizar una objeción en este momento.';
+        const puede = r?.success === true || r?.puede === true || r?.data === true;
+        this.puedeObjetar.set(puede);
+        if (!puede) {
+          this.mensajeNoPuedeObjetar.set(r?.msg || r?.message || 'No puede realizar una objeción en este momento.');
         }
-        this.cargando = false;
+        this.cargando.set(false);
       },
       error: () => {
-        this.errorAlCargar = true;
-        this.cargando = false;
+        this.errorAlCargar.set(true);
+        this.cargando.set(false);
       }
     });
   }
@@ -91,59 +93,63 @@ export class CreaObjecionComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     if (!input.files) return;
     const nuevos = Array.from(input.files);
-    if (this.archivosSeleccionados.length + nuevos.length > 5) {
+    const actuales = this.archivosSeleccionados();
+    if (actuales.length + nuevos.length > 5) {
       alert('Máximo 5 archivos permitidos.');
       input.value = '';
       return;
     }
+    const aceptados: File[] = [];
     for (const file of nuevos) {
       if (file.size > 5 * 1024 * 1024) { alert(`${file.name} excede 5 MB.`); continue; }
       if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) { alert(`Formato no soportado: ${file.name}`); continue; }
-      this.archivosSeleccionados.push(file);
+      aceptados.push(file);
     }
+    this.archivosSeleccionados.set([...actuales, ...aceptados]);
     input.value = '';
   }
 
   eliminarArchivo(file: File): void {
-    this.archivosSeleccionados = this.archivosSeleccionados.filter(f => f !== file);
+    this.archivosSeleccionados.update(archivos => archivos.filter(f => f !== file));
   }
 
   submitObjection(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
 
-    this.errorEnvio = false;
+    this.errorEnvio.set(false);
     this.objecionSvc.guardarObjecion({
       idComparendo:      this.idComparendo!,
       argumentos:        this.form.value.argumentsGov.trim(),
       telefono:          this.form.value.phoneGov,
       email:             this.form.value.emailGov.trim(),
       direccionnotifica: this.form.value.addressGov.trim(),
-    }, this.archivosSeleccionados).subscribe({
+    }, this.archivosSeleccionados()).subscribe({
       next: (resp) => {
         const r = resp as any;
         if (r?.success === false) {
-          this.errorEnvio = true;
-          this.mensajeErrorEnvio = r?.msg || 'No se pudo registrar la objeción.';
+          this.errorEnvio.set(true);
+          this.mensajeErrorEnvio.set(r?.msg || 'No se pudo registrar la objeción.');
           return;
         }
-        this.idObjecionCreada = r?.idObjecion ?? r?.data?.id ?? r?.id ?? null;
-        this.objecionExitosa = true;
+        this.idObjecionCreada.set(r?.idObjecion ?? r?.data?.id ?? r?.id ?? null);
+        this.objecionExitosa.set(true);
       },
       error: (err) => {
-        this.errorEnvio = true;
-        this.mensajeErrorEnvio = err?.error?.msg || err?.error?.message || `Error ${err?.status ?? ''}`;
+        this.errorEnvio.set(true);
+        this.mensajeErrorEnvio.set(err?.error?.msg || err?.error?.message || `Error ${err?.status ?? ''}`);
       }
     });
   }
 
   descargarCertificado(): void {
-    if (!this.idObjecionCreada) return;
-    this.objecionSvc.descargarCertificado(this.idObjecionCreada).subscribe({
+    const idObjecion = this.idObjecionCreada();
+    if (!idObjecion) return;
+    this.objecionSvc.descargarCertificado(idObjecion).subscribe({
       next: (blob) => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `certificado-objecion-${this.idObjecionCreada}.pdf`;
+        a.download = `certificado-objecion-${idObjecion}.pdf`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },

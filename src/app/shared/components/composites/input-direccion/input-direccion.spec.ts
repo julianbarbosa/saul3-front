@@ -64,8 +64,8 @@ describe('InputDireccion', () => {
 
     fixture = TestBed.createComponent(InputDireccion);
     component = fixture.componentInstance;
-    component.label = 'Dirección';
-    component.id = 'campo-dir';
+    fixture.componentRef.setInput('label', 'Dirección');
+    fixture.componentRef.setInput('id', 'campo-dir');
     fixture.detectChanges();
   });
 

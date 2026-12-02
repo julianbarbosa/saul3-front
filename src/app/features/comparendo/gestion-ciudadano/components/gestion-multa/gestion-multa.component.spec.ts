@@ -9,16 +9,15 @@ describe('GestionMultaComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [GestionMultaComponent],
-      imports: [HttpClientTestingModule],
+      imports: [GestionMultaComponent, HttpClientTestingModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(GestionMultaComponent);
     component = fixture.componentInstance;
-    component.comparendoId = 1;
-    component.numeroIdentificacion = '123456789';
-    component.valorBase = 100000;
-    component.fechaProntoPago = '2026-12-31';
+    fixture.componentRef.setInput('comparendoId', 1);
+    fixture.componentRef.setInput('numeroIdentificacion', '123456789');
+    fixture.componentRef.setInput('valorBase', 100000);
+    fixture.componentRef.setInput('fechaProntoPago', '2026-12-31');
     fixture.detectChanges();
   });
 

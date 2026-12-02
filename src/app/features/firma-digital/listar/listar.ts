@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ColumnaTabla,
@@ -25,6 +25,7 @@ function textoCelda(valor: unknown): string {
   imports: [Table, ModalMensajeComponent, PageHeader],
   templateUrl: './listar.html',
   styleUrl: './listar.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Listar implements OnInit {
   private readonly procesoFirmaService = inject(ProcesoFirmaService);
@@ -37,8 +38,8 @@ export class Listar implements OnInit {
   readonly total = signal(0);
   readonly cargando = signal(false);
 
-  page = 1;
-  pageSize = 10;
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly tamanosPagina = TAMANOS_PAGINA;
 
   modalMensajeVisible = signal(false);
@@ -61,8 +62,8 @@ export class Listar implements OnInit {
   ];
 
   readonly filasPagina = computed(() => {
-    const inicio = (this.page - 1) * this.pageSize;
-    return this.todasLasFilas().slice(inicio, inicio + this.pageSize);
+    const inicio = (this.page() - 1) * this.pageSize();
+    return this.todasLasFilas().slice(inicio, inicio + this.pageSize());
   });
 
   ngOnInit(): void {
@@ -74,17 +75,17 @@ export class Listar implements OnInit {
     page: number;
     pageSize: number;
   }): void {
-    this.page = evento.page;
-    this.pageSize = evento.pageSize;
+    this.page.set(evento.page);
+    this.pageSize.set(evento.pageSize);
   }
 
   onCambioPagina(pagina: number): void {
-    this.page = pagina;
+    this.page.set(pagina);
   }
 
   onCambioTamanoPagina(tamano: number): void {
-    this.pageSize = tamano;
-    this.page = 1;
+    this.pageSize.set(tamano);
+    this.page.set(1);
   }
 
   cerrarModalMensaje(): void {
@@ -105,7 +106,7 @@ export class Listar implements OnInit {
         }));
         this.todasLasFilas.set(filas);
         this.total.set(filas.length);
-        this.page = 1;
+        this.page.set(1);
 
         if (filas.length === 0) {
           this.mostrarModalMensaje('No se encontraron procesos de firma', 'info');

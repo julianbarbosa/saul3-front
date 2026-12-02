@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
 import {
@@ -13,6 +13,7 @@ import { ListaPedagogiaComponent } from '../../lista-pedagogia/lista-pedagogia.c
   imports: [CommonModule, ListaPedagogiaComponent],
   templateUrl: './gestion-pedagogia.component.html',
   styleUrls: ['./gestion-pedagogia.component.sass'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GestionPedagogiaComponent {
   readonly descripcionMedidaPedagogica =
@@ -20,35 +21,35 @@ export class GestionPedagogiaComponent {
   private pedagogiaService = inject(PedagogiaService);
   private busquedaState = inject(BusquedaStateService);
 
-  @Input() conmutablePorPedagogia = false;
-  @Input() mostrarPedagogia = false;
+  readonly conmutablePorPedagogia = input(false);
+  readonly mostrarPedagogia = input(false);
   /** Número para API de pedagogía (preferir numeroFormato). */
-  @Input() expediente = '';
+  readonly expediente = input('');
   /** Etiqueta visible: mismo valor que detalle (`comparendo.expediente`). */
-  @Input() numeroExpediente = '';
-  @Input() comparendoId: number | null = null;
-  @Input() identificacion: string | null = null;
-  @Input() pedagogiaId: number | null = null;
-  @Input() pedagogiaEstado: number | null = null;
-  @Input() puedeInscribirsePedagogia = false;
-  @Input() nombrePedagogia = '';
-  @Input() descripcionPedagogia = '';
-  @Input() pedagogia: PedagogiaInscripcion | null = null;
+  readonly numeroExpediente = input('');
+  readonly comparendoId = input<number | null>(null);
+  readonly identificacion = input<string | null>(null);
+  readonly pedagogiaId = input<number | null>(null);
+  readonly pedagogiaEstado = input<number | null>(null);
+  readonly puedeInscribirsePedagogia = input(false);
+  readonly nombrePedagogia = input('');
+  readonly descripcionPedagogia = input('');
+  readonly pedagogia = input<PedagogiaInscripcion | null>(null);
 
-  @Output() inscripcionCompletada = new EventEmitter<void>();
+  readonly inscripcionCompletada = output<void>();
 
-  mostrarModalListaPedagogia = false;
+  readonly mostrarModalListaPedagogia = signal(false);
 
   get programacion(): ProgramacionDetalle | null {
-    return this.pedagogia?.programacion_pedagogia ?? null;
+    return this.pedagogia()?.programacion_pedagogia ?? null;
   }
 
   get mostrarSeccionPedagogia(): boolean {
-    return !!(this.pedagogiaId || this.puedeInscribirsePedagogia);
+    return !!(this.pedagogiaId() || this.puedeInscribirsePedagogia());
   }
 
   get etiquetaPedagogiaEstado(): string {
-    switch (this.pedagogiaEstado) {
+    switch (this.pedagogiaEstado()) {
       case 1:
         return 'Inscrito';
       case 3:
@@ -59,10 +60,9 @@ export class GestionPedagogiaComponent {
         return 'Pendiente';
     }
   }
-  
 
   get clasePedagogiaEstado(): string {
-    switch (this.pedagogiaEstado) {
+    switch (this.pedagogiaEstado()) {
       case 1:
         return 'bg-warning';
       case 3:
@@ -91,21 +91,24 @@ export class GestionPedagogiaComponent {
   }
 
   inscribirsePedagogia(): void {
-    if (!this.expediente) {
+    const expediente = this.expediente();
+    if (!expediente) {
       return;
     }
-    this.busquedaState.expediente = this.expediente;
-    if (this.comparendoId != null) {
-      this.busquedaState.comparendoId = this.comparendoId;
+    this.busquedaState.expediente = expediente;
+    const comparendoId = this.comparendoId();
+    if (comparendoId != null) {
+      this.busquedaState.comparendoId = comparendoId;
     }
-    if (this.identificacion) {
-      this.busquedaState.identificacion = this.identificacion;
+    const identificacion = this.identificacion();
+    if (identificacion) {
+      this.busquedaState.identificacion = identificacion;
     }
-    this.mostrarModalListaPedagogia = true;
+    this.mostrarModalListaPedagogia.set(true);
   }
 
   cerrarModalListaPedagogia(): void {
-    this.mostrarModalListaPedagogia = false;
+    this.mostrarModalListaPedagogia.set(false);
   }
 
   onInscripcionCompletada(): void {
@@ -113,13 +116,14 @@ export class GestionPedagogiaComponent {
   }
 
   descargarCertificadoPedagogia(): void {
-    if (!this.pedagogiaId) return;
-    this.pedagogiaService.certificadoInscripcionPedagogia(this.pedagogiaId).subscribe({
+    const pedagogiaId = this.pedagogiaId();
+    if (!pedagogiaId) return;
+    this.pedagogiaService.certificadoInscripcionPedagogia(pedagogiaId).subscribe({
       next: (blob) => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `certificado-pedagogia-${this.pedagogiaId}.pdf`;
+        a.download = `certificado-pedagogia-${this.pedagogiaId()}.pdf`;
         a.click();
         URL.revokeObjectURL(url);
       },
@@ -130,13 +134,14 @@ export class GestionPedagogiaComponent {
   }
 
   descargarCertificadoAsistencia(): void {
-    if (!this.pedagogiaId) return;
-    this.pedagogiaService.certificadoAsistenciaPedagogia(this.pedagogiaId).subscribe({
+    const pedagogiaId = this.pedagogiaId();
+    if (!pedagogiaId) return;
+    this.pedagogiaService.certificadoAsistenciaPedagogia(pedagogiaId).subscribe({
       next: (blob) => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `certificado-asistencia-${this.pedagogiaId}.pdf`;
+        a.download = `certificado-asistencia-${this.pedagogiaId()}.pdf`;
         a.click();
         URL.revokeObjectURL(url);
       },

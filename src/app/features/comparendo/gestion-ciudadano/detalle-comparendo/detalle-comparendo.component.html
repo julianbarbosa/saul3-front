@@ -1,7 +1,7 @@
-<div [ngClass]="enModal ? 'container-fluid px-0 py-0' : 'container py-4'">
+<div [ngClass]="enModal() ? 'container-fluid px-0 py-0' : 'container py-4'">
 
   <!-- Breadcrumb -->
-  <nav *ngIf="!enModal" aria-label="breadcrumb" class="mb-4">
+  <nav *ngIf="!enModal()" aria-label="breadcrumb" class="mb-4">
     <ol class="breadcrumb">
       <li class="breadcrumb-item">
         <a class="dc-link" (click)="volver()">Inicio</a>
@@ -201,7 +201,7 @@
   </ng-container>
 
 
-  <div *ngIf="!enModal" class="mt-2 d-flex flex-wrap justify-content-end gap-2">
+  <div *ngIf="!enModal()" class="mt-2 d-flex flex-wrap justify-content-end gap-2">
     <button type="button" class="btn btn-primary d-flex align-items-center gap-2 fw-semibold dc-btn"
       (click)="volver()">
       <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver al listado de comparendos
@@ -217,7 +217,7 @@
 <!-- ══════════════════════════════════════════════
      MODAL ADVERTENCIA OBJECIÓN — Kit UI Gov.co 9.2
      ══════════════════════════════════════════════ -->
-<ng-container *ngIf="mostrarModalObjecion">
+<ng-container *ngIf="mostrarModalObjecion()">
 
   <!-- Backdrop -->
   <div class="modal-objecion-backdrop" (click)="cerrarModalObjecion()"></div>
@@ -228,7 +228,7 @@
     <div class="card border-0 shadow-lg w-100 modal-objecion-card">
 
       <!-- ── PASO 1: Advertencia + checkbox ── -->
-      <ng-container *ngIf="pasoModalObjecion === 1">
+      <ng-container *ngIf="pasoModalObjecion() === 1">
 
         <div class="card-header modal-header-warning border-0 py-4 px-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-3">
@@ -292,9 +292,9 @@
           </button>
           <button type="button" (click)="avanzarConfirmacion()"
             class="btn fw-semibold px-4 d-flex align-items-center gap-2 modal-btn"
-            [class.btn-primary]="aceptaAdvertencia"
-            [class.btn-secondary]="!aceptaAdvertencia"
-            [disabled]="!aceptaAdvertencia">
+            [class.btn-primary]="aceptaAdvertencia()"
+            [class.btn-secondary]="!aceptaAdvertencia()"
+            [disabled]="!aceptaAdvertencia()">
             <i class="bi bi-arrow-right" aria-hidden="true"></i>
             Radicar objeción
           </button>
@@ -303,7 +303,7 @@
       </ng-container>
 
       <!-- ── PASO 2: Confirmación final ── -->
-      <ng-container *ngIf="pasoModalObjecion === 2">
+      <ng-container *ngIf="pasoModalObjecion() === 2">
 
         <div class="card-header modal-header-confirm border-0 py-4 px-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-3">
@@ -328,7 +328,7 @@
         </div>
 
         <div class="card-footer bg-white border-0 py-3 px-4 d-flex justify-content-end gap-3 modal-footer-line">
-          <button type="button" (click)="pasoModalObjecion = 1"
+          <button type="button" (click)="pasoModalObjecion.set(1)"
             class="btn btn-outline-secondary fw-semibold px-4 modal-btn">
             <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Cancelar
           </button>

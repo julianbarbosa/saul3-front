@@ -1,4 +1,15 @@
-import { Component, OnInit, inject, Input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -27,7 +38,8 @@ interface Comparendo {
   selector: 'app-lista-comparendos',
   imports: [CommonModule, FormsModule, NgbPaginationModule, DetalleComparendoComponent],
   templateUrl: './lista-comparendos.component.html',
-  styleUrls: ['./lista-comparendos.component.sass']
+  styleUrls: ['./lista-comparendos.component.sass'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ListaComparendosComponent implements OnInit {
 
@@ -38,42 +50,59 @@ export class ListaComparendosComponent implements OnInit {
   private pedagogiaService = inject(PedagogiaService);
   private crearReciboService = inject(CrearReciboPagoService);
   private crearObjecionService = inject(CrearObjecionService);
+  private destroyRef = inject(DestroyRef);
   /** Cuando true (p. ej. embebido en main), oculta cabecera duplicada. */
-  @Input() embebido = false;
+  readonly embebido = input(false);
 
-  @Input()
-  set comparendos(value: Comparendo[] | null | undefined) {
-    const list = Array.isArray(value) ? value : [];
-    this.asignarComparendos(
-      list.map((item) =>
-        this.mapearComparendo(item as unknown as Record<string, unknown>),
-      ),
+  /** Lista que entrega el padre (p. ej. main); la lista que se muestra es `listaComparendos`. */
+  readonly comparendos = input<Comparendo[] | null | undefined>(null);
+
+  readonly identificacion = input<string | null>(null);
+  readonly identificacionParam = signal<string | null>(null);
+  readonly cargando = signal(false);
+  readonly errorAlCargar = signal(false);
+
+  /**
+   * Lista mostrada: parte de la que entrega el padre y se reemplaza al consultar la API
+   * o restaurar el estado. Cada vez que cambia se reinician filtro, página y filas expandidas.
+   */
+  readonly listaComparendos = linkedSignal<Comparendo[]>(() => {
+    const lista = this.comparendos();
+    return (Array.isArray(lista) ? lista : []).map((item) =>
+      this.mapearComparendo(item as unknown as Record<string, unknown>),
     );
-  }
-  get comparendos(): Comparendo[] {
-    return this._comparendos;
-  }
-  private _comparendos: Comparendo[] = [];
+  });
+  readonly filtro = linkedSignal<Comparendo[], string>({
+    source: this.listaComparendos,
+    computation: () => '',
+  });
+  /** Vuelve a la página 1 al cambiar la lista o el filtro. */
+  readonly page = linkedSignal<{ lista: Comparendo[]; filtro: string }, number>({
+    source: () => ({ lista: this.listaComparendos(), filtro: this.filtro() }),
+    computation: () => 1,
+  });
+  readonly expandidos = linkedSignal<Comparendo[], ReadonlySet<string | number>>({
+    source: this.listaComparendos,
+    computation: () => new Set<string | number>(),
+  });
 
-  @Input() identificacion: string | null = null;
-  identificacionParam: string | null = null;
-  cargando: boolean = false;
-  errorAlCargar: boolean = false;
+  readonly mostrarModalDetalle = signal(false);
+  readonly mostrarModalObjecion = signal(false);
+  readonly pasoModalObjecion = signal<1 | 2>(1);
+  readonly aceptaAdvertencia = signal(false);
+  readonly comparendoParaObjetar = signal<Comparendo | null>(null);
 
-  mostrarModalDetalle = false;
-  mostrarModalObjecion: boolean = false;
-  pasoModalObjecion: 1 | 2 = 1;
-  aceptaAdvertencia: boolean = false;
-  comparendoParaObjetar: Comparendo | null = null;
-
-  page = 1;
   readonly pageSize = 5;
-  filtro = '';
-  expandidos = new Set<string | number>();
   readonly LIMITE_TEXTO = 90;
 
   toggleExpandido(id: string | number): void {
-    this.expandidos.has(id) ? this.expandidos.delete(id) : this.expandidos.add(id);
+    this.expandidos.update((actuales) => {
+      const siguientes = new Set(actuales);
+      if (!siguientes.delete(id)) {
+        siguientes.add(id);
+      }
+      return siguientes;
+    });
   }
 
   /** Convierte fechas API (`YYYY-MM-DD HH:mm:ss`) para el pipe `date`. */
@@ -93,14 +122,13 @@ export class ListaComparendosComponent implements OnInit {
     return (texto?.length ?? 0) > this.LIMITE_TEXTO;
   }
 
-  get tieneComparendos(): boolean {
-    return this._comparendos.length > 0;
-  }
+  readonly tieneComparendos = computed(() => this.listaComparendos().length > 0);
 
-  get comparendosFiltrados(): Comparendo[] {
-    const term = this.filtro.trim().toLowerCase();
-    if (!term) return this._comparendos;
-    return this._comparendos.filter((c) => {
+  readonly comparendosFiltrados = computed<Comparendo[]>(() => {
+    const lista = this.listaComparendos();
+    const term = this.filtro().trim().toLowerCase();
+    if (!term) return lista;
+    return lista.filter((c) => {
       const campos = [
         c.comparendoId,
         c.numeroFormato,
@@ -115,22 +143,15 @@ export class ListaComparendosComponent implements OnInit {
           .includes(term),
       );
     });
-  }
+  });
 
-  get comparendosPaginados(): Comparendo[] {
-    const inicio = (this.page - 1) * this.pageSize;
-    return this.comparendosFiltrados.slice(inicio, inicio + this.pageSize);
-  }
-
-  onFiltroChange(): void {
-    this.page = 1;
-  }
+  readonly comparendosPaginados = computed<Comparendo[]>(() => {
+    const inicio = (this.page() - 1) * this.pageSize;
+    return this.comparendosFiltrados().slice(inicio, inicio + this.pageSize);
+  });
 
   private asignarComparendos(list: Comparendo[]): void {
-    this._comparendos = list;
-    this.filtro = '';
-    this.page = 1;
-    this.expandidos.clear();
+    this.listaComparendos.set(list);
   }
 
   private extraerListaComparendos(response: unknown): unknown[] {
@@ -202,32 +223,29 @@ export class ListaComparendosComponent implements OnInit {
 
   ngOnInit(): void {
     marcarAccesoPublicoCodigoPolicia(this.router, this.route, this.busquedaState);
-    this.route.queryParamMap.subscribe(params => {
-      // En vista embebida el padre (main) ya cargó los comparendos y los pasa por @Input.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      // En vista embebida el padre (main) ya cargó los comparendos y los pasa por input.
       // Si volvemos a consultar aquí, una respuesta fallida o distinta sobrescribe la lista.
-      if (this.embebido) {
-        this.identificacionParam =
-          this.identificacion
-          ?? this.busquedaState.identificacion
-          ?? params.get('identificacion');
+      const identificacion =
+        this.identificacion()
+        ?? this.busquedaState.identificacion
+        ?? params.get('identificacion');
+      this.identificacionParam.set(identificacion);
+      if (this.embebido()) {
         return;
       }
 
-      this.identificacionParam =
-        this.identificacion
-        ?? this.busquedaState.identificacion
-        ?? params.get('identificacion');
       const tipo =
         this.busquedaState.tipo
         ?? params.get('tipo')
         ?? undefined;
 
-      if (this._comparendos.length === 0 && this.restaurarComparendosDesdeEstado()) {
+      if (this.listaComparendos().length === 0 && this.restaurarComparendosDesdeEstado()) {
         return;
       }
 
-      if (this.identificacionParam && this._comparendos.length === 0) {
-        this.buscarComparendos(this.identificacionParam, tipo);
+      if (identificacion && this.listaComparendos().length === 0) {
+        this.buscarComparendos(identificacion, tipo);
       }
     });
   }
@@ -244,8 +262,8 @@ export class ListaComparendosComponent implements OnInit {
   }
 
   buscarComparendos(identificacion: string, tipo?: string): void {
-    this.cargando = true;
-    this.errorAlCargar = false;
+    this.cargando.set(true);
+    this.errorAlCargar.set(false);
     this.comparendoService.getComparendosPorIdentificacion(identificacion, tipo).subscribe({
       next: (response) => {
         const data = this.extraerListaComparendos(response);
@@ -254,54 +272,54 @@ export class ListaComparendosComponent implements OnInit {
         );
         this.asignarComparendos(mapeados);
         this.busquedaState.comparendosConsulta = mapeados.map((c) => ({ ...c }));
-
-        this.page = 1;
-        this.cargando = false;
+        this.cargando.set(false);
       },
       error: (err: unknown) => {
         console.error('Error al consultar la API:', err);
         this.asignarComparendos([]);
-        this.cargando = false;
-        this.errorAlCargar = true;
+        this.cargando.set(false);
+        this.errorAlCargar.set(true);
       }
     });
   }
 
   prepararDetalle(comparendo: Comparendo): void {
     this.busquedaState.comparendoId = +comparendo.comparendoId;
-    if (this._comparendos.length > 0) {
-      this.busquedaState.comparendosConsulta = this._comparendos.map((c) => ({ ...c }));
+    const lista = this.listaComparendos();
+    if (lista.length > 0) {
+      this.busquedaState.comparendosConsulta = lista.map((c) => ({ ...c }));
     }
   }
 
   verMas(comparendo: Comparendo): void {
     this.prepararDetalle(comparendo);
-    this.mostrarModalDetalle = true;
+    this.mostrarModalDetalle.set(true);
   }
 
   cerrarModalDetalle(): void {
-    this.mostrarModalDetalle = false;
+    this.mostrarModalDetalle.set(false);
   }
 
   abrirModalObjecion(comparendo: Comparendo): void {
-    this.comparendoParaObjetar = comparendo;
-    this.aceptaAdvertencia = false;
-    this.pasoModalObjecion = 1;
-    this.mostrarModalObjecion = true;
+    this.comparendoParaObjetar.set(comparendo);
+    this.aceptaAdvertencia.set(false);
+    this.pasoModalObjecion.set(1);
+    this.mostrarModalObjecion.set(true);
   }
 
   cerrarModalObjecion(): void {
-    this.mostrarModalObjecion = false;
-    this.comparendoParaObjetar = null;
-    this.aceptaAdvertencia = false;
+    this.mostrarModalObjecion.set(false);
+    this.comparendoParaObjetar.set(null);
+    this.aceptaAdvertencia.set(false);
   }
 
   avanzarConfirmacion(): void {
-    if (this.aceptaAdvertencia) this.pasoModalObjecion = 2;
+    if (this.aceptaAdvertencia()) this.pasoModalObjecion.set(2);
   }
 
   confirmarObjecion(): void {
-    if (this.comparendoParaObjetar) this.irAObjecion(this.comparendoParaObjetar);
+    const comparendo = this.comparendoParaObjetar();
+    if (comparendo) this.irAObjecion(comparendo);
     this.cerrarModalObjecion();
   }
 
@@ -331,7 +349,7 @@ export class ListaComparendosComponent implements OnInit {
   }
   // Metodo para descargar el recibo de pago
   descargarReciboPago(idComparendo: number): void {
-    const numeroIdentificacion = this.identificacionParam ?? this.identificacion;
+    const numeroIdentificacion = this.identificacionParam() ?? this.identificacion();
     if (!numeroIdentificacion) {
       alert('No se encontró el número de identificación para generar el recibo.');
       return;

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -49,11 +49,12 @@ const DESCRIPCION_AMONESTACION =
   imports: [CommonModule, FormsModule, GestionMultaComponent, GestionPedagogiaComponent],
   templateUrl: './detalle-comparendo.component.html',
   styleUrls: ['./detalle-comparendo.component.sass'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DetalleComparendoComponent implements OnInit {
   /** Vista embebida en modal de la lista (sin breadcrumb ni navegación de pie). */
-  @Input() enModal = false;
-  @Output() cerrarModal = new EventEmitter<void>();
+  readonly enModal = input(false);
+  readonly cerrarModal = output<void>();
 
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -63,11 +64,9 @@ export class DetalleComparendoComponent implements OnInit {
   private comparendoService = inject(ComparendoService);
   private busquedaState = inject(BusquedaStateService);
 
-  comparendoIdParam: string | null = null;
   identificacionParam: string | null = null;
   cargando = signal(true);
   errorAlCargar = signal(false);
-  infoLegalCollapsed = true;
   puedeObjetar = signal(false);
   objecionValidacion = signal<{
     success: boolean;
@@ -81,9 +80,9 @@ export class DetalleComparendoComponent implements OnInit {
   comparendo = signal<Comparendo | null>(null);
   infoPedagogia = signal<ProgramacionPedagogia | null>(null);
 
-  mostrarModalObjecion = false;
-  pasoModalObjecion: 1 | 2 = 1;
-  aceptaAdvertencia = false;
+  readonly mostrarModalObjecion = signal(false);
+  readonly pasoModalObjecion = signal<1 | 2>(1);
+  readonly aceptaAdvertencia = signal(false);
 
   private ctxNavegacion(): RutasCodigoPoliciaCtx {
     return { route: this.route, busquedaState: this.busquedaState };
@@ -480,11 +479,11 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   private cerrarModalSiAplica(): void {
-    if (this.enModal) this.cerrarModal.emit();
+    if (this.enModal()) this.cerrarModal.emit();
   }
 
   volver(): void {
-    if (this.enModal) {
+    if (this.enModal()) {
       this.cerrarModalSiAplica();
       return;
     }
@@ -603,18 +602,18 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   abrirModalObjecion(): void {
-    this.aceptaAdvertencia = false;
-    this.pasoModalObjecion = 1;
-    this.mostrarModalObjecion = true;
+    this.aceptaAdvertencia.set(false);
+    this.pasoModalObjecion.set(1);
+    this.mostrarModalObjecion.set(true);
   }
 
   cerrarModalObjecion(): void {
-    this.mostrarModalObjecion = false;
-    this.aceptaAdvertencia = false;
+    this.mostrarModalObjecion.set(false);
+    this.aceptaAdvertencia.set(false);
   }
 
   avanzarConfirmacion(): void {
-    if (this.aceptaAdvertencia) this.pasoModalObjecion = 2;
+    if (this.aceptaAdvertencia()) this.pasoModalObjecion.set(2);
   }
 
   confirmarObjecion(): void {

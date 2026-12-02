@@ -1,15 +1,15 @@
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
-  EventEmitter,
+  effect,
   inject,
-  Input,
-  OnChanges,
+  input,
   OnInit,
-  Output,
-  SimpleChanges,
+  output,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -78,8 +78,9 @@ interface HistorialTrasladoFila {
   ],
   templateUrl: './registrar-movimiento-expediente.component.html',
   styleUrl: './registrar-movimiento-expediente.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges {
+export class RegistrarMovimientoExpedienteComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -87,11 +88,11 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
   readonly permisos = inject(PermisosService);
 
   /** Número de expediente al abrir embebido (p. ej. desde listado múltiple). */
-  @Input() comparendoInicial: string | null = null;
+  readonly comparendoInicial = input<string | null>(null);
   /** true = sin título de página; pensado para modal. */
-  @Input() embebido = false;
-  @Output() cerrado = new EventEmitter<void>();
-  @Output() registroExitoso = new EventEmitter<void>();
+  readonly embebido = input(false);
+  readonly cerrado = output<void>();
+  readonly registroExitoso = output<void>();
 
   readonly ejemploNumeroExpediente = EJEMPLO_NUMERO_EXPEDIENTE;
 
@@ -135,22 +136,30 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
     });
   }
 
+  /** Último `comparendoInicial` ya atendido; `undefined` hasta que `ngOnInit` termina. */
+  private comparendoAtendido: string | null | undefined = undefined;
+
+  /** Reemplaza al antiguo `ngOnChanges`: recarga solo si el padre cambia el expediente tras la carga inicial. */
+  private readonly recargarAlCambiarComparendoInicial = effect(() => {
+    const valor = this.comparendoInicial()?.trim() ?? null;
+    untracked(() => {
+      if (this.comparendoAtendido === undefined || valor === this.comparendoAtendido) {
+        return;
+      }
+      this.comparendoAtendido = valor;
+      if (valor) {
+        this.limpiar();
+        this.cargarComparendoInicial(valor);
+      }
+    });
+  });
+
   ngOnInit(): void {
     const desdeRuta = this.route.snapshot.queryParamMap.get('comparendo')?.trim();
-    const inicial = this.comparendoInicial?.trim() || desdeRuta;
+    this.comparendoAtendido = this.comparendoInicial()?.trim() ?? null;
+    const inicial = this.comparendoInicial()?.trim() || desdeRuta;
     if (inicial) {
       this.cargarComparendoInicial(inicial);
-    }
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    if (!changes['comparendoInicial'] || changes['comparendoInicial'].firstChange) {
-      return;
-    }
-    const valor = this.comparendoInicial?.trim();
-    if (valor) {
-      this.limpiar();
-      this.cargarComparendoInicial(valor);
     }
   }
 
@@ -161,21 +170,29 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
   }
 
   buscar(): void {
+    if (this.destruido) {
+      return;
+    }
     const numero = formatearNumeroExpediente(this.busqueda.comparendo ?? '');
     this.busqueda.comparendo = numero;
+    // `buscar()` también se llama desde un setTimeout (apertura embebida): hay que pedir el repintado.
     if (numero === PREFIJO_EXPEDIENTE) {
-      this.mostrarModalMensaje(
-        'Indique el número de expediente completo.',
-        'error',
-        this.tituloModalBusqueda,
+      this.actualizarVista(() =>
+        this.mostrarModalMensaje(
+          'Indique el número de expediente completo.',
+          'error',
+          this.tituloModalBusqueda,
+        ),
       );
       return;
     }
     if (!esNumeroExpedienteFormatoCompleto(numero)) {
-      this.mostrarModalMensaje(
-        mensajeFormatoNumeroExpedienteInvalido(),
-        'error',
-        this.tituloModalBusqueda,
+      this.actualizarVista(() =>
+        this.mostrarModalMensaje(
+          mensajeFormatoNumeroExpedienteInvalido(),
+          'error',
+          this.tituloModalBusqueda,
+        ),
       );
       return;
     }
@@ -461,7 +478,7 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
     if (this.modalTrasRegistroExitoso) {
       this.modalTrasRegistroExitoso = false;
       this.limpiar();
-      if (this.embebido) {
+      if (this.embebido()) {
         this.registroExitoso.emit();
         this.cerrado.emit();
       }

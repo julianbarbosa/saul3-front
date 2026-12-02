@@ -20,8 +20,8 @@
       </div>
       <div class="modal-body">
         <p>
-          Hay {{ visitas.length }}
-          {{ visitas.length === 1 ? 'visita en proceso' : 'visitas en proceso' }} con la misma
+          Hay {{ visitas().length }}
+          {{ visitas().length === 1 ? 'visita en proceso' : 'visitas en proceso' }} con la misma
           dirección o el mismo NPN. Revíselas antes de continuar.
         </p>
         <div class="table-responsive">
@@ -36,7 +36,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (visita of visitas; track visita.idVisita) {
+              @for (visita of visitas(); track visita.idVisita) {
                 <tr>
                   <td>{{ visita.idVisita }}</td>
                   <td>{{ visita.radicado || '—' }}</td>

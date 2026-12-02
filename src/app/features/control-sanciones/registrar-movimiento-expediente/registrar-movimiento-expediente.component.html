@@ -1,5 +1,5 @@
-<div [class.container-fluid]="!embebido" [class.py-3]="!embebido">
-  @if (!embebido) {
+<div [class.container-fluid]="!embebido()" [class.py-3]="!embebido()">
+  @if (!embebido()) {
     <app-page-header
       titulo="Buscar expediente"
       subtitulo="Registro de movimiento de expediente físico" 
@@ -363,7 +363,7 @@
           <button type="button" class="btn btn-outline-primary" (click)="registrarMovimiento('cerrarporpago')">Cerrar por cumplimiento</button>
         }
         <button type="button" class="btn btn-outline-secondary" (click)="limpiar()">Limpiar</button>
-        @if (embebido) {
+        @if (embebido()) {
           <button type="button" class="btn btn-outline-dark" (click)="cerrarEmbebido()">Cerrar</button>
         }
       </div>

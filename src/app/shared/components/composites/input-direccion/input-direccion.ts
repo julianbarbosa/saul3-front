@@ -1,12 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
+  ChangeDetectionStrategy,
   Component,
-  EventEmitter,
   inject,
   Injector,
-  Input,
-  Output,
+  input,
+  output,
   signal,
 } from '@angular/core';
 
@@ -48,19 +48,20 @@ type PasoDireccion = 'inicio' | 'resultado' | 'formulario';
   imports: [],
   templateUrl: './input-direccion.html',
   styleUrls: ['../../campo-formulario.css', './input-direccion.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InputDireccion extends ValidacionCampo {
   private readonly nomenclatura = inject(NomenclaturaService);
   private readonly injector = inject(Injector);
 
-  @Input({ required: true }) label = '';
-  @Input() override id = 'input-direccion';
-  @Input() placeholder = 'Clic para ingresar la dirección';
-  @Input() ocultarEtiqueta = false;
+  readonly label = input.required<string>();
+  override readonly id = input('input-direccion');
+  readonly placeholder = input('Clic para ingresar la dirección');
+  readonly ocultarEtiqueta = input(false);
   /** Valor guardado en el campo (dirección + información adicional). */
-  @Output() valueChange = new EventEmitter<string>();
+  readonly valueChange = output<string>();
   /** Todos los datos de la dirección elegida (NPN, predio, nomenclatura). */
-  @Output() seleccion = new EventEmitter<DireccionSeleccionada>();
+  readonly seleccion = output<DireccionSeleccionada>();
 
   readonly abierto = signal(false);
   readonly paso = signal<PasoDireccion>('inicio');
@@ -82,7 +83,7 @@ export class InputDireccion extends ValidacionCampo {
   readonly opcionNueva = OPCION_DIRECCION_NUEVA;
 
   abrir(): void {
-    if (this.readOnly) {
+    if (this.readOnly()) {
       return;
     }
     this.reiniciar();
@@ -90,7 +91,7 @@ export class InputDireccion extends ValidacionCampo {
     this.cargarCatalogos();
     // Siempre abre en la ventana de ingreso: la dirección actual queda escrita y seleccionada
     // para corregirla o reemplazarla; solo se interpreta cuando el usuario da «Interpretar».
-    this.textoLibre.set(this.valorActual.trim());
+    this.textoLibre.set(this.valorActual().trim());
     this.seleccionarTexto();
   }
 
@@ -256,7 +257,7 @@ export class InputDireccion extends ValidacionCampo {
     ).trim();
     const valor = [direccion, informacionAdicional].filter(Boolean).join(' ');
 
-    this.valorActual = valor;
+    this.valorActual.set(valor);
     this.valueChange.emit(valor);
     this.seleccion.emit({
       valor,
@@ -273,7 +274,7 @@ export class InputDireccion extends ValidacionCampo {
   private seleccionarTexto(): void {
     afterNextRender(
       () => {
-        const campo = document.getElementById(`${this.id}-texto`) as HTMLInputElement | null;
+        const campo = document.getElementById(`${this.id()}-texto`) as HTMLInputElement | null;
         campo?.focus();
         campo?.select();
       },

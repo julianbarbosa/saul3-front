@@ -1,12 +1,12 @@
 <div
   class="form-group campo"
-  [class.campo--error]="enError"
-  [class.campo--exito]="enExito"
-  [class.campo--deshabilitado]="readOnly"
+  [class.campo--error]="enError()"
+  [class.campo--exito]="enExito()"
+  [class.campo--deshabilitado]="readOnly()"
 >
-  <label class="campo__label" [for]="id" [class.campo-etiqueta--oculta]="ocultarEtiqueta">
-    {{ label }}
-    @if (required) {
+  <label class="campo__label" [for]="id()" [class.campo-etiqueta--oculta]="ocultarEtiqueta()">
+    {{ label() }}
+    @if (required()) {
       <span class="campo__requerido" aria-hidden="true">&nbsp;*</span>
     }
   </label>
@@ -14,30 +14,30 @@
     <input
       class="form-control campo__control input-direccion__valor"
       type="text"
-      [id]="id"
-      [placeholder]="readOnly ? '' : placeholder"
-      [value]="valorActual"
+      [id]="id()"
+      [placeholder]="readOnly() ? '' : placeholder()"
+      [value]="valorActual()"
       readonly
-      [required]="required"
-      [attr.aria-required]="required || null"
-      [attr.aria-invalid]="enError || null"
-      [attr.aria-describedby]="enError ? idError : null"
+      [required]="required()"
+      [attr.aria-required]="required() || null"
+      [attr.aria-invalid]="enError() || null"
+      [attr.aria-describedby]="enError() ? idError() : null"
       (click)="abrir()"
       (keydown.enter)="abrir()"
     />
-    @if (!readOnly) {
+    @if (!readOnly()) {
       <button
         type="button"
         class="btn btn-outline-primary"
-        [attr.aria-label]="'Ingresar ' + label"
+        [attr.aria-label]="'Ingresar ' + label()"
         (click)="abrir()"
       >
         <i class="bi bi-pencil-square" aria-hidden="true"></i>
       </button>
     }
   </div>
-  @if (enError) {
-    <small class="campo__mensaje-error" [id]="idError" role="alert">{{ mensajeError }}</small>
+  @if (enError()) {
+    <small class="campo__mensaje-error" [id]="idError()" role="alert">{{ mensajeError() }}</small>
   }
 </div>
 
@@ -47,7 +47,7 @@
     tabindex="-1"
     role="dialog"
     aria-modal="true"
-    [attr.aria-labelledby]="id + '-titulo'"
+    [attr.aria-labelledby]="id() + '-titulo'"
   >
     <div
       class="modal-dialog modal-dialog-centered modal-dialog-scrollable"
@@ -55,14 +55,14 @@
     >
       <div class="modal-content shadow">
         <div class="modal-header">
-          <h5 class="modal-title" [id]="id + '-titulo'">Ingreso de dirección</h5>
+          <h5 class="modal-title" [id]="id() + '-titulo'">Ingreso de dirección</h5>
           <button type="button" class="btn-close" aria-label="Cerrar" (click)="cerrar()"></button>
         </div>
 
         <div class="modal-body">
           @if (paso() === 'inicio') {
             <!-- 1. Ventana inicial: dirección o NPN -->
-            <label class="form-label fw-semibold" [for]="id + '-texto'"
+            <label class="form-label fw-semibold" [for]="id() + '-texto'"
               >Ingrese la dirección o el NPN del predio</label
             >
             <input
@@ -70,7 +70,7 @@
               type="text"
               maxlength="200"
               placeholder="Ej.: Calle 47A Oeste # 5C BIS - 04, o el NPN"
-              [id]="id + '-texto'"
+              [id]="id() + '-texto'"
               [value]="textoLibre()"
               (input)="cambiarTextoLibre($event)"
               (keydown.enter)="interpretar()"
@@ -201,10 +201,10 @@
                 <legend>Vía principal</legend>
                 <div class="row g-2">
                   <div class="col-6 col-md-3">
-                    <label class="form-label" [for]="id + '-via'">Tipo de vía *</label>
+                    <label class="form-label" [for]="id() + '-via'">Tipo de vía *</label>
                     <select
                       class="form-select"
-                      [id]="id + '-via'"
+                      [id]="id() + '-via'"
                       (change)="cambiarTexto('via', $event)"
                     >
                       <option value="" [selected]="!componentes().via">Seleccione</option>
@@ -219,22 +219,22 @@
                     </select>
                   </div>
                   <div class="col-6 col-md-2">
-                    <label class="form-label" [for]="id + '-numero-via'">Número *</label>
+                    <label class="form-label" [for]="id() + '-numero-via'">Número *</label>
                     <input
                       class="form-control"
                       type="text"
                       inputmode="numeric"
                       maxlength="3"
-                      [id]="id + '-numero-via'"
+                      [id]="id() + '-numero-via'"
                       [value]="componentes().numeroVia"
                       (input)="cambiarTexto('numeroVia', $event)"
                     />
                   </div>
                   <div class="col-4 col-md-2">
-                    <label class="form-label" [for]="id + '-letra-via'">Letra</label>
+                    <label class="form-label" [for]="id() + '-letra-via'">Letra</label>
                     <select
                       class="form-select"
-                      [id]="id + '-letra-via'"
+                      [id]="id() + '-letra-via'"
                       (change)="cambiarTexto('letraVia', $event)"
                     >
                       <option value="" [selected]="!componentes().letraVia">—</option>
@@ -253,18 +253,18 @@
                       <input
                         class="form-check-input"
                         type="checkbox"
-                        [id]="id + '-bis-via'"
+                        [id]="id() + '-bis-via'"
                         [checked]="componentes().bisVia"
                         (change)="cambiarBis('bisVia', $event)"
                       />
-                      <label class="form-check-label" [for]="id + '-bis-via'">BIS</label>
+                      <label class="form-check-label" [for]="id() + '-bis-via'">BIS</label>
                     </div>
                   </div>
                   <div class="col-5 col-md-3">
-                    <label class="form-label" [for]="id + '-sector-via'">Sector</label>
+                    <label class="form-label" [for]="id() + '-sector-via'">Sector</label>
                     <select
                       class="form-select"
-                      [id]="id + '-sector-via'"
+                      [id]="id() + '-sector-via'"
                       (change)="cambiarTexto('sectorVia', $event)"
                     >
                       <option value="" [selected]="!componentes().sectorVia">—</option>
@@ -285,10 +285,10 @@
                 <legend># Cruce</legend>
                 <div class="row g-2">
                   <div class="col-6 col-md-3">
-                    <label class="form-label" [for]="id + '-tipo-cruce'">Tipo de vía</label>
+                    <label class="form-label" [for]="id() + '-tipo-cruce'">Tipo de vía</label>
                     <select
                       class="form-select"
-                      [id]="id + '-tipo-cruce'"
+                      [id]="id() + '-tipo-cruce'"
                       (change)="cambiarTexto('tipoViaCruce', $event)"
                     >
                       <option value="" [selected]="!componentes().tipoViaCruce">—</option>
@@ -303,22 +303,22 @@
                     </select>
                   </div>
                   <div class="col-6 col-md-2">
-                    <label class="form-label" [for]="id + '-numero-cruce'">Número *</label>
+                    <label class="form-label" [for]="id() + '-numero-cruce'">Número *</label>
                     <input
                       class="form-control"
                       type="text"
                       inputmode="numeric"
                       maxlength="3"
-                      [id]="id + '-numero-cruce'"
+                      [id]="id() + '-numero-cruce'"
                       [value]="componentes().numeroCruce"
                       (input)="cambiarTexto('numeroCruce', $event)"
                     />
                   </div>
                   <div class="col-4 col-md-2">
-                    <label class="form-label" [for]="id + '-letra-cruce'">Letra</label>
+                    <label class="form-label" [for]="id() + '-letra-cruce'">Letra</label>
                     <select
                       class="form-select"
-                      [id]="id + '-letra-cruce'"
+                      [id]="id() + '-letra-cruce'"
                       (change)="cambiarTexto('letraCruce', $event)"
                     >
                       <option value="" [selected]="!componentes().letraCruce">—</option>
@@ -337,18 +337,18 @@
                       <input
                         class="form-check-input"
                         type="checkbox"
-                        [id]="id + '-bis-cruce'"
+                        [id]="id() + '-bis-cruce'"
                         [checked]="componentes().bisCruce"
                         (change)="cambiarBis('bisCruce', $event)"
                       />
-                      <label class="form-check-label" [for]="id + '-bis-cruce'">BIS</label>
+                      <label class="form-check-label" [for]="id() + '-bis-cruce'">BIS</label>
                     </div>
                   </div>
                   <div class="col-5 col-md-3">
-                    <label class="form-label" [for]="id + '-sector-cruce'">Sector</label>
+                    <label class="form-label" [for]="id() + '-sector-cruce'">Sector</label>
                     <select
                       class="form-select"
-                      [id]="id + '-sector-cruce'"
+                      [id]="id() + '-sector-cruce'"
                       (change)="cambiarTexto('sectorCruce', $event)"
                     >
                       <option value="" [selected]="!componentes().sectorCruce">—</option>
@@ -369,14 +369,14 @@
                 <div class="col-6 col-md-3">
                   <fieldset class="input-direccion__grupo">
                     <legend>- Placa</legend>
-                    <label class="form-label visually-hidden" [for]="id + '-placa'">Placa</label>
+                    <label class="form-label visually-hidden" [for]="id() + '-placa'">Placa</label>
                     <input
                       class="form-control"
                       type="text"
                       inputmode="numeric"
                       maxlength="4"
                       placeholder="Placa *"
-                      [id]="id + '-placa'"
+                      [id]="id() + '-placa'"
                       [value]="componentes().placa"
                       (input)="cambiarTexto('placa', $event)"
                     />
@@ -386,10 +386,10 @@
                   <fieldset class="input-direccion__grupo">
                     <legend>Información adicional</legend>
                     <div class="input-group mb-2">
-                      <label class="visually-hidden" [for]="id + '-complemento'">Complemento</label>
+                      <label class="visually-hidden" [for]="id() + '-complemento'">Complemento</label>
                       <select
                         class="form-select"
-                        [id]="id + '-complemento'"
+                        [id]="id() + '-complemento'"
                         (change)="cambiarComplementoTipo($event)"
                       >
                         <option value="" [selected]="!complementoTipo()">Complemento</option>
@@ -402,7 +402,7 @@
                           </option>
                         }
                       </select>
-                      <label class="visually-hidden" [for]="id + '-complemento-valor'"
+                      <label class="visually-hidden" [for]="id() + '-complemento-valor'"
                         >Valor del complemento</label
                       >
                       <input
@@ -410,7 +410,7 @@
                         type="text"
                         maxlength="20"
                         placeholder="Valor"
-                        [id]="id + '-complemento-valor'"
+                        [id]="id() + '-complemento-valor'"
                         [value]="complementoValor()"
                         (input)="cambiarComplementoValor($event)"
                       />
@@ -423,7 +423,7 @@
                         Agregar
                       </button>
                     </div>
-                    <label class="visually-hidden" [for]="id + '-informacion-adicional'"
+                    <label class="visually-hidden" [for]="id() + '-informacion-adicional'"
                       >Información adicional</label
                     >
                     <input
@@ -431,7 +431,7 @@
                       type="text"
                       maxlength="150"
                       placeholder="Ej.: AP 301 TO 2"
-                      [id]="id + '-informacion-adicional'"
+                      [id]="id() + '-informacion-adicional'"
                       [value]="componentes().informacionAdicional"
                       (input)="cambiarTexto('informacionAdicional', $event)"
                     />
@@ -495,14 +495,14 @@
                       <input
                         class="form-check-input"
                         type="radio"
-                        [name]="id + '-opcion'"
-                        [id]="id + '-opcion-' + coincidencia.idNomenclatura"
+                        [name]="id() + '-opcion'"
+                        [id]="id() + '-opcion-' + coincidencia.idNomenclatura"
                         [checked]="opcionElegida() === claveCoincidencia(coincidencia)"
                         (change)="elegirOpcion(claveCoincidencia(coincidencia))"
                       />
                       <label
                         class="form-check-label"
-                        [for]="id + '-opcion-' + coincidencia.idNomenclatura"
+                        [for]="id() + '-opcion-' + coincidencia.idNomenclatura"
                       >
                         {{ coincidencia.direccionVisual || coincidencia.direccion }}
                         {{ coincidencia.informacionAdicional }}
@@ -519,12 +519,12 @@
                     <input
                       class="form-check-input"
                       type="radio"
-                      [name]="id + '-opcion'"
-                      [id]="id + '-opcion-nueva'"
+                      [name]="id() + '-opcion'"
+                      [id]="id() + '-opcion-nueva'"
                       [checked]="opcionElegida() === opcionNueva"
                       (change)="elegirOpcion(opcionNueva)"
                     />
-                    <label class="form-check-label" [for]="id + '-opcion-nueva'"
+                    <label class="form-check-label" [for]="id() + '-opcion-nueva'"
                       >Usar como dirección nueva</label
                     >
                   </div>

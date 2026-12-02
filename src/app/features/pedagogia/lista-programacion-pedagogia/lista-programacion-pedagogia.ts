@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  ChangeDetectionStrategy,
   Component,
-  OnInit,
-  TemplateRef,
   computed,
   inject,
+  OnInit,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -19,6 +20,7 @@ type FilaProgramacion = Record<string, unknown>;
   selector: 'app-lista-programacion-pedagogia',
   imports: [Table, RouterLink],
   templateUrl: './lista-programacion-pedagogia.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ListaProgramacionPedagogia implements OnInit {
   private readonly pedagogiaService = inject(PedagogiaService);
@@ -43,30 +45,30 @@ export class ListaProgramacionPedagogia implements OnInit {
   readonly cargando = signal(false);
   readonly error = signal('');
 
-  page = 1;
-  pageSize = 10;
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
 
   ngOnInit(): void {
     this.cargarListado();
   }
 
   filasPagina(): FilaProgramacion[] {
-    const inicio = (this.page - 1) * this.pageSize;
-    return this.filas().slice(inicio, inicio + this.pageSize);
+    const inicio = (this.page() - 1) * this.pageSize();
+    return this.filas().slice(inicio, inicio + this.pageSize());
   }
 
   onPaginacion(evento: { page: number; pageSize: number }): void {
-    this.page = evento.page;
-    this.pageSize = evento.pageSize;
+    this.page.set(evento.page);
+    this.pageSize.set(evento.pageSize);
   }
 
   onCambioPagina(pagina: number): void {
-    this.page = pagina;
+    this.page.set(pagina);
   }
 
   onCambioTamanoPagina(tamano: number): void {
-    this.pageSize = tamano;
-    this.page = 1;
+    this.pageSize.set(tamano);
+    this.page.set(1);
   }
 
   private cargarListado(): void {
@@ -84,7 +86,7 @@ export class ListaProgramacionPedagogia implements OnInit {
         }
 
         this.filas.set(resultado.filas);
-        this.page = 1;
+        this.page.set(1);
       },
       error: (err: unknown) => {
         this.cargando.set(false);

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
   standalone: true,
   templateUrl: './main.html',
   styleUrl: './main.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Main {
   private readonly auth = inject(AuthService);

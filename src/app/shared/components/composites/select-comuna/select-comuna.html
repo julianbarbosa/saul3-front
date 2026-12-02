@@ -1,6 +1,6 @@
 <app-select
-  [label]="label"
+  [label]="label()"
   [options]="comunas()"
-  [value]="value"
-  (valueChange)="value = $event"
-></app-select>¿
+  [value]="value()"
+  (valueChange)="value.set($event)"
+></app-select>

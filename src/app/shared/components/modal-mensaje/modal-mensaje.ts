@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 /** Popup reutilizable para mensajes de operación (éxito, error o informativo). */
 @Component({
@@ -8,17 +8,18 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
   imports: [CommonModule],
   templateUrl: './modal-mensaje.html',
   styleUrl: './modal-mensaje.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ModalMensajeComponent {
-  @Input() visible = false;
-  @Input() titulo = 'Mensaje';
-  @Input() mensaje = '';
-  @Input() variante: 'info' | 'exito' | 'error' = 'info';
+  readonly visible = input(false);
+  readonly titulo = input('Mensaje');
+  readonly mensaje = input('');
+  readonly variante = input<'info' | 'exito' | 'error'>('info');
 
-  @Output() cerrar = new EventEmitter<void>();
+  readonly cerrar = output<void>();
 
   claseEncabezado(): string {
-    switch (this.variante) {
+    switch (this.variante()) {
       case 'exito':
         return 'text-bg-success';
       case 'error':

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { ValidacionCampo } from '../validacion-campo';
 
@@ -9,13 +9,14 @@ export type SelectOption = string | { value: string; label: string };
   imports: [],
   templateUrl: './select.html',
   styleUrls: ['../campo-formulario.css', './select.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Select extends ValidacionCampo {
-  @Input({ required: true }) label = '';
-  @Input() override id = 'select';
-  @Input() options: SelectOption[] = [];
-  @Input() placeholder = 'Seleccione...';
-  @Output() valueChange = new EventEmitter<string>();
+  readonly label = input.required<string>();
+  override readonly id = input('select');
+  readonly options = input<SelectOption[]>([]);
+  readonly placeholder = input('Seleccione...');
+  readonly valueChange = output<string>();
 
   optionValue(option: SelectOption): string {
     return typeof option === 'string' ? option : option.value;
@@ -30,7 +31,7 @@ export class Select extends ValidacionCampo {
   }
 
   onChange(event: Event): void {
-    if (this.readOnly) {
+    if (this.readOnly()) {
       return;
     }
     this.registrarEntrada(event);

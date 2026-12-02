@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import {
-  ChangeDetectorRef,
+  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -53,32 +53,34 @@ export type ExpedienteFilaVista = ExpedienteListadoItem & {
   ],
   templateUrl: './registrar-movimiento-expediente-multiple.component.html',
   styleUrl: './registrar-movimiento-expediente-multiple.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
-  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly api = inject(ControlSancionesExpedienteService);
   readonly estados = ESTADOS_EXPEDIENTE;
   readonly permisos = inject(PermisosService);
   readonly tamanosPagina = TAMANOS_PAGINA;
 
-  busqueda: { estado?: string; inspeccion?: number | null } = {};
-  private readonly estadoActivo = signal<string | undefined>(undefined);
+  /** Estado del expediente elegido en las pestañas. */
+  readonly estadoActivo = signal<string | undefined>(undefined);
+  /** Inspección elegida en el filtro (solo para los estados que la requieren). */
+  readonly inspeccionSeleccionada = signal<number | null>(null);
   private readonly todasLasFilas = signal<ExpedienteFilaVista[]>([]);
-  inspecciones: InspeccionItem[] = [];
+  readonly inspecciones = signal<InspeccionItem[]>([]);
   private readonly filtrosColumna = signal<Record<string, string>>({});
-  idsSeleccionadosKeys: string[] = [];
-  page = 1;
-  pageSize = 10;
-  cargando = false;
-  mensaje = '';
-  modalMensajeVisible = false;
-  modalMensajeTexto = '';
-  modalMensajeVariante: 'info' | 'exito' | 'error' = 'info';
+  readonly idsSeleccionadosKeys = signal<string[]>([]);
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
+  readonly cargando = signal(false);
+  readonly mensaje = signal('');
+  readonly modalMensajeVisible = signal(false);
+  readonly modalMensajeTexto = signal('');
+  readonly modalMensajeVariante = signal<'info' | 'exito' | 'error'>('info');
   private modalTrasRegistroExitoso = false;
-  busquedaRealizada = false;
+  readonly busquedaRealizada = signal(false);
   /** Expediente abierto en el modal de gestión (pendiente). */
-  comparendoModal: string | null = null;
+  readonly comparendoModal = signal<string | null>(null);
 
   private readonly celdaAccion =
     viewChild<TemplateRef<{ $implicit: ExpedienteFilaVista }>>('celdaAccion');
@@ -127,26 +129,15 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   readonly total = computed(() => this.filasFiltradas().length);
 
   readonly filasPagina = computed(() => {
-    const inicio = (this.page - 1) * this.pageSize;
-    return this.filasFiltradas().slice(inicio, inicio + this.pageSize);
+    const inicio = (this.page() - 1) * this.pageSize();
+    return this.filasFiltradas().slice(inicio, inicio + this.pageSize());
   });
 
-  readonly cantidadCheckeado = computed(() => this.idsSeleccionadosKeys.length);
+  readonly cantidadCheckeado = computed(() => this.idsSeleccionadosKeys().length);
 
   ngOnInit(): void {
     this.seleccionarEstado('pendiente');
-    this.api.listarInspecciones().subscribe((filas) => {
-      this.actualizarVista(() => {
-        this.inspecciones = filas;
-      });
-    });
-  }
-
-  private actualizarVista(fn: () => void): void {
-    setTimeout(() => {
-      fn();
-      this.cdr.detectChanges();
-    });
+    this.api.listarInspecciones().subscribe((filas) => this.inspecciones.set(filas));
   }
 
   esPendiente(): boolean {
@@ -159,26 +150,23 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   }
 
   requiereInspeccion(): boolean {
-    return this.requiereInspeccionPara(this.busqueda.estado ?? '');
+    return this.requiereInspeccionPara(this.estadoActivo() ?? '');
   }
 
   seleccionarEstado(estado: string): void {
-    if (this.busqueda.estado === estado && this.busquedaRealizada) {
+    if (this.estadoActivo() === estado && this.busquedaRealizada()) {
       return;
     }
-    this.busqueda = {
-      estado,
-      inspeccion: this.requiereInspeccionPara(estado)
-        ? (this.busqueda.inspeccion ?? null)
-        : null,
-    };
+    if (!this.requiereInspeccionPara(estado)) {
+      this.inspeccionSeleccionada.set(null);
+    }
     this.estadoActivo.set(estado);
     this.todasLasFilas.set([]);
-    this.idsSeleccionadosKeys = [];
+    this.idsSeleccionadosKeys.set([]);
     this.filtrosColumna.set({});
-    this.page = 1;
-    this.busquedaRealizada = false;
-    this.mensaje = '';
+    this.page.set(1);
+    this.busquedaRealizada.set(false);
+    this.mensaje.set('');
     if (!this.requiereInspeccion()) {
       this.buscar();
     }
@@ -189,37 +177,32 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   }
 
   buscar(): void {
-    if (!this.busqueda.estado) {
+    const estado = this.estadoActivo();
+    if (!estado) {
       return;
     }
-    this.cargando = true;
-    this.mensaje = '';
-    this.busquedaRealizada = false;
-    this.idsSeleccionadosKeys = [];
-    this.api
-      .listarExpedientesPorEstado(this.busqueda.estado, this.busqueda.inspeccion ?? '')
-      .subscribe({
-        next: (filas) => {
-          this.actualizarVista(() => {
-            this.busquedaRealizada = true;
-            this.page = 1;
-            this.todasLasFilas.set(
-              filas.map((row) => ({
-                ...row,
-                isChecked: false,
-                updatedAtTexto: this.fmt(row.updatedAt),
-              })),
-            );
-            this.cargando = false;
-          });
-        },
-        error: () => {
-          this.actualizarVista(() => {
-            this.mensaje = 'Error al consultar expedientes.';
-            this.cargando = false;
-          });
-        },
-      });
+    this.cargando.set(true);
+    this.mensaje.set('');
+    this.busquedaRealizada.set(false);
+    this.idsSeleccionadosKeys.set([]);
+    this.api.listarExpedientesPorEstado(estado, this.inspeccionSeleccionada() ?? '').subscribe({
+      next: (filas) => {
+        this.busquedaRealizada.set(true);
+        this.page.set(1);
+        this.todasLasFilas.set(
+          filas.map((row) => ({
+            ...row,
+            isChecked: false,
+            updatedAtTexto: this.fmt(row.updatedAt),
+          })),
+        );
+        this.cargando.set(false);
+      },
+      error: () => {
+        this.mensaje.set('Error al consultar expedientes.');
+        this.cargando.set(false);
+      },
+    });
   }
 
   onPaginacion(evento: {
@@ -228,25 +211,25 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
     pageSize: number;
   }): void {
     this.filtrosColumna.set(evento.filter ?? {});
-    this.page = evento.page;
-    this.pageSize = evento.pageSize;
+    this.page.set(evento.page);
+    this.pageSize.set(evento.pageSize);
   }
 
   onCambioPagina(pagina: number): void {
-    this.page = pagina;
+    this.page.set(pagina);
   }
 
   onCambioTamanoPagina(tamano: number): void {
-    this.pageSize = tamano;
-    this.page = 1;
+    this.pageSize.set(tamano);
+    this.page.set(1);
   }
 
   onSeleccionChange(ids: string[]): void {
-    this.idsSeleccionadosKeys = ids;
+    this.idsSeleccionadosKeys.set(ids);
   }
 
   idsSeleccionados(): number[] {
-    return this.idsSeleccionadosKeys
+    return this.idsSeleccionadosKeys()
       .map((id) => Number(id))
       .filter((id) => !Number.isNaN(id));
   }
@@ -254,10 +237,11 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   registrarMovimiento(codigoEstado: string): void {
     const ids = this.idsSeleccionados();
     if (!ids.length) {
-      this.mensaje = 'Seleccione al menos un expediente.';
+      this.mensaje.set('Seleccione al menos un expediente.');
       return;
     }
-    this.cargando = true;
+    this.mensaje.set('');
+    this.cargando.set(true);
     this.api
       .registrarMovimientoMultiple({
         idComparendo: null,
@@ -267,36 +251,32 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
       })
       .subscribe({
         next: (r) => {
-          this.actualizarVista(() => {
-            this.cargando = false;
-            const exito = esRespuestaExitosaSaul2(r);
-            this.mostrarModalResultadoRegistro(
-              r.msg ??
-                (exito
-                  ? 'Se registró el movimiento.'
-                  : 'No se pudo registrar el movimiento.'),
-              exito,
-            );
-          });
+          this.cargando.set(false);
+          const exito = esRespuestaExitosaSaul2(r);
+          this.mostrarModalResultadoRegistro(
+            r.msg ??
+              (exito
+                ? 'Se registró el movimiento.'
+                : 'No se pudo registrar el movimiento.'),
+            exito,
+          );
         },
         error: () => {
-          this.actualizarVista(() => {
-            this.cargando = false;
-            this.mostrarModalResultadoRegistro('Error al registrar movimiento.', false);
-          });
+          this.cargando.set(false);
+          this.mostrarModalResultadoRegistro('Error al registrar movimiento.', false);
         },
       });
   }
 
   mostrarModalResultadoRegistro(texto: string, exito: boolean): void {
-    this.modalMensajeTexto = texto;
-    this.modalMensajeVariante = exito ? 'exito' : 'error';
+    this.modalMensajeTexto.set(texto);
+    this.modalMensajeVariante.set(exito ? 'exito' : 'error');
     this.modalTrasRegistroExitoso = exito;
-    this.modalMensajeVisible = true;
+    this.modalMensajeVisible.set(true);
   }
 
   cerrarModalMensajeRegistro(): void {
-    this.modalMensajeVisible = false;
+    this.modalMensajeVisible.set(false);
     if (this.modalTrasRegistroExitoso) {
       this.modalTrasRegistroExitoso = false;
       this.limpiar();
@@ -305,14 +285,14 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
 
   limpiar(): void {
     this.todasLasFilas.set([]);
-    this.busqueda = {};
+    this.inspeccionSeleccionada.set(null);
     this.estadoActivo.set(undefined);
     this.filtrosColumna.set({});
-    this.idsSeleccionadosKeys = [];
-    this.page = 1;
-    this.busquedaRealizada = false;
-    this.mensaje = '';
-    this.comparendoModal = null;
+    this.idsSeleccionadosKeys.set([]);
+    this.page.set(1);
+    this.busquedaRealizada.set(false);
+    this.mensaje.set('');
+    this.comparendoModal.set(null);
   }
 
   fmt(val: unknown): string {
@@ -321,16 +301,16 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   }
 
   abrirModalGestion(fila: ExpedienteFilaVista): void {
-    this.comparendoModal = fila.expediente?.trim() || fila.formato || null;
+    this.comparendoModal.set(fila.expediente?.trim() || fila.formato || null);
   }
 
   cerrarModalGestion(): void {
-    this.comparendoModal = null;
+    this.comparendoModal.set(null);
   }
 
   onRegistroExitosoModal(): void {
-    this.comparendoModal = null;
-    if (this.busqueda.estado) {
+    this.comparendoModal.set(null);
+    if (this.estadoActivo()) {
       this.buscar();
     }
   }

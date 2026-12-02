@@ -54,18 +54,31 @@ describe('FormViewer', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Activo');
   });
+
+  it('fieldsJson prevalece sobre fields y un JSON inválido deja la lista vacía', async () => {
+    fixture.componentRef.setInput('fields', [
+      { label: 'Propio', value: 'A', type: 'text', colMd: 6 },
+    ] satisfies FormViewerField[]);
+    fixture.componentRef.setInput(
+      'fieldsJson',
+      JSON.stringify([{ label: 'Desde JSON', value: 'B', type: 'text', colMd: 6 }]),
+    );
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Desde JSON');
+    expect(fixture.nativeElement.textContent).not.toContain('Propio');
+
+    fixture.componentRef.setInput('fieldsJson', '{no es json');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelectorAll('dt').length).toBe(0);
+  });
 });
 
 describe('form-viewer-format', () => {
   it('trata 0 y false como valores presentes', () => {
     expect(isFormViewerValueEmpty(0)).toBe(false);
     expect(isFormViewerValueEmpty(false)).toBe(false);
-    expect(
-      formatFormViewerFieldValue({ label: 'n', value: 0, type: 'number' }),
-    ).toBe('0');
-    expect(
-      formatFormViewerFieldValue({ label: 'n', value: false, type: 'boolean' }),
-    ).toBe('No');
+    expect(formatFormViewerFieldValue({ label: 'n', value: 0, type: 'number' })).toBe('0');
+    expect(formatFormViewerFieldValue({ label: 'n', value: false, type: 'boolean' })).toBe('No');
   });
 
   it('formatea fechas type date como d/MMM/YYYY', () => {
@@ -98,9 +111,7 @@ describe('form-viewer-format', () => {
   });
 
   it('parsea arreglo JSON de campos', () => {
-    const fields = parseFormViewerFields(
-      '[{"label":"A","value":1,"type":"text","colMd":4}]',
-    );
+    const fields = parseFormViewerFields('[{"label":"A","value":1,"type":"text","colMd":4}]');
     expect(fields).toHaveLength(1);
     expect(fields[0].label).toBe('A');
   });

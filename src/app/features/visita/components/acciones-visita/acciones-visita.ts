@@ -1,4 +1,4 @@
-import { Component, EventEmitter, inject, Input, OnChanges, Output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -28,32 +28,37 @@ const ROL_EDITAR_RADICADO = ROL_ANULAR_VISITA;
   imports: [FormsModule],
   templateUrl: './acciones-visita.html',
   styleUrl: './acciones-visita.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AccionesVisita implements OnChanges {
+export class AccionesVisita {
   private readonly visitaService = inject(VisitaService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
   /** Visita seleccionada. `null` = modal cerrado. */
-  @Input() visita: VisitaListadoFila | null = null;
-  @Output() cerrar = new EventEmitter<void>();
-  @Output() actualizado = new EventEmitter<void>();
+  readonly visita = input<VisitaListadoFila | null>(null);
+  readonly cerrar = output<void>();
+  readonly actualizado = output<void>();
 
   readonly procesando = signal(false);
-  readonly mensaje = signal<{ tipo: 'success' | 'danger'; texto: string } | null>(null);
-  readonly editandoRadicado = signal(false);
-  nuevoRadicado = '';
+  /** Estado que se reinicia cada vez que el padre cambia la visita seleccionada. */
+  readonly mensaje = linkedSignal<
+    VisitaListadoFila | null,
+    { tipo: 'success' | 'danger'; texto: string } | null
+  >({
+    source: this.visita,
+    computation: () => null,
+  });
+  readonly editandoRadicado = linkedSignal<VisitaListadoFila | null, boolean>({
+    source: this.visita,
+    computation: () => false,
+  });
+  readonly nuevoRadicado = linkedSignal(() => this.visita()?.radicado ?? '');
 
   private readonly roles = new Set(this.authService.obtenerUsuario()?.roles ?? []);
 
-  ngOnChanges(): void {
-    this.mensaje.set(null);
-    this.editandoRadicado.set(false);
-    this.nuevoRadicado = this.visita?.radicado ?? '';
-  }
-
   get esEmitida(): boolean {
-    const v = this.visita;
+    const v = this.visita();
     return v?.nombreEstado === 'Emitido' || (v?.codigoEstado ?? '').toLowerCase() === 'emitido';
   }
 
@@ -66,7 +71,7 @@ export class AccionesVisita implements OnChanges {
   }
 
   get puedePasarControlPosterior(): boolean {
-    const v = this.visita;
+    const v = this.visita();
     const pendiente =
       v?.nombreEstado === 'Pendiente por visita' ||
       (v?.codigoEstado ?? '').toLowerCase() === 'pendientevisita';
@@ -83,7 +88,7 @@ export class AccionesVisita implements OnChanges {
 
   /** Abre la gestión de la visita en ssjfront (`/visita/gestionar`, sin id en la URL). */
   gestionar(): void {
-    const v = this.visita;
+    const v = this.visita();
     if (!v?.idvisita) {
       return;
     }
@@ -93,35 +98,33 @@ export class AccionesVisita implements OnChanges {
   }
 
   verHistorial(): void {
-    if (this.visita) {
-      this.abrirEnSaul(`/solicitud/verhistorial/${this.visita.idsolicitud}`);
+    const v = this.visita();
+    if (v) {
+      this.abrirEnSaul(`/solicitud/verhistorial/${v.idsolicitud}`);
     }
   }
 
   observar(): void {
-    if (this.visita) {
-      this.abrirEnSaul(`/visita/observar/${this.visita.idvisita}`);
+    const v = this.visita();
+    if (v) {
+      this.abrirEnSaul(`/visita/observar/${v.idvisita}`);
     }
   }
 
   guardarRadicado(): void {
-    const radicado = this.nuevoRadicado.trim();
-    if (!this.visita || !radicado) {
+    const v = this.visita();
+    const radicado = this.nuevoRadicado().trim();
+    if (!v || !radicado) {
       this.mensaje.set({ tipo: 'danger', texto: 'Debe ingresar el número de radicado.' });
       return;
     }
-    this.ejecutar(
-      this.visitaService.editarRadicado(this.visita.idvisita, radicado),
-      'Radicado actualizado.',
-    );
+    this.ejecutar(this.visitaService.editarRadicado(v.idvisita, radicado), 'Radicado actualizado.');
   }
 
   anularAsignacion(): void {
-    if (this.visita && confirm('¿Está seguro que desea anular la asignación de esta visita?')) {
-      this.ejecutar(
-        this.visitaService.anularAsignacion(this.visita.idvisita),
-        'Asignación anulada.',
-      );
+    const v = this.visita();
+    if (v && confirm('¿Está seguro que desea anular la asignación de esta visita?')) {
+      this.ejecutar(this.visitaService.anularAsignacion(v.idvisita), 'Asignación anulada.');
     }
   }
 
@@ -129,17 +132,19 @@ export class AccionesVisita implements OnChanges {
     const aviso =
       '¿Está seguro que desea pasar esta visita a control posterior? ' +
       'Este cambio es irreversible y perderá toda la información de la visita de control preventivo.';
-    if (this.visita && confirm(aviso)) {
+    const v = this.visita();
+    if (v && confirm(aviso)) {
       this.ejecutar(
-        this.visitaService.pasarControlPosterior(this.visita.idvisita),
+        this.visitaService.pasarControlPosterior(v.idvisita),
         'La visita se cambió a control posterior.',
       );
     }
   }
 
   anularVisita(): void {
-    if (this.visita && confirm('¿Está seguro que desea anular esta visita?')) {
-      this.ejecutar(this.visitaService.anularVisita(this.visita.idvisita), 'Visita anulada.');
+    const v = this.visita();
+    if (v && confirm('¿Está seguro que desea anular esta visita?')) {
+      this.ejecutar(this.visitaService.anularVisita(v.idvisita), 'Visita anulada.');
     }
   }
 

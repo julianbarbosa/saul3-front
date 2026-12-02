@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CrearObjecionService } from 'src/app/core/services/crear-objecion.service';
 import { CrearReciboPagoService } from 'src/app/core/services/crear-recibo.service';
@@ -18,36 +18,37 @@ export interface InformacionPagoMulta {
   imports: [CommonModule],
   templateUrl: './gestion-multa.component.html',
   styleUrls: ['./gestion-multa.component.sass'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GestionMultaComponent {
   private crearReciboService = inject(CrearReciboPagoService);
   private crearObjecionService = inject(CrearObjecionService);
 
-  @Input() comparendoId!: number;
-  @Input() numeroIdentificacion = '';
-  @Input() estadoComparendo = '';
-  @Input() fechaPago: string | null = null;
-  @Input() fechaProntoPago = '';
-  @Input() valorBase = 0;
-  @Input() porcentajeDescuentoProntoPago = 50;
+  readonly comparendoId = input.required<number>();
+  readonly numeroIdentificacion = input('');
+  readonly estadoComparendo = input('');
+  readonly fechaPago = input<string | null>(null);
+  readonly fechaProntoPago = input('');
+  readonly valorBase = input(0);
+  readonly porcentajeDescuentoProntoPago = input(50);
 
-  @Input() mostrarPago = true;
-  @Input() mostrarObjecion = false;
-  @Input() expediente = '';
-  @Input() objecionId: number | null = null;
-  @Input() fechaObjecion: string | null = null;
-  @Input() puedeObjetar = false;
-  @Input() objecionValidacionMsg = '';
+  readonly mostrarPago = input(true);
+  readonly mostrarObjecion = input(false);
+  readonly expediente = input('');
+  readonly objecionId = input<number | null>(null);
+  readonly fechaObjecion = input<string | null>(null);
+  readonly puedeObjetar = input(false);
+  readonly objecionValidacionMsg = input('');
 
-  @Output() solicitarObjecion = new EventEmitter<void>();
+  readonly solicitarObjecion = output<void>();
 
   get mostrarSeccionObjecion(): boolean {
-    return !!(this.objecionId || this.puedeObjetar || this.objecionValidacionMsg);
+    return !!(this.objecionId() || this.puedeObjetar() || this.objecionValidacionMsg());
   }
 
   get infoPago(): InformacionPagoMulta {
-    const base = this.valorBase > 0 ? this.valorBase : 0;
-    const pct = this.porcentajeDescuentoProntoPago;
+    const base = this.valorBase() > 0 ? this.valorBase() : 0;
+    const pct = this.porcentajeDescuentoProntoPago();
     const descuento = Math.round(base * (pct / 100));
     return {
       valorBase: base,
@@ -55,17 +56,17 @@ export class GestionMultaComponent {
       valorDescuentoProntoPago: descuento,
       valorAPagarConDescuento: Math.max(0, base - descuento),
       valorAPagarSinDescuento: base,
-      fechaLimiteDescuento: this.fechaProntoPago,
+      fechaLimiteDescuento: this.fechaProntoPago(),
       moneda: 'COP',
     };
   }
 
   get tieneFechaPago(): boolean {
-    return !!this.fechaPago;
+    return !!this.fechaPago();
   }
 
   get puedePagar(): boolean {
-    return (this.estadoComparendo || '').toLowerCase() !== 'pagado';
+    return (this.estadoComparendo() || '').toLowerCase() !== 'pagado';
   }
 
   get aplicaDescuentoProntoPago(): boolean {
@@ -119,9 +120,7 @@ export class GestionMultaComponent {
       .subscribe({
         next: (blob) => {
           const pdfBlob =
-            blob.type === 'application/pdf'
-              ? blob
-              : new Blob([blob], { type: 'application/pdf' });
+            blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
           const url = URL.createObjectURL(pdfBlob);
           window.open(url, '_blank', 'noopener,noreferrer');
           setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -134,22 +133,21 @@ export class GestionMultaComponent {
     comparendoId: number;
     numeroIdentificacion: string;
   } | null {
-    if (!this.comparendoId) return null;
-    const numeroIdentificacion = this.numeroIdentificacion?.trim();
+    const comparendoId = this.comparendoId();
+    if (!comparendoId) return null;
+    const numeroIdentificacion = this.numeroIdentificacion()?.trim();
     if (!numeroIdentificacion) {
       alert('No se encontró el número de identificación para generar el recibo.');
       return null;
     }
-    return { comparendoId: this.comparendoId, numeroIdentificacion };
+    return { comparendoId: comparendoId, numeroIdentificacion };
   }
 
   private manejarErrorReciboPago(err: unknown): void {
     const httpErr = err as { status?: number; error?: Blob };
     if (httpErr?.error instanceof Blob) {
       httpErr.error.text().then((msg) => {
-        alert(
-          `No se pudo generar el recibo de pago (${httpErr.status}): ${msg}`,
-        );
+        alert(`No se pudo generar el recibo de pago (${httpErr.status}): ${msg}`);
       });
       return;
     }
@@ -162,13 +160,14 @@ export class GestionMultaComponent {
   }
 
   descargarCertificadoObjecion(): void {
-    if (!this.objecionId) return;
-    this.crearObjecionService.descargarCertificado(this.objecionId).subscribe({
+    const objecionId = this.objecionId();
+    if (!objecionId) return;
+    this.crearObjecionService.descargarCertificado(objecionId).subscribe({
       next: (blob) => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `certificado-objecion-${this.objecionId}.pdf`;
+        a.download = `certificado-objecion-${objecionId}.pdf`;
         a.click();
         URL.revokeObjectURL(url);
       },

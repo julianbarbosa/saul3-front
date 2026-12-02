@@ -1,31 +1,31 @@
 <div
   class="form-group campo"
-  [class.campo--error]="enError"
-  [class.campo--exito]="enExito"
-  [class.campo--deshabilitado]="readOnly || disabled"
+  [class.campo--error]="enError()"
+  [class.campo--exito]="enExito()"
+  [class.campo--deshabilitado]="readOnly() || disabled()"
 >
-  <label class="campo__label" [for]="id" [class.campo-etiqueta--oculta]="ocultarEtiqueta">
-    {{ label }}
-    @if (required) {
+  <label class="campo__label" [for]="id()" [class.campo-etiqueta--oculta]="ocultarEtiqueta()">
+    {{ label() }}
+    @if (required()) {
       <span class="campo__requerido" aria-hidden="true">&nbsp;*</span>
     }
   </label>
 
-  @if (conToggleContrasena) {
+  @if (conToggleContrasena()) {
     <div class="campo__password">
       <input
         class="form-control campo__control"
-        [type]="tipoInput"
-        [id]="id"
-        [placeholder]="placeholder"
-        [value]="valorActual"
-        [readOnly]="readOnly"
-        [disabled]="disabled"
-        [required]="required"
-        [attr.autocomplete]="autocomplete ?? 'current-password'"
-        [attr.aria-required]="required || null"
-        [attr.aria-invalid]="enError || null"
-        [attr.aria-describedby]="descripcion"
+        [type]="tipoInput()"
+        [id]="id()"
+        [placeholder]="placeholder()"
+        [value]="valorActual()"
+        [readOnly]="readOnly()"
+        [disabled]="disabled()"
+        [required]="required()"
+        [attr.autocomplete]="autocomplete() ?? 'current-password'"
+        [attr.aria-required]="required() || null"
+        [attr.aria-invalid]="enError() || null"
+        [attr.aria-describedby]="descripcion()"
         (input)="onInput($event)"
         (change)="onChange($event)"
         (keydown)="detectarBloqMayus($event)"
@@ -38,7 +38,7 @@
         class="campo__password-toggle"
         [attr.aria-label]="mostrarContrasena() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
         [attr.aria-pressed]="mostrarContrasena()"
-        [disabled]="disabled"
+        [disabled]="disabled()"
         (click)="alternarVisibilidadContrasena()"
       >
         <i
@@ -52,19 +52,19 @@
   } @else {
     <input
       class="form-control campo__control"
-      [type]="tipoInput"
-      [attr.step]="type === 'number' ? step : null"
-      [attr.min]="min || null"
-      [id]="id"
-      [placeholder]="placeholder"
-      [value]="valorActual"
-      [readOnly]="readOnly"
-      [disabled]="disabled"
-      [required]="required"
-      [attr.autocomplete]="autocomplete"
-      [attr.aria-required]="required || null"
-      [attr.aria-invalid]="enError || null"
-      [attr.aria-describedby]="descripcion"
+      [type]="tipoInput()"
+      [attr.step]="type() === 'number' ? step() : null"
+      [attr.min]="min() || null"
+      [id]="id()"
+      [placeholder]="placeholder()"
+      [value]="valorActual()"
+      [readOnly]="readOnly()"
+      [disabled]="disabled()"
+      [required]="required()"
+      [attr.autocomplete]="autocomplete()"
+      [attr.aria-required]="required() || null"
+      [attr.aria-invalid]="enError() || null"
+      [attr.aria-describedby]="descripcion()"
       (input)="onInput($event)"
       (change)="onChange($event)"
       (keydown)="detectarBloqMayus($event)"
@@ -74,10 +74,10 @@
     />
   }
 
-  @if (type === 'password') {
+  @if (type() === 'password') {
     <div aria-live="polite">
       @if (bloqMayusActivo()) {
-        <small class="campo__ayuda" [id]="idAvisoBloqMayus">
+        <small class="campo__ayuda" [id]="idAvisoBloqMayus()">
           <i class="bi bi-capslock" aria-hidden="true"></i>
           Bloq Mayús está activado.
         </small>
@@ -85,7 +85,7 @@
     </div>
   }
 
-  @if (enError) {
-    <small class="campo__mensaje-error" [id]="idError" role="alert">{{ mensajeError }}</small>
+  @if (enError()) {
+    <small class="campo__mensaje-error" [id]="idError()" role="alert">{{ mensajeError() }}</small>
   }
 </div>

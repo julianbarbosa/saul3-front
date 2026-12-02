@@ -1,4 +1,4 @@
-import { Directive, Input } from '@angular/core';
+import { computed, Directive, input, linkedSignal, signal } from '@angular/core';
 
 export const MENSAJE_CAMPO_REQUERIDO = 'Campo requerido*';
 
@@ -10,58 +10,54 @@ export const MENSAJE_CAMPO_REQUERIDO = 'Campo requerido*';
  */
 @Directive()
 export abstract class ValidacionCampo {
-  @Input() id = 'campo';
-  @Input() readOnly = false;
-  @Input() disabled = false;
+  readonly id = input('campo');
+  readonly readOnly = input(false);
+  readonly disabled = input(false);
   /** Marca error visual (p. ej. correo inválido) además de obligatorio vacío. */
-  @Input() invalidoExterno = false;
-  @Input() required = false;
+  readonly invalidoExterno = input(false);
+  readonly required = input(false);
   /** Fuerza a mostrar el estado de validación aunque el usuario no haya tocado el campo. */
-  @Input() validar = false;
-  @Input() mensajeError = MENSAJE_CAMPO_REQUERIDO;
+  readonly validar = input(false);
+  readonly mensajeError = input(MENSAJE_CAMPO_REQUERIDO);
 
-  @Input()
-  set value(valor: string | null | undefined) {
-    this.valorActual = valor ?? '';
-  }
-  get value(): string {
-    return this.valorActual;
-  }
+  /**
+   * Valor que entrega el padre. Cada subclase avisa los cambios con su propio `valueChange`
+   * (no es un `model()`: cada campo emite en un momento distinto —al escribir, al salir o al elegir—
+   * y los padres dependen de ese momento).
+   */
+  readonly value = input<string | null | undefined>('');
 
-  protected valorActual = '';
-  protected tocado = false;
+  /** Lo que se muestra: parte del valor del padre y sigue lo que el usuario escribe hasta que el padre lo reemplace. */
+  protected readonly valorActual = linkedSignal(() => this.value() ?? '');
+  protected readonly tocado = signal(false);
 
-  get vacio(): boolean {
-    return this.valorActual.trim().length === 0;
-  }
+  readonly vacio = computed(() => this.valorActual().trim().length === 0);
 
-  get enError(): boolean {
-    return this.invalidoExterno || (this.mostrarValidacion && this.vacio);
-  }
+  private readonly mostrarValidacion = computed(
+    () => this.required() && !this.readOnly() && !this.disabled() && (this.tocado() || this.validar()),
+  );
 
-  get enExito(): boolean {
-    return !this.invalidoExterno && this.mostrarValidacion && !this.vacio;
-  }
+  readonly enError = computed(
+    () => this.invalidoExterno() || (this.mostrarValidacion() && this.vacio()),
+  );
 
-  get idError(): string {
-    return `${this.id}-error`;
-  }
+  readonly enExito = computed(
+    () => !this.invalidoExterno() && this.mostrarValidacion() && !this.vacio(),
+  );
 
-  private get mostrarValidacion(): boolean {
-    return this.required && !this.readOnly && !this.disabled && (this.tocado || this.validar);
-  }
+  readonly idError = computed(() => `${this.id()}-error`);
 
   /** Lo que el usuario escribe, para que el estado cambie mientras escribe. */
   protected registrarEntrada(event: Event): void {
-    if (this.readOnly) {
+    if (this.readOnly()) {
       return;
     }
-    this.valorActual = (
-      event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    ).value;
+    this.valorActual.set(
+      (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value,
+    );
   }
 
   protected marcarTocado(): void {
-    this.tocado = true;
+    this.tocado.set(true);
   }
 }

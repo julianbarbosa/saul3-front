@@ -1,9 +1,21 @@
-import { AfterViewInit, Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ListaComparendosComponent } from '../lista-comparendos/lista-comparendos.component';
 import { FormularioHelper } from 'src/app/core/helpers/formulario.helper';
-import { ComparendoService, TipoDocIdentificacionApi } from 'src/app/core/services/comparendo.service';
+import {
+  ComparendoService,
+  TipoDocIdentificacionApi,
+} from 'src/app/core/services/comparendo.service';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { marcarAccesoPublicoCodigoPolicia } from 'src/app/core/helpers/codigo-policia-route.helper';
@@ -29,10 +41,10 @@ interface InfoCard {
   selector: 'app-main',
   imports: [CommonModule, ReactiveFormsModule, ListaComparendosComponent, PageHeader],
   templateUrl: './main.component.html',
-  styleUrls: ['./main.component.sass']
+  styleUrls: ['./main.component.sass'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainComponent implements OnInit, AfterViewInit {
-
   private formBuilder = inject(FormBuilder);
   public formularioHelper = inject(FormularioHelper);
   private comparendoService = inject(ComparendoService);
@@ -47,11 +59,11 @@ export class MainComponent implements OnInit, AfterViewInit {
   identificacionBusqueda = signal('');
   tiposIdentificacion = signal<TipoIdentificacionOpcion[]>([]);
 
-  @ViewChild('identificacionInput') identificacionInput?: ElementRef<HTMLInputElement>;
+  readonly identificacionInput = viewChild<ElementRef<HTMLInputElement>>('identificacionInput');
 
   buscarForm: FormGroup = this.formBuilder.group({
     tipoIdentificacion: ['CC', [Validators.required]],
-    identificacion: ['', [Validators.required, Validators.pattern(/^[a-zA-Z0-9]+$/)]]
+    identificacion: ['', [Validators.required, Validators.pattern(/^[a-zA-Z0-9]+$/)]],
   });
 
   infoCards: InfoCard[] = [
@@ -59,15 +71,17 @@ export class MainComponent implements OnInit, AfterViewInit {
       icono: 'bi-file-earmark-text',
       colorClase: 'text-primary',
       titulo: 'Pagos PSE',
-      descripcion: 'Pague sus multas de forma segura sin salir de casa utilizando cualquier cuenta bancaria.',
-      prompt: 'PagoEnLinea'
+      descripcion:
+        'Pague sus multas de forma segura sin salir de casa utilizando cualquier cuenta bancaria.',
+      prompt: 'PagoEnLinea',
     },
     {
       icono: 'bi-scales',
       colorClase: 'text-success',
       titulo: 'Normatividad',
-      descripcion: 'El régimen sancionatorio se rige por la Ley 1801 de 2016 (Código Nacional de Seguridad y Convivencia Ciudadana) y sus modificaciones introducidas por la Ley 2197 de 2022.',
-      prompt: '¿Cuáles son las leyes que rigen el Código de Policía en Colombia?'
+      descripcion:
+        'El régimen sancionatorio se rige por la Ley 1801 de 2016 (Código Nacional de Seguridad y Convivencia Ciudadana) y sus modificaciones introducidas por la Ley 2197 de 2022.',
+      prompt: '¿Cuáles son las leyes que rigen el Código de Policía en Colombia?',
     },
 
     {
@@ -75,8 +89,8 @@ export class MainComponent implements OnInit, AfterViewInit {
       colorClase: 'text-info',
       titulo: 'Contacto',
       descripcion: 'Atención en CAM Avenida 2 Norte o vía email: control.sanciones@cali.gov.co',
-      prompt: ''
-    }
+      prompt: '',
+    },
   ];
 
   ngOnInit(): void {
@@ -104,9 +118,7 @@ export class MainComponent implements OnInit, AfterViewInit {
   private cargarTiposIdentificacion(): void {
     this.comparendoService.getTiposDocIdentificacionRnmc().subscribe({
       next: (response) => {
-        const data: TipoDocIdentificacionApi[] = Array.isArray(response)
-          ? response
-          : [];
+        const data: TipoDocIdentificacionApi[] = Array.isArray(response) ? response : [];
 
         this.tiposIdentificacion.set(
           data.map((item) => ({
@@ -126,7 +138,7 @@ export class MainComponent implements OnInit, AfterViewInit {
 
   get placeholderIdentificacion(): string {
     const codigo = this.buscarForm.get('tipoIdentificacion')?.value;
-    const tipo = this.tiposIdentificacion().find(t => t.codigo === codigo);
+    const tipo = this.tiposIdentificacion().find((t) => t.codigo === codigo);
     if (!tipo) return 'Ingrese el número de documento';
     return tipo.numDigitos
       ? `Ingrese su ${tipo.nombre} (máx. ${tipo.numDigitos} caracteres)`
@@ -135,7 +147,7 @@ export class MainComponent implements OnInit, AfterViewInit {
 
   get maxLengthIdentificacion(): number {
     const codigo = this.buscarForm.get('tipoIdentificacion')?.value;
-    const tipo = this.tiposIdentificacion().find(t => t.codigo === codigo);
+    const tipo = this.tiposIdentificacion().find((t) => t.codigo === codigo);
     return tipo?.numDigitos ?? 20;
   }
 
@@ -150,7 +162,7 @@ export class MainComponent implements OnInit, AfterViewInit {
 
     const identificacion = this.buscarForm.get('identificacion')?.value;
     const codigoSeleccionado = this.buscarForm.get('tipoIdentificacion')?.value;
-    const tipoObj = this.tiposIdentificacion().find(t => t.codigo === codigoSeleccionado);
+    const tipoObj = this.tiposIdentificacion().find((t) => t.codigo === codigoSeleccionado);
     const tipo = tipoObj?.rnmcId?.toString() ?? codigoSeleccionado ?? undefined;
     this.identificacionBusqueda.set(identificacion);
     this.busquedaState.identificacion = identificacion;
@@ -189,7 +201,7 @@ export class MainComponent implements OnInit, AfterViewInit {
   }
 
   private enfocarIdentificacion(): void {
-    setTimeout(() => this.identificacionInput?.nativeElement.focus());
+    setTimeout(() => this.identificacionInput()?.nativeElement.focus());
   }
 
   verMasInfo(card: InfoCard): void {

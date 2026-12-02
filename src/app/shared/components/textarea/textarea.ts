@@ -1,13 +1,13 @@
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
+  effect,
   ElementRef,
-  EventEmitter,
-  Input,
-  OnChanges,
-  Output,
-  SimpleChanges,
-  ViewChild,
+  input,
+  output,
+  untracked,
+  viewChild,
 } from '@angular/core';
 
 import { ValidacionCampo } from '../validacion-campo';
@@ -20,31 +20,41 @@ const ALTO_MAXIMO = 320;
   imports: [],
   templateUrl: './textarea.html',
   styleUrls: ['../campo-formulario.css', './textarea.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Textarea extends ValidacionCampo implements AfterViewInit, OnChanges {
-  @Input({ required: true }) label = '';
-  @Input() override id = 'textarea';
-  @Input() placeholder = '';
+export class Textarea extends ValidacionCampo implements AfterViewInit {
+  readonly label = input.required<string>();
+  override readonly id = input('textarea');
+  readonly placeholder = input('');
   /** Oculta la etiqueta visual. El vínculo con el control se conserva. */
-  @Input() ocultarEtiqueta = false;
-  @Output() valueChange = new EventEmitter<string>();
-  @Output() blurred = new EventEmitter<void>();
+  readonly ocultarEtiqueta = input(false);
+  readonly valueChange = output<string>();
+  readonly blurred = output<void>();
 
-  @ViewChild('cuadro') private cuadro?: ElementRef<HTMLTextAreaElement>;
+  private readonly cuadro = viewChild<ElementRef<HTMLTextAreaElement>>('cuadro');
+
+  /**
+   * Reemplaza al antiguo `ngOnChanges`: cuando el padre cambia `value`, se escribe en el
+   * elemento nativo (lo escrito por el usuario puede diferir del valor enlazado) y se reajusta el alto.
+   */
+  private readonly sincronizarValor = effect(() => {
+    const valor = this.value() ?? '';
+    const elemento = this.cuadro()?.nativeElement;
+    if (!elemento) {
+      return;
+    }
+    untracked(() => {
+      elemento.value = valor;
+      this.ajustarAlto();
+    });
+  });
 
   ngAfterViewInit(): void {
     this.ajustarAlto();
   }
 
-  ngOnChanges(cambios: SimpleChanges): void {
-    if (cambios['value'] && this.cuadro) {
-      this.cuadro.nativeElement.value = this.value ?? '';
-      this.ajustarAlto();
-    }
-  }
-
   ajustarAlto(): void {
-    const elemento = this.cuadro?.nativeElement;
+    const elemento = this.cuadro()?.nativeElement;
     if (!elemento) {
       return;
     }
@@ -61,7 +71,7 @@ export class Textarea extends ValidacionCampo implements AfterViewInit, OnChange
 
   onBlur(event: Event): void {
     this.marcarTocado();
-    if (this.readOnly) {
+    if (this.readOnly()) {
       return;
     }
     this.valueChange.emit((event.target as HTMLTextAreaElement).value);

@@ -143,7 +143,7 @@ describe('Gestion', () => {
         'actual',
         'pendiente',
       ]);
-      expect(component.categoriaActivaId).toBe(11);
+      expect(component.categoriaActivaId()).toBe(11);
     });
 
     it('se puede volver a un paso anterior sin perder los hechos', () => {
@@ -227,7 +227,7 @@ describe('Gestion', () => {
     });
 
     it('en modo observación no exige obligatorios', () => {
-      component.modoObservacion = true;
+      component.modoObservacion.set(true);
       expect(component.validarFormulario()).toBe(true);
     });
 
@@ -391,7 +391,7 @@ describe('Gestion', () => {
       valor: 'Calle 10',
     };
 
-    component.idVisita = 1;
+    component.idVisita.set(1);
     component.dataForm.set([
       {
         id: 1,
@@ -491,7 +491,7 @@ describe('Gestion', () => {
   it('al elegir la dirección avisa las visitas en proceso y deja verlas de nuevo con «Ver duplicados»', () => {
     const campo = { ...campoTexto(22, 'v6_direccion', 'Dirección', ''), tipo: 'direccion' };
     component.dataForm.set([categoriaRegistro([campo])]);
-    component.idVisita = 3814;
+    component.idVisita.set(3814);
     visitaApi.duplicadas = [
       {
         idVisita: 3700,
@@ -548,10 +548,25 @@ describe('Gestion', () => {
     expect(campo.valor).toBe('guardado-servidor');
   });
 
+  it('repinta el campo con el valor que devuelve el servidor tras guardar (OnPush)', async () => {
+    const campo = campoTexto(22, 'v_texto', 'Texto', 'inicial');
+    component.idVisita.set(9);
+    component.dataForm.set([categoriaRegistro([campo])]);
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('#campo-22') as HTMLInputElement;
+    expect(input.value).toBe('inicial');
+
+    component.saveItem(campo);
+    await fixture.whenStable();
+
+    expect(campo.valor).toBe('guardado-servidor');
+    expect(input.value).toBe('guardado-servidor');
+  });
+
   it('en modo observación no guarda nada y deja los campos en solo lectura', () => {
     const campo = campoTexto(30, 'v6_obs', 'Observación', 'texto');
-    component.idVisita = 9;
-    component.modoObservacion = true;
+    component.idVisita.set(9);
+    component.modoObservacion.set(true);
     component.dataForm.set([categoriaRegistro([campo])]);
     fixture.detectChanges();
 
@@ -568,7 +583,7 @@ describe('Gestion', () => {
     const fecha = { ...campoTexto(31, 'v_fecha', 'Fecha', '10/20/2026'), tipo: 'fecha' };
     const hora = { ...campoTexto(32, 'v_hora', 'Hora', '1/1/1970, 2:30:00 PM'), tipo: 'hora' };
     const numero = { ...campoTexto(33, 'v_num', 'Número', '1.00'), tipo: 'numero' };
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([categoriaRegistro([fecha, hora, numero])]);
     fixture.detectChanges();
 
@@ -586,7 +601,7 @@ describe('Gestion', () => {
 
   it('la hora se guarda al cambiar (como ng-change de SAUL) y no otra vez al perder el foco', () => {
     const hora = { ...campoTexto(34, 'v_hora', 'Hora', ''), tipo: 'hora' };
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([categoriaRegistro([hora])]);
     fixture.detectChanges();
 
@@ -604,7 +619,7 @@ describe('Gestion', () => {
     const input = document.createElement('input');
     Object.defineProperty(input, 'files', { value: [archivo] });
 
-    component.idVisita = 9;
+    component.idVisita.set(9);
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
     expect(visitaApi.imagenes).toBe(0);
@@ -618,7 +633,7 @@ describe('Gestion', () => {
     const input = document.createElement('input');
     Object.defineProperty(input, 'files', { value: [archivo] });
 
-    component.idVisita = 9;
+    component.idVisita.set(9);
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
     expect(visitaApi.imagenes).toBe(0);
@@ -644,7 +659,7 @@ describe('Gestion', () => {
     const input = document.createElement('input');
     Object.defineProperty(input, 'files', { value: [archivo] });
 
-    component.idVisita = 9;
+    component.idVisita.set(9);
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
     expect(component.archivoPendiente(campo.codigo)).toBe(archivo);
@@ -688,7 +703,7 @@ describe('Gestion', () => {
   });
 
   it('pone dos imágenes seguidas sin descripción en la misma fila', () => {
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       categoriaRegistro([campoImagen(1, 'p', 'Uno', null), campoImagen(2, 'q', 'Dos', null)]),
     ]);
@@ -702,7 +717,7 @@ describe('Gestion', () => {
   });
 
   it('deja la descripción de la segunda imagen debajo de ella cuando la primera no tiene', () => {
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       categoriaRegistro([
         campoImagen(1, 'p', 'Sin nota', null),
@@ -725,7 +740,7 @@ describe('Gestion', () => {
     const celda = (id: number, nombre: string) => campoTexto(id, `t${id}`, nombre, '');
     const filaA = [celda(1, 'CESIÓN DE VÍAS'), celda(2, 'CESIÓN DE VÍAS')];
     const filaB = [celda(3, 'RED DE GAS'), celda(4, 'RED DE GAS')];
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       {
         ...categoriaRegistro([...filaA, ...filaB]),
@@ -766,7 +781,7 @@ describe('Gestion', () => {
 
   it('no pinta la columna del título si ninguna fila lo trae', () => {
     const filaA = [campoTexto(1, 'a', '', ''), campoTexto(2, 'b', '', '')];
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       {
         ...categoriaRegistro(filaA),
@@ -874,7 +889,7 @@ describe('Gestion', () => {
   }
 
   function pintarTabla(tabla: ReturnType<typeof tablaDePrueba>): void {
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       { ...categoriaRegistro(tabla.filas.flatMap((fila) => fila.celdas)), tabla },
     ]);
@@ -899,7 +914,7 @@ describe('Gestion', () => {
       [6, 'col-12 col-md-6 order-md-3', true],
     ]);
 
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([categoriaRegistro(campos)]);
     fixture.detectChanges();
     const ultima = [
@@ -921,7 +936,7 @@ describe('Gestion', () => {
       tipo: 'select-one',
       opciones: ['Si', 'No'],
     };
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([categoriaRegistro([fecha, observaciones, sinFila])]);
     fixture.detectChanges();
 
@@ -948,7 +963,7 @@ describe('Gestion', () => {
   });
 
   it('renderiza un par de registro', () => {
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       categoriaRegistro([
         campoImagen(2, 'v13_imagen_registro1', 'FOTO No. 1', 'foto-1.png'),
@@ -960,7 +975,7 @@ describe('Gestion', () => {
   });
 
   it('renderiza fachada y dos pares', () => {
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       categoriaRegistro([
         campoImagen(1, 'v13_imagen_fachada', 'Foto fachada', null),
@@ -975,7 +990,7 @@ describe('Gestion', () => {
   });
 
   it('renderiza un registro suelto', () => {
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       categoriaRegistro([
         campoImagen(10, 'v13_imagen_registro5', 'FOTO No. 5', 'foto-5.png'),
@@ -987,7 +1002,7 @@ describe('Gestion', () => {
   });
 
   it('renderiza dos filas de pares', () => {
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       categoriaRegistro([
         campoImagen(2, 'v13_imagen_registro1', 'FOTO No. 1', 'foto-1.png'),
@@ -1026,7 +1041,7 @@ describe('Gestion', () => {
     const foto5 = campoImagen(10, 'v13_imagen_registro5', 'FOTO No. 5', null);
     const desc5 = campoTexto(11, 'v13_descripcion_registro5', 'Descripción FOTO No. 5', '');
 
-    component.idVisita = 9;
+    component.idVisita.set(9);
     component.dataForm.set([
       {
         id: 8,

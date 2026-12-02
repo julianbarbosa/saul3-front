@@ -13,6 +13,7 @@ describe('Button', () => {
 
     fixture = TestBed.createComponent(Button);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('label', 'Guardar');
     await fixture.whenStable();
   });
 

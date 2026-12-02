@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ResponseI } from '../../../core/interfaces/response.interface';
@@ -16,6 +16,7 @@ type Registro = Record<string, unknown>;
   selector: 'app-crear-pedagogia',
   imports: [ReactiveFormsModule, RouterLink, Table],
   templateUrl: './crear-pedagogia.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CrearPedagogia implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
@@ -35,8 +36,8 @@ export class CrearPedagogia implements OnInit {
     );
   });
   readonly filasPagina = computed(() => {
-    const inicio = (this.page - 1) * this.pageSize;
-    return this.comportamientosFiltrados().slice(inicio, inicio + this.pageSize);
+    const inicio = (this.page() - 1) * this.pageSize();
+    return this.comportamientosFiltrados().slice(inicio, inicio + this.pageSize());
   });
   readonly columnas = computed<ColumnaTabla[]>(() => [
     { label: 'Seleccionar', campo: null, width: '8%', template: this.celdaSeleccion() },
@@ -58,8 +59,8 @@ export class CrearPedagogia implements OnInit {
   private readonly celdaSeleccion =
     viewChild<TemplateRef<{ $implicit: ComportamientoContrario }>>('celdaSeleccion');
 
-  page = 1;
-  pageSize = 10;
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
 
   ngOnInit(): void {
     this.cargarComportamientos();
@@ -71,21 +72,21 @@ export class CrearPedagogia implements OnInit {
 
   onBusqueda(evento: Event): void {
     this.busqueda.set((evento.target as HTMLInputElement).value);
-    this.page = 1;
+    this.page.set(1);
   }
 
   onPaginacion(evento: { page: number; pageSize: number }): void {
-    this.page = evento.page;
-    this.pageSize = evento.pageSize;
+    this.page.set(evento.page);
+    this.pageSize.set(evento.pageSize);
   }
 
   onCambioPagina(pagina: number): void {
-    this.page = pagina;
+    this.page.set(pagina);
   }
 
   onCambioTamanoPagina(tamano: number): void {
-    this.pageSize = tamano;
-    this.page = 1;
+    this.pageSize.set(tamano);
+    this.page.set(1);
   }
 
   estaSeleccionado(id: number): boolean {

@@ -25,7 +25,10 @@ describe('VisitasDuplicadas', () => {
     await TestBed.configureTestingModule({ imports: [VisitasDuplicadas] }).compileComponents();
     fixture = TestBed.createComponent(VisitasDuplicadas);
     component = fixture.componentInstance;
-    component.visitas = [visita(11, 'direccion'), visita(12, 'direccion_npn')];
+    fixture.componentRef.setInput('visitas', [
+      visita(11, 'direccion'),
+      visita(12, 'direccion_npn'),
+    ]);
     fixture.detectChanges();
   });
 

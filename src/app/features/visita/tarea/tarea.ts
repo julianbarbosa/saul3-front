@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
 
 import { VisitaListadoFila } from '../../../core/interfaces/visita.interface';
 import { EstilosVisitaService } from '../../../core/services/estilos-visita.service';
@@ -29,6 +29,7 @@ import {
   imports: [Table, AccionesVisita, PageHeader],
   templateUrl: './tarea.html',
   styleUrl: './tarea.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Tarea implements OnInit {
   private readonly visitaService = inject(VisitaService);
@@ -43,10 +44,10 @@ export class Tarea implements OnInit {
   /** Visita con el modal de acciones abierto. */
   readonly visitaSeleccionada = signal<VisitaListadoFila | null>(null);
 
-  page = 1;
-  pageSize = 10;
-  orderBy: string = ORDEN_POR_DEFECTO.campo;
-  orderDir: 'ASC' | 'DESC' = ORDEN_POR_DEFECTO.direccion;
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
+  readonly orderBy = signal<string>(ORDEN_POR_DEFECTO.campo);
+  readonly orderDir = signal<'ASC' | 'DESC'>(ORDEN_POR_DEFECTO.direccion);
   readonly tamanosPagina = TAMANOS_PAGINA_VISITAS;
   readonly claseFila = claseFilaVisita;
   private filtros: Record<string, string> = {};
@@ -104,15 +105,15 @@ export class Tarea implements OnInit {
     pageSize: number;
   }): void {
     this.filtros = evento.filter;
-    this.page = evento.page;
-    this.pageSize = evento.pageSize;
+    this.page.set(evento.page);
+    this.pageSize.set(evento.pageSize);
     this.cargar();
   }
 
   onSortChange(orden: OrdenTablaEvento): void {
-    this.orderBy = orden.campo;
-    this.orderDir = orden.direccion;
-    this.page = 1;
+    this.orderBy.set(orden.campo);
+    this.orderDir.set(orden.direccion);
+    this.page.set(1);
     this.cargar();
   }
 
@@ -127,11 +128,11 @@ export class Tarea implements OnInit {
     this.error.set('');
     this.visitaService
       .listarTareas({
-        page: this.page,
-        pageSize: this.pageSize,
+        page: this.page(),
+        pageSize: this.pageSize(),
         filtros: this.filtros,
-        orderBy: this.orderBy,
-        orderDir: this.orderDir,
+        orderBy: this.orderBy(),
+        orderDir: this.orderDir(),
       })
       .subscribe({
         next: (r) => {

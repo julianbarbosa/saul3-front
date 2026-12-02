@@ -1,13 +1,13 @@
 import {
+  ChangeDetectionStrategy,
   Component,
-  EventEmitter,
-  Input,
-  OnChanges,
   OnInit,
-  Output,
-  SimpleChanges,
+  effect,
   inject,
+  input,
+  output,
   signal,
+  untracked,
 } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,38 +21,22 @@ import {
   RutasCodigoPoliciaCtx,
 } from 'src/app/core/helpers/codigo-policia-route.helper';
 
-interface Comparendo {
-  comparendoId: number;
-  numeroFormato: string;
-  expediente: string;
-  conmutar: string;
-  tienePedagogia: string;
-  inspeccion: string;
-  descripcion: string;
-  pedagogiaId: number | null;
-  estado: string;
-  valor: number;
-  diasHabiles: number;
-  fechaComparendo: any;
-  fechaPago: any;
-  comportamientocontrario: string;
-}
-
 @Component({
   selector: 'app-lista-pedagogia',
   imports: [CommonModule, FormsModule],
   templateUrl: './lista-pedagogia.html',
-  styleUrls: ['./lista-pedagogia.component.sass']
+  styleUrls: ['./lista-pedagogia.component.sass'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ListaPedagogiaComponent implements OnInit, OnChanges {
+export class ListaPedagogiaComponent implements OnInit {
   /** Cuando true, cerrar/volver emite eventos en lugar de navegar por rutas. */
-  @Input() enModal = false;
+  readonly enModal = input(false);
   /** Número de comparendo (formato RNMC); en modal tiene prioridad sobre BusquedaStateService. */
-  @Input() numeroComparendo: string | null = null;
-  @Input() identificacionEntrada: string | null = null;
-  @Input() comparendoIdEntrada: number | null = null;
-  @Output() cerrarModal = new EventEmitter<void>();
-  @Output() inscripcionCompletada = new EventEmitter<void>();
+  readonly numeroComparendo = input<string | null>(null);
+  readonly identificacionEntrada = input<string | null>(null);
+  readonly comparendoIdEntrada = input<number | null>(null);
+  readonly cerrarModal = output<void>();
+  readonly inscripcionCompletada = output<void>();
 
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -60,20 +44,19 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   private pedagogiaService = inject(PedagogiaService);
   private busquedaState = inject(BusquedaStateService);
 
-  // Estado leído por el template: signals para evitar NG0100
+  // Estado leído por el template: signals para evitar NG0100 y repintar con OnPush
   comparendoIdParam = signal<string | null>(null);
-  comparendoIdNum: number | null = null;
-  identificacionParam: string | null = null;
-  yaInscrito: boolean = false;
+  readonly comparendoIdNum = signal<number | null>(null);
+  readonly identificacionParam = signal<string | null>(null);
+  readonly yaInscrito = signal(false);
   cargando = signal(true);
   errorAlCargar = signal(false);
   errorMensajeCarga = signal('');
-  errorInscripcion: boolean = false;
-  errorMensajeInscripcion: string = '';
-  comparendo: Comparendo | null = null;
+  readonly errorInscripcion = signal(false);
+  readonly errorMensajeInscripcion = signal('');
 
   cursos = signal<ProgramacionPedagogia[]>([]);
-  expandidosCursos = new Set<number>();
+  readonly expandidosCursos = signal<ReadonlySet<number>>(new Set());
   readonly LIMITE_DESC = 90;
 
   textoCorto(texto: string | undefined): string {
@@ -86,23 +69,49 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   }
 
   toggleExpandidoCurso(id: number): void {
-    this.expandidosCursos.has(id) ? this.expandidosCursos.delete(id) : this.expandidosCursos.add(id);
+    this.expandidosCursos.update((actuales) => {
+      const siguientes = new Set(actuales);
+      if (!siguientes.delete(id)) {
+        siguientes.add(id);
+      }
+      return siguientes;
+    });
   }
 
-  confirmandoInscripcion: boolean = false;
-  inscripcionExitosa: boolean = false;
-  cursoSeleccionado: ProgramacionPedagogia | null = null;
-  pedagogiaId: string = '';
-  fechaInscripcion: Date = new Date();
-  contacto: string = '';
-  contactoInvalido: boolean = false;
-  errorMensaje: string = '';
+  readonly confirmandoInscripcion = signal(false);
+  readonly inscripcionExitosa = signal(false);
+  readonly cursoSeleccionado = signal<ProgramacionPedagogia | null>(null);
+  readonly pedagogiaId = signal('');
+  readonly fechaInscripcion = signal(new Date());
+  readonly contacto = signal('');
+  readonly contactoInvalido = signal(false);
+  readonly errorMensaje = signal('');
 
   private ctxNavegacion(): RutasCodigoPoliciaCtx {
     return { route: this.route, busquedaState: this.busquedaState };
   }
 
   private consultaIniciada = false;
+  /** Valores de las entradas con los que se hizo la última consulta; permite detectar cambios posteriores. */
+  private claveEntradas = '';
+
+  /** Reemplaza al antiguo `ngOnChanges`: vuelve a consultar solo si cambian las entradas tras la carga inicial. */
+  private readonly reconsultarAlCambiarEntradas = effect(() => {
+    const clave = this.claveEntradasActual();
+    untracked(() => {
+      if (this.consultaIniciada && clave !== this.claveEntradas) {
+        this.inicializarConsulta();
+      }
+    });
+  });
+
+  private claveEntradasActual(): string {
+    return JSON.stringify([
+      this.numeroComparendo(),
+      this.identificacionEntrada(),
+      this.comparendoIdEntrada(),
+    ]);
+  }
 
   ngOnInit(): void {
     marcarAccesoPublicoCodigoPolicia(this.router, this.route, this.busquedaState);
@@ -110,31 +119,21 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
     this.consultaIniciada = true;
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    const claves = ['numeroComparendo', 'identificacionEntrada', 'comparendoIdEntrada'] as const;
-    if (!this.consultaIniciada) {
-      return;
-    }
-    if (!claves.some((k) => k in changes && !changes[k].firstChange)) {
-      return;
-    }
-    this.inicializarConsulta();
-  }
-
   private inicializarConsulta(): void {
+    this.claveEntradas = this.claveEntradasActual();
     const numero =
-      this.numeroComparendo?.trim() ||
+      this.numeroComparendo()?.trim() ||
       this.busquedaState.expediente?.trim() ||
       null;
     const identificacion =
-      this.identificacionEntrada?.trim() ||
+      this.identificacionEntrada()?.trim() ||
       this.busquedaState.identificacion?.trim() ||
       null;
-    const comparendoId = this.comparendoIdEntrada ?? this.busquedaState.comparendoId;
+    const comparendoId = this.comparendoIdEntrada() ?? this.busquedaState.comparendoId;
 
     this.comparendoIdParam.set(numero);
-    this.comparendoIdNum = comparendoId;
-    this.identificacionParam = identificacion;
+    this.comparendoIdNum.set(comparendoId);
+    this.identificacionParam.set(identificacion);
 
     if (numero) {
       this.busquedaState.expediente = numero;
@@ -231,10 +230,10 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   }
 
   inscribirCurso(curso: ProgramacionPedagogia): void {
-    this.cursoSeleccionado = curso;
-    this.contacto = '';
-    this.errorInscripcion = false;
-    this.confirmandoInscripcion = true;
+    this.cursoSeleccionado.set(curso);
+    this.contacto.set('');
+    this.errorInscripcion.set(false);
+    this.confirmandoInscripcion.set(true);
   }
 
   soloNumeros(event: KeyboardEvent): boolean {
@@ -242,25 +241,25 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   }
 
   onContactoChange(value: string): void {
-    this.contacto = value.replace(/\D/g, '').slice(0, 10);
-    this.contactoInvalido = false;
-    this.errorMensaje = '';
+    this.contacto.set(value.replace(/\D/g, '').slice(0, 10));
+    this.contactoInvalido.set(false);
+    this.errorMensaje.set('');
   }
 
   private validarContacto(): boolean {
-    const v = this.contacto.trim();
+    const v = this.contacto().trim();
     if (!v) {
-      this.errorMensaje = 'El número de celular es obligatorio.';
-      this.contactoInvalido = true;
+      this.errorMensaje.set('El número de celular es obligatorio.');
+      this.contactoInvalido.set(true);
       return false;
     }
     if (!/^3\d{9}$/.test(v)) {
-      this.errorMensaje = 'Ingresa 10 dígitos comenzando con 3 (ej. 3001234567).';
-      this.contactoInvalido = true;
+      this.errorMensaje.set('Ingresa 10 dígitos comenzando con 3 (ej. 3001234567).');
+      this.contactoInvalido.set(true);
       return false;
     }
-    this.contactoInvalido = false;
-    this.errorMensaje = '';
+    this.contactoInvalido.set(false);
+    this.errorMensaje.set('');
     return true;
   }
 
@@ -271,49 +270,52 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   confirmarInscripcion(): void {
     if (!this.validarContacto()) return;
 
-    this.contactoInvalido = false;
+    this.contactoInvalido.set(false);
 
-    if (!this.identificacionParam || !this.comparendoIdNum) {
-      this.errorInscripcion = true;
-      this.errorMensajeInscripcion = 'No se pudo identificar el comparendo.';
+    const identificacion = this.identificacionParam();
+    const comparendoId = this.comparendoIdNum();
+    const curso = this.cursoSeleccionado();
+    if (!identificacion || !comparendoId || !curso) {
+      this.errorInscripcion.set(true);
+      this.errorMensajeInscripcion.set('No se pudo identificar el comparendo.');
       return;
     }
 
-    this.errorInscripcion = false;
+    this.errorInscripcion.set(false);
 
     this.pedagogiaService.inscribirPedagogia(
-      this.identificacionParam!,
-      this.comparendoIdNum!,
-      this.cursoSeleccionado!.idProgramacionPedagogia,
-      this.contacto.trim() || undefined
+      identificacion,
+      comparendoId,
+      curso.idProgramacionPedagogia,
+      this.contacto().trim() || undefined
     ).subscribe({
       next: (resp) => {
         const r = resp as any;
         if (r?.success === false) {
           const msg: string = r?.msg || '';
           if (msg.toLowerCase().includes('activa')) {
-            this.yaInscrito = true;
-            this.confirmandoInscripcion = false;
+            this.yaInscrito.set(true);
+            this.confirmandoInscripcion.set(false);
           } else {
-            this.errorInscripcion = true;
-            this.errorMensajeInscripcion = msg || 'No se pudo completar la inscripción.';
+            this.errorInscripcion.set(true);
+            this.errorMensajeInscripcion.set(msg || 'No se pudo completar la inscripción.');
           }
           return;
         }
-        this.pedagogiaId = (r?.id ?? r?.data?.id)?.toString() || '';
-        this.fechaInscripcion = new Date();
-        this.confirmandoInscripcion = false;
-        this.inscripcionExitosa = true;
+        this.pedagogiaId.set((r?.id ?? r?.data?.id)?.toString() || '');
+        this.fechaInscripcion.set(new Date());
+        this.confirmandoInscripcion.set(false);
+        this.inscripcionExitosa.set(true);
         this.inscripcionCompletada.emit();
       },
       error: (err) => {
         const msg: string = err?.error?.msg || err?.error?.message || '';
         if (msg.toLowerCase().includes('ya tiene una pedagogía activa')) {
-          this.yaInscrito = true;
-          this.confirmandoInscripcion = false;
+          this.yaInscrito.set(true);
+          this.confirmandoInscripcion.set(false);
         } else {
-          this.errorInscripcion = true;
-          this.errorMensajeInscripcion = msg || `Error ${err?.status ?? ''}`;
+          this.errorInscripcion.set(true);
+          this.errorMensajeInscripcion.set(msg || `Error ${err?.status ?? ''}`);
         }
         console.error('Error al inscribir:', err);
       }
@@ -321,13 +323,13 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   }
 
   cancelarConfirmacion(): void {
-    this.confirmandoInscripcion = false;
-    this.cursoSeleccionado = null;
-    this.errorInscripcion = false;
-    this.errorMensajeInscripcion = '';
-    this.contactoInvalido = false;
-    this.errorMensaje = '';
-    this.contacto = '';
+    this.confirmandoInscripcion.set(false);
+    this.cursoSeleccionado.set(null);
+    this.errorInscripcion.set(false);
+    this.errorMensajeInscripcion.set('');
+    this.contactoInvalido.set(false);
+    this.errorMensaje.set('');
+    this.contacto.set('');
   }
 
   getCuposBadge(disponibles: number | undefined, totales: number | undefined): { clase: string; texto: string } {
@@ -340,7 +342,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   }
 
   volver(): void {
-    if (this.enModal) {
+    if (this.enModal()) {
       this.cerrarModal.emit();
       return;
     }
@@ -348,7 +350,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   }
 
   irADetalle(): void {
-    if (this.enModal) {
+    if (this.enModal()) {
       this.cerrarModal.emit();
       return;
     }
@@ -356,7 +358,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   }
 
   imprimirComprobante(): void {
-    const id = Number(this.pedagogiaId);
+    const id = Number(this.pedagogiaId());
     if (!id) {
       console.error('No se encontró el ID de inscripción para generar el certificado');
       return;
@@ -377,9 +379,9 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   }
 
   finalizarYDescargar(): void {
-    const id = Number(this.pedagogiaId);
+    const id = Number(this.pedagogiaId());
     const salir = (): void => {
-      if (this.enModal) {
+      if (this.enModal()) {
         this.cerrarModal.emit();
         return;
       }

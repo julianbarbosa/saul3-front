@@ -10,8 +10,7 @@ describe('GestionPedagogiaComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [GestionPedagogiaComponent],
-      imports: [HttpClientTestingModule, RouterTestingModule],
+      imports: [GestionPedagogiaComponent, HttpClientTestingModule, RouterTestingModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(GestionPedagogiaComponent);

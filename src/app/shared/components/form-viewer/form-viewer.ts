@@ -1,4 +1,4 @@
-import { Component, Input, SecurityContext, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, SecurityContext } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 import { FormViewerField } from './form-viewer-field';
@@ -15,30 +15,32 @@ import {
   imports: [],
   templateUrl: './form-viewer.html',
   styleUrl: './form-viewer.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FormViewer {
   private readonly sanitizer = inject(DomSanitizer);
 
-  @Input() fields: FormViewerField[] = [];
+  readonly fields = input<FormViewerField[]>([]);
 
-  @Input() ariaLabel = 'Datos del formulario';
+  readonly ariaLabel = input('Datos del formulario');
 
-  /** Alternativa: arreglo o cadena JSON con la misma estructura que `fields`. */
-  @Input()
-  set fieldsJson(value: FormViewerField[] | string | null | undefined) {
-    if (value == null) {
-      return;
+  /** Alternativa: arreglo o cadena JSON con la misma estructura que `fields`. Si se informa, prevalece sobre `fields`. */
+  readonly fieldsJson = input<FormViewerField[] | string | null | undefined>(null);
+
+  protected readonly camposMostrados = computed<FormViewerField[]>(() => {
+    const valor = this.fieldsJson();
+    if (valor == null) {
+      return this.fields();
     }
-    if (typeof value === 'string') {
+    if (typeof valor === 'string') {
       try {
-        this.fields = parseFormViewerFields(value);
+        return parseFormViewerFields(valor);
       } catch {
-        this.fields = [];
+        return [];
       }
-      return;
     }
-    this.fields = value;
-  }
+    return valor;
+  });
 
   colMd(field: FormViewerField): number {
     return clampColMd(field.colMd);
@@ -50,8 +52,7 @@ export class FormViewer {
 
   safeHtml(field: FormViewerField): SafeHtml {
     const raw = rawHtmlForFormViewerField(field);
-    const cleaned =
-      this.sanitizer.sanitize(SecurityContext.HTML, raw ?? '') ?? (raw ?? '');
+    const cleaned = this.sanitizer.sanitize(SecurityContext.HTML, raw ?? '') ?? raw ?? '';
     return this.sanitizer.bypassSecurityTrustHtml(cleaned);
   }
 }

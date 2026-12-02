@@ -5,10 +5,10 @@
   />
 
   <app-modal-mensaje
-    [visible]="modalMensajeVisible"
+    [visible]="modalMensajeVisible()"
     titulo="Registro de movimiento"
-    [mensaje]="modalMensajeTexto"
-    [variante]="modalMensajeVariante"
+    [mensaje]="modalMensajeTexto()"
+    [variante]="modalMensajeVariante()"
     (cerrar)="cerrarModalMensajeRegistro()"
   />
 
@@ -20,9 +20,9 @@
           class="nav-link"
           role="tab"
           [id]="'tab-estado-' + e.value"
-          [class.active]="busqueda.estado === e.value"
-          [attr.aria-selected]="busqueda.estado === e.value"
-          [disabled]="cargando"
+          [class.active]="estadoActivo() === e.value"
+          [attr.aria-selected]="estadoActivo() === e.value"
+          [disabled]="cargando()"
           (click)="seleccionarEstado(e.value)"
         >
           {{ e.label }}
@@ -35,9 +35,9 @@
     <div class="row g-2 align-items-end mb-3">
       <div class="col-md-5">
         <label class="form-label" for="inspeccion">Inspección</label>
-        <select id="inspeccion" class="form-select" [(ngModel)]="busqueda.inspeccion">
+        <select id="inspeccion" class="form-select" [(ngModel)]="inspeccionSeleccionada">
           <option [ngValue]="null">Seleccione…</option>
-          @for (ins of inspecciones; track ins.id) {
+          @for (ins of inspecciones(); track ins.id) {
             <option [ngValue]="ins.id">{{ ins.nombre }}</option>
           }
         </select>
@@ -47,7 +47,7 @@
           type="button"
           class="btn btn-success w-100"
           (click)="buscar()"
-          [disabled]="cargando || !busqueda.estado"
+          [disabled]="cargando() || !estadoActivo()"
         >
           Buscar
         </button>
@@ -55,15 +55,19 @@
     </div>
   }
 
-  @if (busquedaRealizada) {
-    <div class="listado-expedientes" [class.listado-expedientes--cargando]="cargando" [attr.aria-busy]="cargando">
+  @if (mensaje()) {
+    <div class="alert alert-danger" role="alert">{{ mensaje() }}</div>
+  }
+
+  @if (busquedaRealizada()) {
+    <div class="listado-expedientes" [class.listado-expedientes--cargando]="cargando()" [attr.aria-busy]="cargando()">
 
       <app-table
         [columns]="columnas()"
         [data]="filasPagina()"
         [total]="total()"
-        [page]="page"
-        [pageSize]="pageSize"
+        [page]="page()"
+        [pageSize]="pageSize()"
         [pageSizeOptions]="tamanosPagina"
         [showCheckboxes]="mostrarCheckboxes()"
         [mostrarBotonLimpiar]="false"
@@ -82,22 +86,22 @@
     }
 
     <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
-      @if (permisos.tiene('controlsanciones_movimiento_expediente_tesoreria') && busqueda.estado === 'aprobada') {
+      @if (permisos.tiene('controlsanciones_movimiento_expediente_tesoreria') && estadoActivo() === 'aprobada') {
         <button type="button" class="btn btn-primary" (click)="registrarMovimiento('enviadotesoreria')">
           Enviar a tesorería
         </button>
       }
-      @if (permisos.tiene('controlsanciones_movimiento_expediente_inspeccion') && busqueda.estado === 'rechazado') {
+      @if (permisos.tiene('controlsanciones_movimiento_expediente_inspeccion') && estadoActivo() === 'rechazado') {
         <button type="button" class="btn btn-primary" (click)="registrarMovimiento('devuelto')">
           Devolver a inspección
         </button>
       }
-      @if (permisos.tiene('tesoreria_cargar_expediente') && busqueda.estado === 'devueltoportesoreria') {
+      @if (permisos.tiene('tesoreria_cargar_expediente') && estadoActivo() === 'devueltoportesoreria') {
         <button type="button" class="btn btn-primary" (click)="registrarMovimiento('cerrado')">
           Devolver a control sanciones
         </button>
       }
-      @if (permisos.tiene('controlsanciones_cerrar_expediente') && busqueda.estado === 'enviadotesoreria') {
+      @if (permisos.tiene('controlsanciones_cerrar_expediente') && estadoActivo() === 'enviadotesoreria') {
         <button type="button" class="btn btn-primary" (click)="registrarMovimiento('cerrado')">
           Envío custodia
         </button>
@@ -119,7 +123,7 @@
   </button>
 </ng-template>
 
-@if (comparendoModal; as comparendo) {
+@if (comparendoModal(); as comparendo) {
   <div
     class="modal d-block modal-gestion-expediente"
     tabindex="-1"

@@ -1,7 +1,7 @@
 <div class="tabla-ssj" [class.tabla-ssj--tarjetas]="modoTarjetas()">
-  @if (filters.length > 0) {
+  @if (filtrosActuales().length > 0) {
     <div class="row">
-      @for (filter of filters; track filter.campo) {
+      @for (filter of filtrosActuales(); track filter.campo) {
         <div [class]="getFilterNgClass(filter)">
           <label [for]="'filtro-' + filter.campo">{{ filter.label }}</label>
           @if (filter.tipo === 'input') {
@@ -60,12 +60,12 @@
     </div>
     <div class="row my-2">
       <div class="col-12 d-flex justify-content-end align-items-center gap-2 flex-wrap">
-        @if (mostrarBotonLimpiar) {
+        @if (mostrarBotonLimpiar()) {
           <button type="button" class="btn ssj-boton ssj-boton--pequeno" (click)="cleanFilters()">
             Limpiar
           </button>
         }
-        @if (mostrarBotonAplicar) {
+        @if (mostrarBotonAplicar()) {
           <button
             type="button"
             class="btn ssj-boton ssj-boton--relleno ssj-boton--pequeno"
@@ -74,7 +74,7 @@
             Aplicar
           </button>
         }
-        @if (mostrarBotonEditar || editFilter) {
+        @if (mostrarBotonEditar() || editFilter()) {
           <button
             type="button"
             class="btn ssj-boton ssj-boton--exito ssj-boton--pequeno"
@@ -91,23 +91,23 @@
   <div class="row mt-3">
     <div class="col-12">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-        @if (mostrarPaginacion) {
+        @if (mostrarPaginacion()) {
           <div class="d-flex align-items-center gap-2">
-            <span class="text-muted small mb-0">{{ textoMostrar }}</span>
+            <span class="text-muted small mb-0">{{ textoMostrar() }}</span>
             <select
               class="form-select form-select-sm w-auto"
               aria-label="Registros por página"
-              [value]="pageSize"
+              [value]="pageSize()"
               (change)="onCambioLimite($event)"
             >
-              @for (opcion of pageSizeOptions; track opcion) {
+              @for (opcion of pageSizeOptions(); track opcion) {
                 <option [value]="opcion">{{ opcion }}</option>
               }
             </select>
-            <span class="text-muted small">{{ textoRegistros }}</span>
+            <span class="text-muted small">{{ textoRegistros() }}</span>
           </div>
         }
-        @if (mostrarEnlaceRelacionar) {
+        @if (mostrarEnlaceRelacionar()) {
           <button type="button" class="btn btn-link btn-sm" (click)="relacionarClick.emit()">
             Relacionar
           </button>
@@ -117,34 +117,34 @@
             Limpiar filtros ({{ cantidadFiltrosColumna }})
           </button>
         }
-        @if (mostrarPaginacion) {
+        @if (mostrarPaginacion()) {
           <span class="text-muted small">
-            @if (total > 0) {
-              {{ rangoDesde }} – {{ rangoHasta }} de {{ total }}
+            @if (total() > 0) {
+              {{ rangoDesde() }} – {{ rangoHasta() }} de {{ total() }}
             } @else {
-              0 {{ textoRegistros }}
+              0 {{ textoRegistros() }}
             }
           </span>
         }
       </div>
 
       <div class="table-scroll">
-        <table class="table tabla-ssj__tabla" [class.table-has-checkboxes]="showCheckboxes">
+        <table class="table tabla-ssj__tabla" [class.table-has-checkboxes]="showCheckboxes()">
           <colgroup>
-            @if (showCheckboxes) {
+            @if (showCheckboxes()) {
               <col class="table-checkbox-col-width" style="width: 10rem" />
             }
-            @for (column of columns; track $index) {
+            @for (column of columns(); track $index) {
               <col [style.width]="getColumnWidth(column)" />
             }
           </colgroup>
           <thead>
             @if (tieneFiltrosEntrada()) {
               <tr class="fila-filtros-columnas">
-                @if (showCheckboxes) {
+                @if (showCheckboxes()) {
                   <th class="table-checkbox-col"></th>
                 }
-                @for (column of columns; track $index) {
+                @for (column of columns(); track $index) {
                   <th
                     class="table-data-col"
                     [class.table-filter-cell--active]="column.filtroEntrada"
@@ -168,7 +168,7 @@
               </tr>
             }
             <tr>
-              @if (showCheckboxes) {
+              @if (showCheckboxes()) {
                 <th class="table-checkbox-col" style="width: 10rem">
                   <input
                     type="checkbox"
@@ -179,7 +179,7 @@
                   />
                 </th>
               }
-              @for (column of columns; track $index) {
+              @for (column of columns(); track $index) {
                 <th
                   class="table-data-col"
                   [style.width]="getColumnWidth(column)"
@@ -229,7 +229,7 @@
                         type="button"
                         class="icono-encabezado icono-orden"
                         [class.icono-orden--activo]="esColumnaOrdenada(column)"
-                        [class.icono-orden--desc]="esColumnaOrdenada(column) && sortDir === 'DESC'"
+                        [class.icono-orden--desc]="esColumnaOrdenada(column) && ordenDireccion() === 'DESC'"
                         [attr.aria-label]="etiquetaOrden(column)"
                         (click)="ordenarPor(column)"
                       >
@@ -255,16 +255,16 @@
             </tr>
           </thead>
           <tbody>
-            @if (!data?.length) {
+            @if (!data()?.length) {
               <tr>
-                <td [attr.colspan]="colspanTabla" class="text-center text-muted py-3">
+                <td [attr.colspan]="colspanTabla()" class="text-center text-muted py-3">
                   No se encontraron registros que coincidan con la búsqueda.
                 </td>
               </tr>
             } @else {
-              @for (row of data ?? []; track rowSelectionKey(row) ?? $index) {
+              @for (row of data() ?? []; track rowSelectionKey(row) ?? $index) {
                 <tr [class]="claseFila(row)">
-                  @if (showCheckboxes) {
+                  @if (showCheckboxes()) {
                     <td class="table-checkbox-col" style="width: 10rem">
                       <input
                         type="checkbox"
@@ -275,7 +275,7 @@
                       />
                     </td>
                   }
-                  @for (column of columns; track $index) {
+                  @for (column of columns(); track $index) {
                     <td
                       [style.width]="getColumnWidth(column)"
                       [attr.data-label]="column.label ?? column.titulo ?? ''"
@@ -298,25 +298,25 @@
         </table>
       </div>
 
-      @if (data?.length && mostrarPaginacion) {
+      @if (data()?.length && mostrarPaginacion()) {
         <nav class="tabla-ssj__paginacion" aria-label="Paginación">
           <ul class="pagination mb-0">
-            <li class="page-item" [class.disabled]="page === 1">
+            <li class="page-item" [class.disabled]="page() === 1">
               <button
                 type="button"
                 class="page-link"
-                [disabled]="page === 1"
+                [disabled]="page() === 1"
                 (click)="cambiarPagina(1)"
                 aria-label="Primera página"
               >
                 ««
               </button>
             </li>
-            <li class="page-item" [class.disabled]="page === 1">
+            <li class="page-item" [class.disabled]="page() === 1">
               <button
                 type="button"
                 class="page-link"
-                [disabled]="page === 1"
+                [disabled]="page() === 1"
                 (click)="onPaginaAnterior()"
                 aria-label="Página anterior"
               >
@@ -324,12 +324,12 @@
                 ><span class="tabla-ssj__texto-paginador">Anterior</span>
               </button>
             </li>
-            @for (p of paginas; track p) {
-              <li class="page-item" [class.active]="p === page">
+            @for (p of paginas(); track p) {
+              <li class="page-item" [class.active]="p === page()">
                 <button
                   type="button"
                   class="page-link"
-                  [attr.aria-current]="p === page ? 'page' : null"
+                  [attr.aria-current]="p === page() ? 'page' : null"
                   [attr.aria-label]="'Página ' + p"
                   (click)="cambiarPagina(p)"
                 >
@@ -337,11 +337,11 @@
                 </button>
               </li>
             }
-            <li class="page-item" [class.disabled]="page === totalPaginas">
+            <li class="page-item" [class.disabled]="page() === totalPaginas()">
               <button
                 type="button"
                 class="page-link"
-                [disabled]="page === totalPaginas"
+                [disabled]="page() === totalPaginas()"
                 (click)="onPaginaSiguiente()"
                 aria-label="Página siguiente"
               >
@@ -349,12 +349,12 @@
                 ><span aria-hidden="true" class="tabla-ssj__flecha">›</span>
               </button>
             </li>
-            <li class="page-item" [class.disabled]="page === totalPaginas">
+            <li class="page-item" [class.disabled]="page() === totalPaginas()">
               <button
                 type="button"
                 class="page-link"
-                [disabled]="page === totalPaginas"
-                (click)="cambiarPagina(totalPaginas)"
+                [disabled]="page() === totalPaginas()"
+                (click)="cambiarPagina(totalPaginas())"
                 aria-label="Última página"
               >
                 »»
@@ -363,8 +363,8 @@
           </ul>
         </nav>
         <p class="tabla-ssj__resumen">
-          Página {{ page }} de {{ totalPaginas }} · Mostrando {{ data!.length }} de {{ total }}
-          {{ textoRegistros }}.
+          Página {{ page() }} de {{ totalPaginas() }} · Mostrando {{ data()!.length }} de {{ total() }}
+          {{ textoRegistros() }}.
         </p>
       }
     </div>
