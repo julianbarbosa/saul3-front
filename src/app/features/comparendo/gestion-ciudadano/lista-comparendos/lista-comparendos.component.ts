@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+import { DatePipe, SlicePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
@@ -19,6 +19,10 @@ import { CrearReciboPagoService } from 'src/app/core/services/crear-recibo.servi
 import { CrearObjecionService } from 'src/app/core/services/crear-objecion.service';
 import { ComparendoService } from 'src/app/core/services/comparendo.service';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
+import { descargarBlob } from 'src/app/core/utils/descarga-archivo.util';
+import { AFechaPipe } from 'src/app/shared/pipes/a-fecha.pipe';
+import { TextoCortoPipe } from 'src/app/shared/pipes/texto-corto.pipe';
+import { excedeLimiteTexto } from 'src/app/shared/utils/texto';
 import {
   marcarAccesoPublicoCodigoPolicia,
   rutasCodigoPolicia,
@@ -36,13 +40,20 @@ interface Comparendo {
 
 @Component({
   selector: 'app-lista-comparendos',
-  imports: [CommonModule, FormsModule, NgbPaginationModule, DetalleComparendoComponent],
+  imports: [
+    DatePipe,
+    SlicePipe,
+    FormsModule,
+    NgbPaginationModule,
+    AFechaPipe,
+    TextoCortoPipe,
+    DetalleComparendoComponent,
+  ],
   templateUrl: './lista-comparendos.component.html',
   styleUrls: ['./lista-comparendos.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ListaComparendosComponent implements OnInit {
-
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private comparendoService = inject(ComparendoService);
@@ -105,21 +116,8 @@ export class ListaComparendosComponent implements OnInit {
     });
   }
 
-  /** Convierte fechas API (`YYYY-MM-DD HH:mm:ss`) para el pipe `date`. */
-  toDateComparendo(valor: string | undefined): Date | null {
-    if (!valor || valor === 'N/A') return null;
-    const normalizada = valor.includes('T') ? valor : valor.replace(' ', 'T');
-    const d = new Date(normalizada);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-
-  textoCorto(texto: string | undefined): string {
-    if (!texto) return '';
-    return texto.length > this.LIMITE_TEXTO ? texto.slice(0, this.LIMITE_TEXTO).trimEnd() : texto;
-  }
-
   necesitaExpansion(texto: string | undefined): boolean {
-    return (texto?.length ?? 0) > this.LIMITE_TEXTO;
+    return excedeLimiteTexto(texto, this.LIMITE_TEXTO);
   }
 
   readonly tieneComparendos = computed(() => this.listaComparendos().length > 0);
@@ -177,32 +175,17 @@ export class ListaComparendosComponent implements OnInit {
   private mapearComparendo(item: Record<string, unknown>): Comparendo {
     return {
       comparendoId: String(
-        this.leerCampo(
-          item,
-          'comparendo',
-          'comparendoId',
-          'id',
-          'comparendo_id',
-        ) ?? '',
+        this.leerCampo(item, 'comparendo', 'comparendoId', 'id', 'comparendo_id') ?? '',
       ),
-      numeroFormato: String(
-        this.leerCampo(item, 'numero_formato', 'numeroFormato', 'id') ?? 'N/A',
-      ),
+      numeroFormato: String(this.leerCampo(item, 'numero_formato', 'numeroFormato', 'id') ?? 'N/A'),
       expediente: String(
-        this.leerCampo(
-          item,
-          'numeroExpediente',
-          'expediente',
-          'numero_formato',
-          'numeroFormato',
-        ) ?? 'N/A',
-      ),
-      fechaComparendo: String(
-        this.leerCampo(item, 'fechaComparendo', 'fecha_comparendo', 'fecha') ??
+        this.leerCampo(item, 'numeroExpediente', 'expediente', 'numero_formato', 'numeroFormato') ??
           'N/A',
       ),
-      descripcion:
-        String(item['descripcion'] ?? item['infraccion'] ?? 'Sin descripción'),
+      fechaComparendo: String(
+        this.leerCampo(item, 'fechaComparendo', 'fecha_comparendo', 'fecha') ?? 'N/A',
+      ),
+      descripcion: String(item['descripcion'] ?? item['infraccion'] ?? 'Sin descripción'),
       comportamientocontrario: String(
         item['comportamientocontrario'] ??
           item['descripcion'] ??
@@ -223,22 +206,17 @@ export class ListaComparendosComponent implements OnInit {
 
   ngOnInit(): void {
     marcarAccesoPublicoCodigoPolicia(this.router, this.route, this.busquedaState);
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       // En vista embebida el padre (main) ya cargó los comparendos y los pasa por input.
       // Si volvemos a consultar aquí, una respuesta fallida o distinta sobrescribe la lista.
       const identificacion =
-        this.identificacion()
-        ?? this.busquedaState.identificacion
-        ?? params.get('identificacion');
+        this.identificacion() ?? this.busquedaState.identificacion ?? params.get('identificacion');
       this.identificacionParam.set(identificacion);
       if (this.embebido()) {
         return;
       }
 
-      const tipo =
-        this.busquedaState.tipo
-        ?? params.get('tipo')
-        ?? undefined;
+      const tipo = this.busquedaState.tipo ?? params.get('tipo') ?? undefined;
 
       if (this.listaComparendos().length === 0 && this.restaurarComparendosDesdeEstado()) {
         return;
@@ -255,32 +233,33 @@ export class ListaComparendosComponent implements OnInit {
     if (!this.busquedaState.identificacion || !cache?.length) {
       return false;
     }
-    this.asignarComparendos(
-      cache.map((item) => this.mapearComparendo(item)),
-    );
+    this.asignarComparendos(cache.map((item) => this.mapearComparendo(item)));
     return true;
   }
 
   buscarComparendos(identificacion: string, tipo?: string): void {
     this.cargando.set(true);
     this.errorAlCargar.set(false);
-    this.comparendoService.getComparendosPorIdentificacion(identificacion, tipo).subscribe({
-      next: (response) => {
-        const data = this.extraerListaComparendos(response);
-        const mapeados = data.map((item) =>
-          this.mapearComparendo(item as Record<string, unknown>),
-        );
-        this.asignarComparendos(mapeados);
-        this.busquedaState.comparendosConsulta = mapeados.map((c) => ({ ...c }));
-        this.cargando.set(false);
-      },
-      error: (err: unknown) => {
-        console.error('Error al consultar la API:', err);
-        this.asignarComparendos([]);
-        this.cargando.set(false);
-        this.errorAlCargar.set(true);
-      }
-    });
+    this.comparendoService
+      .getComparendosPorIdentificacion(identificacion, tipo)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          const data = this.extraerListaComparendos(response);
+          const mapeados = data.map((item) =>
+            this.mapearComparendo(item as Record<string, unknown>),
+          );
+          this.asignarComparendos(mapeados);
+          this.busquedaState.comparendosConsulta = mapeados.map((c) => ({ ...c }));
+          this.cargando.set(false);
+        },
+        error: (err: unknown) => {
+          console.error('Error al consultar la API:', err);
+          this.asignarComparendos([]);
+          this.cargando.set(false);
+          this.errorAlCargar.set(true);
+        },
+      });
   }
 
   prepararDetalle(comparendo: Comparendo): void {
@@ -340,11 +319,16 @@ export class ListaComparendosComponent implements OnInit {
 
   getEstadoBadgeClase(estado: string): string {
     switch ((estado || '').toLowerCase()) {
-      case 'vencido': return 'gov-badge-danger bg-danger text-white';
-      case 'pagado': return 'gov-badge-success bg-success text-white';
-      case 'activo': return 'gov-badge-primary bg-primary text-white';
-      case 'pendiente': return 'gov-badge-warning bg-warning text-dark';
-      default: return 'gov-badge-secondary bg-secondary text-white';
+      case 'vencido':
+        return 'gov-badge-danger bg-danger text-white';
+      case 'pagado':
+        return 'gov-badge-success bg-success text-white';
+      case 'activo':
+        return 'gov-badge-primary bg-primary text-white';
+      case 'pendiente':
+        return 'gov-badge-warning bg-warning text-dark';
+      default:
+        return 'gov-badge-secondary bg-secondary text-white';
     }
   }
   // Metodo para descargar el recibo de pago
@@ -354,108 +338,109 @@ export class ListaComparendosComponent implements OnInit {
       alert('No se encontró el número de identificación para generar el recibo.');
       return;
     }
+    // La generación del recibo tiene efectos en el servidor (crea la autodeclaración): la petición
+    // no se cancela al salir de la pantalla, solo se ignora su resultado.
     this.crearReciboService.crearReciboPago(idComparendo, numeroIdentificacion).subscribe({
       next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `recibo-pago-${idComparendo}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
+        if (this.destroyRef.destroyed) return;
+        descargarBlob(blob, `recibo-pago-${idComparendo}.pdf`);
       },
       error: (err: unknown) => {
+        if (this.destroyRef.destroyed) return;
         const httpErr = err as { status?: number; error?: Blob };
         if (httpErr?.error instanceof Blob) {
-          httpErr.error.text().then(msg => {
+          httpErr.error.text().then((msg) => {
             alert(`No se pudo generar el recibo de pago (${httpErr.status}): ${msg}`);
           });
         } else {
           const status = httpErr?.status;
-          const mensaje = status === 404
-            ? 'El recibo de pago no fue encontrado.'
-            : `Ocurrió un error al generar el recibo de pago (código ${status ?? 'desconocido'}).`;
+          const mensaje =
+            status === 404
+              ? 'El recibo de pago no fue encontrado.'
+              : `Ocurrió un error al generar el recibo de pago (código ${status ?? 'desconocido'}).`;
           alert(mensaje);
         }
-      }
+      },
     });
   }
-   // Metodo para descargar el certificado de asistencia pedagogia
+  // Metodo para descargar el certificado de asistencia pedagogia
   descargarCertificadoAsistencia(pedagogiaId: number): void {
-    this.pedagogiaService.certificadoAsistenciaPedagogia(pedagogiaId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-asistencia-${pedagogiaId}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err: unknown) => {
-        const httpErr = err as { status?: number; error?: Blob };
-        if (httpErr?.error instanceof Blob) {
-          httpErr.error.text().then(msg => {
-            alert(`No se pudo generar el certificado (${httpErr.status}): ${msg}`);
-          });
-        } else {
-          const status = httpErr?.status;
-          const mensaje = status === 404
-            ? 'El certificado no fue encontrado.'
-            : `Ocurrió un error al generar el certificado (código ${status ?? 'desconocido'}).`;
-          alert(mensaje);
-        }
-      }
-    });
+    this.pedagogiaService
+      .certificadoAsistenciaPedagogia(pedagogiaId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-asistencia-${pedagogiaId}.pdf`),
+        error: (err: unknown) => {
+          const httpErr = err as { status?: number; error?: Blob };
+          if (httpErr?.error instanceof Blob) {
+            httpErr.error.text().then((msg) => {
+              alert(`No se pudo generar el certificado (${httpErr.status}): ${msg}`);
+            });
+          } else {
+            const status = httpErr?.status;
+            const mensaje =
+              status === 404
+                ? 'El certificado no fue encontrado.'
+                : `Ocurrió un error al generar el certificado (código ${status ?? 'desconocido'}).`;
+            alert(mensaje);
+          }
+        },
+      });
   }
 
   descargarCertificadoObjecion(objecionId: number): void {
-    this.crearObjecionService.descargarCertificado(objecionId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-objecion-${objecionId}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err: unknown) => {
-        const httpErr = err as { status?: number; error?: Blob };
-        if (httpErr?.error instanceof Blob) {
-          httpErr.error.text().then(msg => alert(`No se pudo generar el certificado (${httpErr.status}): ${msg}`));
-        } else {
-          const status = httpErr?.status;
-          alert(status === 404 ? 'El certificado no fue encontrado.' : `Error al generar el certificado (código ${status ?? 'desconocido'}).`);
-        }
-      }
-    });
+    this.crearObjecionService
+      .descargarCertificado(objecionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-objecion-${objecionId}.pdf`),
+        error: (err: unknown) => {
+          const httpErr = err as { status?: number; error?: Blob };
+          if (httpErr?.error instanceof Blob) {
+            httpErr.error
+              .text()
+              .then((msg) =>
+                alert(`No se pudo generar el certificado (${httpErr.status}): ${msg}`),
+              );
+          } else {
+            const status = httpErr?.status;
+            alert(
+              status === 404
+                ? 'El certificado no fue encontrado.'
+                : `Error al generar el certificado (código ${status ?? 'desconocido'}).`,
+            );
+          }
+        },
+      });
   }
 
   // Metodo para descargar el certificado de inscripción a pedagogia
   descargarCertificado(pedagogiaId: number): void {
-    this.pedagogiaService.certificadoInscripcionPedagogia(pedagogiaId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-pedagogia-${pedagogiaId}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err: unknown) => {
-        const httpErr = err as { status?: number; error?: Blob };
-        if (httpErr?.error instanceof Blob) {
-          httpErr.error.text().then(msg => {
-            console.error(`Error ${httpErr.status} al generar certificado (id ${pedagogiaId}):`, msg);
-            alert(`No se pudo generar el certificado (${httpErr.status}): ${msg}`);
-          });
-        } else {
-          const status = httpErr?.status;
-          const mensaje = status === 404
-            ? 'El certificado no fue encontrado. Es posible que aún no esté disponible.'
-            : `Ocurrió un error al generar el certificado (código ${status ?? 'desconocido'}).`;
-          console.error(`Error al generar certificado (id ${pedagogiaId}):`, err);
-          alert(mensaje);
-        }
-      }
-    });
+    this.pedagogiaService
+      .certificadoInscripcionPedagogia(pedagogiaId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-pedagogia-${pedagogiaId}.pdf`),
+        error: (err: unknown) => {
+          const httpErr = err as { status?: number; error?: Blob };
+          if (httpErr?.error instanceof Blob) {
+            httpErr.error.text().then((msg) => {
+              console.error(
+                `Error ${httpErr.status} al generar certificado (id ${pedagogiaId}):`,
+                msg,
+              );
+              alert(`No se pudo generar el certificado (${httpErr.status}): ${msg}`);
+            });
+          } else {
+            const status = httpErr?.status;
+            const mensaje =
+              status === 404
+                ? 'El certificado no fue encontrado. Es posible que aún no esté disponible.'
+                : `Ocurrió un error al generar el certificado (código ${status ?? 'desconocido'}).`;
+            console.error(`Error al generar certificado (id ${pedagogiaId}):`, err);
+            alert(mensaje);
+          }
+        },
+      });
   }
 }

@@ -1,5 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, input, OnInit, output, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { GestionMultaComponent } from '../components/gestion-multa/gestion-multa.component';
@@ -18,6 +28,8 @@ import {
   MedidaCorrectiva,
 } from 'src/app/core/services/comparendo.service';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
+import { descargarBlob } from 'src/app/core/utils/descarga-archivo.util';
+import { AFechaPipe } from 'src/app/shared/pipes/a-fecha.pipe';
 import {
   marcarAccesoPublicoCodigoPolicia,
   rutasCodigoPolicia,
@@ -46,7 +58,14 @@ const DESCRIPCION_AMONESTACION =
 
 @Component({
   selector: 'app-detalle-comparendo',
-  imports: [CommonModule, FormsModule, GestionMultaComponent, GestionPedagogiaComponent],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    FormsModule,
+    AFechaPipe,
+    GestionMultaComponent,
+    GestionPedagogiaComponent,
+  ],
   templateUrl: './detalle-comparendo.component.html',
   styleUrls: ['./detalle-comparendo.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +82,7 @@ export class DetalleComparendoComponent implements OnInit {
   private crearReciboService = inject(CrearReciboPagoService);
   private comparendoService = inject(ComparendoService);
   private busquedaState = inject(BusquedaStateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   identificacionParam: string | null = null;
   cargando = signal(true);
@@ -105,29 +125,31 @@ export class DetalleComparendoComponent implements OnInit {
     this.cargando.set(true);
     this.errorAlCargar.set(false);
 
-    this.comparendoService.getDetalleComparendo(comparendoId).subscribe({
-      next: (response) => {
-        const data = response.data as ComparendoDetalle;
-        if (data) {
-          this.procesarComparendo(data);
-        } else {
+    this.comparendoService
+      .getDetalleComparendo(comparendoId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          const data = response.data as ComparendoDetalle;
+          if (data) {
+            this.procesarComparendo(data);
+          } else {
+            this.errorAlCargar.set(true);
+            this.cargando.set(false);
+          }
+        },
+        error: (err: unknown) => {
+          console.error('Error al consultar el detalle:', err);
           this.errorAlCargar.set(true);
           this.cargando.set(false);
-        }
-      },
-      error: (err: unknown) => {
-        console.error('Error al consultar el detalle:', err);
-        this.errorAlCargar.set(true);
-        this.cargando.set(false);
-      },
-    });
+        },
+      });
   }
 
   private procesarComparendo(data: ComparendoDetalle): void {
     const info = data.informacionComparendo as Record<string, unknown>;
 
-    const numeroFormato =
-      (data.numeroFormato || data.expediente || '').toString().trim();
+    const numeroFormato = (data.numeroFormato || data.expediente || '').toString().trim();
     const expediente = (data.expediente || data.numeroFormato || '').toString().trim();
 
     const mapped: Comparendo = {
@@ -184,11 +206,13 @@ export class DetalleComparendoComponent implements OnInit {
         this.busquedaState.fechaObjecion ??
         (info['fechaObjecion'] as string | null | undefined) ??
         (info['fecha_objecion'] as string | null | undefined) ??
-        (info['objecion'] as { fechaobjecion?: string; fecha_objecion?: string } | undefined)?.fechaobjecion ??
+        (info['objecion'] as { fechaobjecion?: string; fecha_objecion?: string } | undefined)
+          ?.fechaobjecion ??
         (info['objecion'] as { fecha_objecion?: string } | undefined)?.fecha_objecion ??
         null,
       medidasCorrectivas: this.ordenarMedidasCorrectivas(
-        ((data as unknown as Record<string, unknown>)['medidasCorrectivas'] as MedidaCorrectiva[] | undefined) ??
+        ((data as unknown as Record<string, unknown>)['medidasCorrectivas'] as
+          MedidaCorrectiva[] | undefined) ??
           (info['medidasCorrectivas'] as MedidaCorrectiva[] | undefined) ??
           (info['medidas_correctivas'] as MedidaCorrectiva[] | undefined) ??
           [],
@@ -208,21 +232,30 @@ export class DetalleComparendoComponent implements OnInit {
     });
 
     if (mapped.comparendoId) {
-      this.crearObjecionService.validarObjecion(mapped.comparendoId).subscribe({
-        next: (res: { success?: boolean; msg?: string; diasHabiles?: number; maxDiasObjecion?: number; fechaComparendo?: string }) => {
-          this.puedeObjetar.set(!!res.success);
-          this.objecionValidacion.set({
-            success: !!res.success,
-            msg: res.msg ?? undefined,
-            diasHabiles: res.diasHabiles ?? undefined,
-            maxDiasObjecion: res.maxDiasObjecion ?? undefined,
-            fechaComparendo: res.fechaComparendo ?? undefined,
-          });
-        },
-        error: () => {
-          this.puedeObjetar.set(false);
-        },
-      });
+      this.crearObjecionService
+        .validarObjecion(mapped.comparendoId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (res: {
+            success?: boolean;
+            msg?: string;
+            diasHabiles?: number;
+            maxDiasObjecion?: number;
+            fechaComparendo?: string;
+          }) => {
+            this.puedeObjetar.set(!!res.success);
+            this.objecionValidacion.set({
+              success: !!res.success,
+              msg: res.msg ?? undefined,
+              diasHabiles: res.diasHabiles ?? undefined,
+              maxDiasObjecion: res.maxDiasObjecion ?? undefined,
+              fechaComparendo: res.fechaComparendo ?? undefined,
+            });
+          },
+          error: () => {
+            this.puedeObjetar.set(false);
+          },
+        });
     }
 
     if (mapped.pedagogiaId && !this.programacion?.nombrePedagogia) {
@@ -239,6 +272,7 @@ export class DetalleComparendoComponent implements OnInit {
 
     this.pedagogiaService
       .getProgramacionPedagogia(numeroComparendo, this.identificacionParam)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (resp) => {
           const cursos: ProgramacionPedagogia[] = Array.isArray(resp.data) ? resp.data : [];
@@ -252,17 +286,6 @@ export class DetalleComparendoComponent implements OnInit {
           this.infoPedagogia.set(null);
         },
       });
-  }
-
-  toDate(fecha: string | null): Date | null {
-    if (!fecha) return null;
-    const normalized = fecha.includes('T')
-      ? fecha
-      : fecha.includes(' ')
-        ? fecha.replace(' ', 'T')
-        : fecha + 'T12:00:00';
-    const d = new Date(normalized);
-    return isNaN(d.getTime()) ? null : d;
   }
 
   get tieneFechaPago(): boolean {
@@ -364,18 +387,13 @@ export class DetalleComparendoComponent implements OnInit {
     const c = this.comparendo();
     if (!c) return false;
     if (c.pedagogiaId !== null) return false;
-    const conmutaActivo =
-      c.conmutar === '1' && (c.estado || '').toLowerCase() === 'activo';
+    const conmutaActivo = c.conmutar === '1' && (c.estado || '').toLowerCase() === 'activo';
     const tienePedagogia = c.tienePedagogia === 1;
     return conmutaActivo || tienePedagogia;
   }
 
   get programacion(): ProgramacionDetalle | ProgramacionPedagogia | null {
-    return (
-      this.infoPedagogia() ??
-      this.comparendo()?.pedagogia?.programacion_pedagogia ??
-      null
-    );
+    return this.infoPedagogia() ?? this.comparendo()?.pedagogia?.programacion_pedagogia ?? null;
   }
 
   get etiquetaPedagogiaEstado(): string {
@@ -509,16 +527,15 @@ export class DetalleComparendoComponent implements OnInit {
       return;
     }
 
+    // La generación del recibo tiene efectos en el servidor (crea la autodeclaración): la petición
+    // no se cancela al salir de la pantalla, solo se ignora su resultado.
     this.crearReciboService.crearReciboPago(idComparendo, numeroIdentificacion).subscribe({
       next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `recibo-pago-${idComparendo}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
+        if (this.destroyRef.destroyed) return;
+        descargarBlob(blob, `recibo-pago-${idComparendo}.pdf`);
       },
       error: (err: unknown) => {
+        if (this.destroyRef.destroyed) return;
         const httpErr = err as { status?: number; error?: Blob };
         if (httpErr?.error instanceof Blob) {
           httpErr.error.text().then((msg) => {
@@ -550,55 +567,43 @@ export class DetalleComparendoComponent implements OnInit {
   descargarCertificadoPedagogia(): void {
     const id = this.comparendo()?.pedagogiaId;
     if (!id) return;
-    this.pedagogiaService.certificadoInscripcionPedagogia(id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-pedagogia-${id}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
-      },
-    });
+    this.pedagogiaService
+      .certificadoInscripcionPedagogia(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-pedagogia-${id}.pdf`),
+        error: (err) => {
+          console.error('Error al descargar certificado', err);
+        },
+      });
   }
 
   descargarCertificadoAsistencia(): void {
     const id = this.comparendo()?.pedagogiaId;
     if (!id) return;
-    this.pedagogiaService.certificadoAsistenciaPedagogia(id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-asistencia-${id}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado de asistencia', err);
-      },
-    });
+    this.pedagogiaService
+      .certificadoAsistenciaPedagogia(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-asistencia-${id}.pdf`),
+        error: (err) => {
+          console.error('Error al descargar certificado de asistencia', err);
+        },
+      });
   }
 
   descargarCertificadoObjecion(): void {
     const id = this.comparendo()?.objecionId;
     if (!id) return;
-    this.crearObjecionService.descargarCertificado(id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-objecion-${id}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado de objeción', err);
-      },
-    });
+    this.crearObjecionService
+      .descargarCertificado(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-objecion-${id}.pdf`),
+        error: (err) => {
+          console.error('Error al descargar certificado de objeción', err);
+        },
+      });
   }
 
   abrirModalObjecion(): void {

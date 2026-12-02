@@ -7,8 +7,9 @@ import {
   OnInit,
   signal,
   viewChild,
+  DestroyRef,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ListaComparendosComponent } from '../lista-comparendos/lista-comparendos.component';
 import { FormularioHelper } from 'src/app/core/helpers/formulario.helper';
@@ -39,13 +40,14 @@ interface InfoCard {
 
 @Component({
   selector: 'app-main',
-  imports: [CommonModule, ReactiveFormsModule, ListaComparendosComponent, PageHeader],
+  imports: [ReactiveFormsModule, ListaComparendosComponent, PageHeader],
   templateUrl: './main.component.html',
   styleUrls: ['./main.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainComponent implements OnInit, AfterViewInit {
   private formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   public formularioHelper = inject(FormularioHelper);
   private comparendoService = inject(ComparendoService);
   private busquedaState = inject(BusquedaStateService);
@@ -116,24 +118,27 @@ export class MainComponent implements OnInit, AfterViewInit {
   }
 
   private cargarTiposIdentificacion(): void {
-    this.comparendoService.getTiposDocIdentificacionRnmc().subscribe({
-      next: (response) => {
-        const data: TipoDocIdentificacionApi[] = Array.isArray(response) ? response : [];
+    this.comparendoService
+      .getTiposDocIdentificacionRnmc()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          const data: TipoDocIdentificacionApi[] = Array.isArray(response) ? response : [];
 
-        this.tiposIdentificacion.set(
-          data.map((item) => ({
-            id: item.id,
-            codigo: item.tipo,
-            nombre: item.nombre || item.descripcion || item.tipo,
-            numDigitos: item.numDigitos ?? null,
-            rnmcId: item.rnmcId ?? null,
-          })),
-        );
-      },
-      error: () => {
-        this.tiposIdentificacion.set([]);
-      },
-    });
+          this.tiposIdentificacion.set(
+            data.map((item) => ({
+              id: item.id,
+              codigo: item.tipo,
+              nombre: item.nombre || item.descripcion || item.tipo,
+              numDigitos: item.numDigitos ?? null,
+              rnmcId: item.rnmcId ?? null,
+            })),
+          );
+        },
+        error: () => {
+          this.tiposIdentificacion.set([]);
+        },
+      });
   }
 
   get placeholderIdentificacion(): string {
@@ -169,24 +174,29 @@ export class MainComponent implements OnInit, AfterViewInit {
     this.busquedaState.tipo = tipo;
 
     this.cargandoBusqueda.set(true);
-    this.comparendoService.getComparendosPorIdentificacion(identificacion, tipo).subscribe({
-      next: (response) => {
-        const raw = response?.data;
-        const lista = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
-        this.comparendos.set(lista);
-        this.busquedaState.comparendosConsulta = lista.map((item) =>
-          typeof item === 'object' && item != null ? { ...(item as Record<string, unknown>) } : {},
-        );
-        this.busquedaRealizada.set(true);
-        this.cargandoBusqueda.set(false);
-      },
-      error: (err: unknown) => {
-        console.error('Error al consultar comparendos:', err);
-        this.comparendos.set([]);
-        this.busquedaRealizada.set(true);
-        this.cargandoBusqueda.set(false);
-      },
-    });
+    this.comparendoService
+      .getComparendosPorIdentificacion(identificacion, tipo)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          const raw = response?.data;
+          const lista = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
+          this.comparendos.set(lista);
+          this.busquedaState.comparendosConsulta = lista.map((item) =>
+            typeof item === 'object' && item != null
+              ? { ...(item as Record<string, unknown>) }
+              : {},
+          );
+          this.busquedaRealizada.set(true);
+          this.cargandoBusqueda.set(false);
+        },
+        error: (err: unknown) => {
+          console.error('Error al consultar comparendos:', err);
+          this.comparendos.set([]);
+          this.busquedaRealizada.set(true);
+          this.cargandoBusqueda.set(false);
+        },
+      });
   }
 
   limpiar(): void {

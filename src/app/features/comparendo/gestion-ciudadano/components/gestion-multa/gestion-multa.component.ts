@@ -1,7 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
 import { CrearObjecionService } from 'src/app/core/services/crear-objecion.service';
 import { CrearReciboPagoService } from 'src/app/core/services/crear-recibo.service';
+import { descargarBlob } from 'src/app/core/utils/descarga-archivo.util';
+import { AFechaPipe } from 'src/app/shared/pipes/a-fecha.pipe';
 
 export interface InformacionPagoMulta {
   valorBase: number;
@@ -15,7 +25,7 @@ export interface InformacionPagoMulta {
 
 @Component({
   selector: 'app-gestion-multa',
-  imports: [CommonModule],
+  imports: [DatePipe, AFechaPipe],
   templateUrl: './gestion-multa.component.html',
   styleUrls: ['./gestion-multa.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +33,7 @@ export interface InformacionPagoMulta {
 export class GestionMultaComponent {
   private crearReciboService = inject(CrearReciboPagoService);
   private crearObjecionService = inject(CrearObjecionService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly comparendoId = input.required<number>();
   readonly numeroIdentificacion = input('');
@@ -81,17 +92,6 @@ export class GestionMultaComponent {
       : this.infoPago.valorAPagarSinDescuento;
   }
 
-  toDate(fecha: string | null): Date | null {
-    if (!fecha) return null;
-    const normalized = fecha.includes('T')
-      ? fecha
-      : fecha.includes(' ')
-        ? fecha.replace(' ', 'T')
-        : fecha + 'T12:00:00';
-    const d = new Date(normalized);
-    return isNaN(d.getTime()) ? null : d;
-  }
-
   generarRecibo(): void {
     const params = this.parametrosRecibo();
     if (!params) return;
@@ -100,12 +100,8 @@ export class GestionMultaComponent {
       .crearReciboPago(params.comparendoId, params.numeroIdentificacion)
       .subscribe({
         next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `recibo-pago-${params.comparendoId}.pdf`;
-          a.click();
-          URL.revokeObjectURL(url);
+          if (this.destroyRef.destroyed) return;
+          descargarBlob(blob, `recibo-pago-${params.comparendoId}.pdf`);
         },
         error: (err: unknown) => this.manejarErrorReciboPago(err),
       });
@@ -119,6 +115,7 @@ export class GestionMultaComponent {
       .crearReciboPago(params.comparendoId, params.numeroIdentificacion)
       .subscribe({
         next: (blob) => {
+          if (this.destroyRef.destroyed) return;
           const pdfBlob =
             blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
           const url = URL.createObjectURL(pdfBlob);
@@ -143,7 +140,12 @@ export class GestionMultaComponent {
     return { comparendoId: comparendoId, numeroIdentificacion };
   }
 
+  /**
+   * La generación del recibo tiene efectos en el servidor (crea la autodeclaración), por eso la
+   * petición no se cancela al salir de la pantalla: solo se ignora su resultado.
+   */
   private manejarErrorReciboPago(err: unknown): void {
+    if (this.destroyRef.destroyed) return;
     const httpErr = err as { status?: number; error?: Blob };
     if (httpErr?.error instanceof Blob) {
       httpErr.error.text().then((msg) => {
@@ -162,18 +164,14 @@ export class GestionMultaComponent {
   descargarCertificadoObjecion(): void {
     const objecionId = this.objecionId();
     if (!objecionId) return;
-    this.crearObjecionService.descargarCertificado(objecionId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-objecion-${objecionId}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado de objeción', err);
-      },
-    });
+    this.crearObjecionService
+      .descargarCertificado(objecionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-objecion-${objecionId}.pdf`),
+        error: (err) => {
+          console.error('Error al descargar certificado de objeción', err);
+        },
+      });
   }
 }

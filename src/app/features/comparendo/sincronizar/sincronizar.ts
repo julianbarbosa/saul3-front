@@ -1,11 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  DestroyRef,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Button } from '../../../shared/components/button/button';
 import { PageHeader } from '../../../shared/components/header/header';
 import { InputText } from '../../../shared/components/input-text/input-text';
 import { Select, SelectOption } from '../../../shared/components/select/select';
 import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
-import { ComparendoService, TipoDocIdentificacionApi } from '../../../core/services/comparendo.service';
+import {
+  ComparendoService,
+  TipoDocIdentificacionApi,
+} from '../../../core/services/comparendo.service';
 
 interface TipoIdentificacionOpcion {
   id: number;
@@ -32,6 +44,7 @@ const MENSAJE_EXITO_RNMC =
 })
 export class Sincronizar implements OnInit {
   private comparendoService = inject(ComparendoService);
+  private readonly destroyRef = inject(DestroyRef);
 
   tiposIdentificacion = signal<TipoIdentificacionOpcion[]>([]);
   tipoIdentificacion = signal('CC');
@@ -120,7 +133,8 @@ export class Sincronizar implements OnInit {
           return;
         }
         const mensaje =
-          (response as { msg?: string }).msg ?? 'No se pudo completar la sincronización desde RNMC.';
+          (response as { msg?: string }).msg ??
+          'No se pudo completar la sincronización desde RNMC.';
         this.registrarResultado('error', mensaje);
         this.mostrarModalMensaje(mensaje, 'error');
       },
@@ -159,32 +173,35 @@ export class Sincronizar implements OnInit {
   private cargarTiposIdentificacion(): void {
     this.cargandoTipos.set(true);
     this.errorTipos.set(false);
-    this.comparendoService.getTiposDocIdentificacionRnmc().subscribe({
-      next: (response) => {
-        const data: TipoDocIdentificacionApi[] = Array.isArray(response) ? response : [];
+    this.comparendoService
+      .getTiposDocIdentificacionRnmc()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          const data: TipoDocIdentificacionApi[] = Array.isArray(response) ? response : [];
 
-        const opciones = data.map((item) => ({
-          id: item.id,
-          codigo: item.tipo,
-          nombre: item.nombre || item.descripcion || item.tipo,
-          numDigitos: item.numDigitos ?? null,
-          rnmcId: item.rnmcId ?? null,
-        }));
+          const opciones = data.map((item) => ({
+            id: item.id,
+            codigo: item.tipo,
+            nombre: item.nombre || item.descripcion || item.tipo,
+            numDigitos: item.numDigitos ?? null,
+            rnmcId: item.rnmcId ?? null,
+          }));
 
-        this.tiposIdentificacion.set(opciones);
-        this.cargandoTipos.set(false);
-        this.errorTipos.set(opciones.length === 0);
+          this.tiposIdentificacion.set(opciones);
+          this.cargandoTipos.set(false);
+          this.errorTipos.set(opciones.length === 0);
 
-        const codigoActual = this.tipoIdentificacion();
-        if (!opciones.some((t) => t.codigo === codigoActual) && opciones.length > 0) {
-          this.tipoIdentificacion.set(opciones[0].codigo);
-        }
-      },
-      error: () => {
-        this.tiposIdentificacion.set([]);
-        this.cargandoTipos.set(false);
-        this.errorTipos.set(true);
-      },
-    });
+          const codigoActual = this.tipoIdentificacion();
+          if (!opciones.some((t) => t.codigo === codigoActual) && opciones.length > 0) {
+            this.tipoIdentificacion.set(opciones[0].codigo);
+          }
+        },
+        error: () => {
+          this.tiposIdentificacion.set([]);
+          this.cargandoTipos.set(false);
+          this.errorTipos.set(true);
+        },
+      });
   }
 }

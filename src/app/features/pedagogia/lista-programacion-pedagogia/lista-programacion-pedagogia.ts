@@ -8,7 +8,9 @@ import {
   signal,
   TemplateRef,
   viewChild,
+  DestroyRef,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ColumnaTabla, Table } from '../../../shared/components/table/table';
 import { ResponseI } from '../../../core/interfaces/response.interface';
@@ -24,6 +26,7 @@ type FilaProgramacion = Record<string, unknown>;
 })
 export class ListaProgramacionPedagogia implements OnInit {
   private readonly pedagogiaService = inject(PedagogiaService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly celdaAcciones =
     viewChild<TemplateRef<{ $implicit: FilaProgramacion }>>('celdaAcciones');
@@ -75,34 +78,37 @@ export class ListaProgramacionPedagogia implements OnInit {
     this.cargando.set(true);
     this.error.set('');
 
-    this.pedagogiaService.listarProgramacionesPedagogia().subscribe({
-      next: (respuesta) => {
-        this.cargando.set(false);
-        const resultado = this.extraerFilas(respuesta);
-        if (resultado.error) {
-          this.error.set(resultado.error);
-          this.filas.set([]);
-          return;
-        }
+    this.pedagogiaService
+      .listarProgramacionesPedagogia()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          this.cargando.set(false);
+          const resultado = this.extraerFilas(respuesta);
+          if (resultado.error) {
+            this.error.set(resultado.error);
+            this.filas.set([]);
+            return;
+          }
 
-        this.filas.set(resultado.filas);
-        this.page.set(1);
-      },
-      error: (err: unknown) => {
-        this.cargando.set(false);
-        this.filas.set([]);
-        const httpError = err instanceof HttpErrorResponse ? err : null;
-        const cuerpo = httpError?.error as { message?: string; msg?: string } | null;
-        this.error.set(
-          cuerpo?.message ??
-            cuerpo?.msg ??
-            (httpError?.status === 401
-              ? 'No tiene permiso para consultar las programaciones de pedagogía.'
-              : 'No fue posible cargar las programaciones de pedagogía.'),
-        );
-        console.error('Error al listar programaciones de pedagogía:', err);
-      },
-    });
+          this.filas.set(resultado.filas);
+          this.page.set(1);
+        },
+        error: (err: unknown) => {
+          this.cargando.set(false);
+          this.filas.set([]);
+          const httpError = err instanceof HttpErrorResponse ? err : null;
+          const cuerpo = httpError?.error as { message?: string; msg?: string } | null;
+          this.error.set(
+            cuerpo?.message ??
+              cuerpo?.msg ??
+              (httpError?.status === 401
+                ? 'No tiene permiso para consultar las programaciones de pedagogía.'
+                : 'No fue posible cargar las programaciones de pedagogía.'),
+          );
+          console.error('Error al listar programaciones de pedagogía:', err);
+        },
+      });
   }
 
   private extraerFilas(respuesta: ResponseI): { filas: FilaProgramacion[]; error: string | null } {
@@ -130,7 +136,9 @@ export class ListaProgramacionPedagogia implements OnInit {
 
       const registro = item as Record<string, unknown>;
       const obtener = (...nombres: string[]): unknown =>
-        nombres.map((nombre) => registro[nombre]).find((valor) => valor !== undefined && valor !== null);
+        nombres
+          .map((nombre) => registro[nombre])
+          .find((valor) => valor !== undefined && valor !== null);
       const mostrar = (valor: unknown): string =>
         valor === undefined || valor === null || valor === '' ? '—' : String(valor);
 

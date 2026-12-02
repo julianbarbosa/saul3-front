@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+  TemplateRef,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { VisitaListadoFila } from '../../../core/interfaces/visita.interface';
 import { EstilosVisitaService } from '../../../core/services/estilos-visita.service';
@@ -33,6 +44,7 @@ import {
 })
 export class Tarea implements OnInit {
   private readonly visitaService = inject(VisitaService);
+  private readonly destroyRef = inject(DestroyRef);
   /** Etiquetas de estado y botones de la guía (KIT UI SAUL3). */
   readonly estilos = inject(EstilosVisitaService);
 
@@ -134,6 +146,7 @@ export class Tarea implements OnInit {
         orderBy: this.orderBy(),
         orderDir: this.orderDir(),
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (r) => {
           if (r?.success === false) {

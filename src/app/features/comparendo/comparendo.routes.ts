@@ -1,14 +1,13 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { Sincronizar } from './sincronizar/sincronizar';
 import { ListaProgramacionPedagogia } from '../pedagogia/lista-programacion-pedagogia/lista-programacion-pedagogia';
 import { RegistrarAsistenciaPedagogia } from '../pedagogia/registrar-asistencia-pedagogia/registrar-asistencia-pedagogia';
 
-const routes: Routes = [
+export const rutasComparendo: Routes = [
   {
     path: 'gestion-ciudadano',
     loadChildren: () =>
-      import('./gestion-ciudadano/codigo-policia.module').then((m) => m.CodigoPoliciaModule),
+      import('./gestion-ciudadano/codigo-policia.routes').then((m) => m.rutasHijasCodigoPolicia),
   },
   {
     path: 'sincronizar',
@@ -28,9 +27,3 @@ const routes: Routes = [
     pathMatch: 'full',
   },
 ];
-
-@NgModule({
-  imports: [RouterModule.forChild(routes)],
-  exports: [RouterModule],
-})
-export class ComparendoRoutingModule {}

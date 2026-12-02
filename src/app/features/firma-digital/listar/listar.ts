@@ -1,9 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
-  ColumnaTabla,
-  Table,
-} from '../../../shared/components/table/table';
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  DestroyRef,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ColumnaTabla, Table } from '../../../shared/components/table/table';
 import { PageHeader } from '../../../shared/components/header/header';
 import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import {
@@ -29,6 +35,7 @@ function textoCelda(valor: unknown): string {
 })
 export class Listar implements OnInit {
   private readonly procesoFirmaService = inject(ProcesoFirmaService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly titulo = 'Expedientes en proceso de firma';
   readonly descripcion =
@@ -70,11 +77,7 @@ export class Listar implements OnInit {
     this.cargarListado();
   }
 
-  onPaginacion(evento: {
-    filter: Record<string, string>;
-    page: number;
-    pageSize: number;
-  }): void {
+  onPaginacion(evento: { filter: Record<string, string>; page: number; pageSize: number }): void {
     this.page.set(evento.page);
     this.pageSize.set(evento.pageSize);
   }
@@ -94,40 +97,43 @@ export class Listar implements OnInit {
 
   private cargarListado(): void {
     this.cargando.set(true);
-    this.procesoFirmaService.listarProcesosFirma().subscribe({
-      next: (data) => {
-        this.cargando.set(false);
-        const filas = data.map((fila) => ({
-          ...fila,
-          estado: textoCelda(fila.estado),
-          peso_total_bytes: textoCelda(fila.peso_total_bytes),
-          created_at: textoCelda(fila.created_at),
-          observaciones: textoCelda(fila.observaciones),
-        }));
-        this.todasLasFilas.set(filas);
-        this.total.set(filas.length);
-        this.page.set(1);
+    this.procesoFirmaService
+      .listarProcesosFirma()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.cargando.set(false);
+          const filas = data.map((fila) => ({
+            ...fila,
+            estado: textoCelda(fila.estado),
+            peso_total_bytes: textoCelda(fila.peso_total_bytes),
+            created_at: textoCelda(fila.created_at),
+            observaciones: textoCelda(fila.observaciones),
+          }));
+          this.todasLasFilas.set(filas);
+          this.total.set(filas.length);
+          this.page.set(1);
 
-        if (filas.length === 0) {
-          this.mostrarModalMensaje('No se encontraron procesos de firma', 'info');
-        }
-      },
-      error: (err: unknown) => {
-        this.cargando.set(false);
-        this.todasLasFilas.set([]);
-        this.total.set(0);
-        const httpErr = err as HttpErrorResponse;
-        const cuerpo = httpErr.error as { message?: string; msg?: string } | null;
-        const mensaje =
-          cuerpo?.message ??
-          cuerpo?.msg ??
-          (httpErr.status === 401
-            ? 'Usted no tiene permiso para realizar esta acción.'
-            : 'Error consultando procesos de firma.');
-        this.mostrarModalMensaje(mensaje, 'error');
-        console.error('Error al listar procesos de firma:', err);
-      },
-    });
+          if (filas.length === 0) {
+            this.mostrarModalMensaje('No se encontraron procesos de firma', 'info');
+          }
+        },
+        error: (err: unknown) => {
+          this.cargando.set(false);
+          this.todasLasFilas.set([]);
+          this.total.set(0);
+          const httpErr = err as HttpErrorResponse;
+          const cuerpo = httpErr.error as { message?: string; msg?: string } | null;
+          const mensaje =
+            cuerpo?.message ??
+            cuerpo?.msg ??
+            (httpErr.status === 401
+              ? 'Usted no tiene permiso para realizar esta acción.'
+              : 'Error consultando procesos de firma.');
+          this.mostrarModalMensaje(mensaje, 'error');
+          console.error('Error al listar procesos de firma:', err);
+        },
+      });
   }
 
   private mostrarModalMensaje(

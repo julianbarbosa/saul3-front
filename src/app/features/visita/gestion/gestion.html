@@ -134,7 +134,7 @@
           <thead>
             <tr>
               @for (encabezado of encabezadosVisibles(tabla); track encabezado + $index) {
-                <th scope="col" [ngClass]="titulo && $first ? claseTitulo : ''">
+                <th scope="col" [class]="titulo && $first ? claseTitulo : ''">
                   {{ encabezado }}
                 </th>
               }
@@ -144,7 +144,7 @@
             @for (fila of tabla.filas; track fila.titulo + $index) {
               <tr>
                 @if (titulo) {
-                  <th scope="row" [ngClass]="claseTitulo">{{ fila.titulo }}</th>
+                  <th scope="row" [class]="claseTitulo">{{ fila.titulo }}</th>
                 }
                 @for (celda of fila.celdas; track $index) {
                   <td>
@@ -186,7 +186,7 @@
                     [class.d-md-block]="celda.salto"
                     aria-hidden="true"
                   ></div>
-                  <div class="gestion-campo" [ngClass]="celda.clase">
+                  <div class="gestion-campo" [class]="celda.clase">
                     <ng-container
                       [ngTemplateOutlet]="controlCampo"
                       [ngTemplateOutletContext]="
@@ -199,7 +199,7 @@
             </div>
           }
           @for (campo of grupo.campos; track campo.id) {
-            <div class="gestion-campo" [ngClass]="claseColumna(campo)">
+            <div class="gestion-campo" [class]="claseColumna(campo)">
               <ng-container
                 [ngTemplateOutlet]="controlCampo"
                 [ngTemplateOutletContext]="contextoCampo(campo, labelCampo(campo))"

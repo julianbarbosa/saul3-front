@@ -1,4 +1,8 @@
-import { ApplicationConfig, importProvidersFrom, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { authTokenInterceptor } from './core/interceptors/auth-token.interceptor';
 import { httpLoadingInterceptor } from './core/interceptors/http-loading.interceptor';
@@ -8,7 +12,6 @@ import { initPermisosAlArranque } from './core/initializers/permisos.initializer
 import { provideRouter } from '@angular/router';
 
 import { routes } from './app.routes';
-import { SharedModule } from './shared/shared-module';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -23,6 +26,5 @@ export const appConfig: ApplicationConfig = {
       ]),
     ),
     provideRouter(routes),
-    importProvidersFrom(SharedModule),
   ],
 };

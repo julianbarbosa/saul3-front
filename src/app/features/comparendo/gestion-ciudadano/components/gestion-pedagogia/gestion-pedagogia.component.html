@@ -1,90 +1,102 @@
-<div
-  class="dc-pedagogia p-4"
-  *ngIf="conmutablePorPedagogia() && mostrarPedagogia() && mostrarSeccionPedagogia"
->
-  <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-3">
-    <p class="dc-text small mb-0">{{ descripcionMedidaPedagogica }}</p>
-    <span *ngIf="pedagogiaId()" class="badge rounded-pill flex-shrink-0 {{ clasePedagogiaEstado }}">
-      {{ etiquetaPedagogiaEstado }}
-    </span>
-  </div>
-
-  <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
-    <!--  Visualización de inscripción de pedagogía -->
-    <div
-      class="d-flex align-items-start gap-2 flex-grow-1 min-w-0"
-      *ngIf="pedagogiaId() && pedagogiaEstado() !== 1"
-    >
-      <div
-        class="dc-pedagogia-icon d-inline-flex align-items-center justify-content-center flex-shrink-0"
-      >
-        <i class="bi bi-mortarboard text-primary" aria-hidden="true"></i>
-      </div>
-      <div class="min-w-0">
-        <span class="fw-semibold text-primary d-block" *ngIf="nombrePedagogia()">
-          {{ nombrePedagogia() }}
+@if (conmutablePorPedagogia() && mostrarPedagogia() && mostrarSeccionPedagogia) {
+  <div class="dc-pedagogia p-4">
+    <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-3">
+      <p class="dc-text small mb-0">{{ descripcionMedidaPedagogica }}</p>
+      @if (pedagogiaId()) {
+        <span class="badge rounded-pill flex-shrink-0 {{ clasePedagogiaEstado }}">
+          {{ etiquetaPedagogiaEstado }}
         </span>
-        <p class="text-muted small mb-0 mt-1" *ngIf="descripcionPedagogia()">
-          {{ descripcionPedagogia() }}
-        </p>
-
-        <div
-          class="gp-detalle"
-          *ngIf="programacion as prog"
-          [class.mt-2]="nombrePedagogia() || descripcionPedagogia()"
-        >
-          <p class="dc-text mb-0" *ngIf="prog.fecha">
-            <strong>Fecha:</strong> {{ fechaPrograma(prog.fecha) | date: 'dd/MM/yyyy' }}
-          </p>
-          <p class="dc-text mb-0" *ngIf="prog.hora">
-            <strong>Hora:</strong> {{ horaPrograma(prog.hora) }}
-          </p>
-          <p class="dc-text mb-0" *ngIf="prog.duracion">
-            <strong>Duración:</strong> {{ prog.duracion }} minutos
-          </p>
-          <p class="dc-text mb-0" *ngIf="prog.modalidad">
-            <strong>Modalidad:</strong> {{ etiquetaModalidad(prog.modalidad) }}
-          </p>
-          <p class="dc-text mb-0 gp-detalle-full" *ngIf="prog.lugar">
-            <strong>Lugar:</strong> {{ prog.lugar }}
-          </p>
-          <p class="dc-text mb-0 gp-detalle-full" *ngIf="prog.observaciones">
-            <strong>Observaciones:</strong> {{ prog.observaciones }}
-          </p>
+      }
+    </div>
+    <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+      <!--  Visualización de inscripción de pedagogía -->
+      @if (pedagogiaId() && pedagogiaEstado() !== 1) {
+        <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
+          <div
+            class="dc-pedagogia-icon d-inline-flex align-items-center justify-content-center flex-shrink-0"
+          >
+            <i class="bi bi-mortarboard text-primary" aria-hidden="true"></i>
+          </div>
+          <div class="min-w-0">
+            @if (nombrePedagogia()) {
+              <span class="fw-semibold text-primary d-block">
+                {{ nombrePedagogia() }}
+              </span>
+            }
+            @if (descripcionPedagogia()) {
+              <p class="text-muted small mb-0 mt-1">
+                {{ descripcionPedagogia() }}
+              </p>
+            }
+            @if (programacion; as prog) {
+              <div class="gp-detalle" [class.mt-2]="nombrePedagogia() || descripcionPedagogia()">
+                @if (prog.fecha) {
+                  <p class="dc-text mb-0">
+                    <strong>Fecha:</strong> {{ fechaPrograma(prog.fecha) | date: 'dd/MM/yyyy' }}
+                  </p>
+                }
+                @if (prog.hora) {
+                  <p class="dc-text mb-0"><strong>Hora:</strong> {{ horaPrograma(prog.hora) }}</p>
+                }
+                @if (prog.duracion) {
+                  <p class="dc-text mb-0"><strong>Duración:</strong> {{ prog.duracion }} minutos</p>
+                }
+                @if (prog.modalidad) {
+                  <p class="dc-text mb-0">
+                    <strong>Modalidad:</strong> {{ etiquetaModalidad(prog.modalidad) }}
+                  </p>
+                }
+                @if (prog.lugar) {
+                  <p class="dc-text mb-0 gp-detalle-full">
+                    <strong>Lugar:</strong> {{ prog.lugar }}
+                  </p>
+                }
+                @if (prog.observaciones) {
+                  <p class="dc-text mb-0 gp-detalle-full">
+                    <strong>Observaciones:</strong> {{ prog.observaciones }}
+                  </p>
+                }
+              </div>
+            }
+          </div>
         </div>
+      }
+      <div class="d-flex flex-column gap-2 flex-shrink-0 ms-auto">
+        @if (puedeInscribirsePedagogia() || pedagogiaEstado() === 4) {
+          <button
+            type="button"
+            class="btn btn-primary d-flex align-items-center gap-2 fw-semibold dc-btn"
+            (click)="inscribirsePedagogia()"
+          >
+            <i class="bi bi-book" aria-hidden="true"></i> Inscribirse a pedagogía
+          </button>
+        }
+        @if (pedagogiaEstado() === 1) {
+          <button
+            type="button"
+            class="btn btn-outline-primary d-flex align-items-center gap-2 fw-semibold dc-btn"
+            (click)="descargarCertificadoPedagogia()"
+          >
+            <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> Certificado de
+            Inscripción
+          </button>
+        }
+        @if (pedagogiaEstado() === 3) {
+          <button
+            type="button"
+            class="btn btn-primary d-flex align-items-center gap-2 fw-semibold dc-btn"
+            (click)="descargarCertificadoAsistencia()"
+          >
+            <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> Certificado de
+            Asistencia
+          </button>
+        }
       </div>
     </div>
-
-    <div class="d-flex flex-column gap-2 flex-shrink-0 ms-auto">
-      <button
-        *ngIf="puedeInscribirsePedagogia() || pedagogiaEstado() === 4"
-        type="button"
-        class="btn btn-primary d-flex align-items-center gap-2 fw-semibold dc-btn"
-        (click)="inscribirsePedagogia()"
-      >
-        <i class="bi bi-book" aria-hidden="true"></i> Inscribirse a pedagogía
-      </button>
-      <button
-        *ngIf="pedagogiaEstado() === 1"
-        type="button"
-        class="btn btn-outline-primary d-flex align-items-center gap-2 fw-semibold dc-btn"
-        (click)="descargarCertificadoPedagogia()"
-      >
-        <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> Certificado de Inscripción
-      </button>
-      <button
-        *ngIf="pedagogiaEstado() === 3"
-        type="button"
-        class="btn btn-primary d-flex align-items-center gap-2 fw-semibold dc-btn"
-        (click)="descargarCertificadoAsistencia()"
-      >
-        <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> Certificado de Asistencia
-      </button>
-    </div>
   </div>
-</div>
+}
 
-<ng-container *ngIf="mostrarModalListaPedagogia()">
+@if (mostrarModalListaPedagogia()) {
   <div class="gp-modal-backdrop" (click)="cerrarModalListaPedagogia()" aria-hidden="true"></div>
   <div
     class="gp-modal-wrapper"
@@ -98,9 +110,9 @@
       >
         <div id="gpModalPedagogiaTitulo">
           <h1>Detalle de comparendo</h1>
-          <p *ngIf="numeroExpediente()" class="mb-0 small text-secondary">
-            Comparendo: {{ numeroExpediente() }}
-          </p>
+          @if (numeroExpediente()) {
+            <p class="mb-0 small text-secondary">Comparendo: {{ numeroExpediente() }}</p>
+          }
         </div>
         <button
           type="button"
@@ -123,4 +135,4 @@
       </div>
     </div>
   </div>
-</ng-container>
+}

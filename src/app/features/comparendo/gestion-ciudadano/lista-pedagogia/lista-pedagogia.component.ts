@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
   OnInit,
   effect,
   inject,
@@ -9,21 +11,37 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { CommonModule, Location } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ResponseI } from 'src/app/core/interfaces/response.interface';
 import { PedagogiaService, ProgramacionPedagogia } from 'src/app/core/services/pedagogia.service';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
+import { descargarBlob } from 'src/app/core/utils/descarga-archivo.util';
+import { excedeLimiteTexto } from 'src/app/shared/utils/texto';
+import { TextoCortoPipe } from 'src/app/shared/pipes/texto-corto.pipe';
 import {
   marcarAccesoPublicoCodigoPolicia,
   rutasCodigoPolicia,
   RutasCodigoPoliciaCtx,
 } from 'src/app/core/helpers/codigo-policia-route.helper';
 
+/** Presentación de los cupos de un curso: clase del distintivo, icono y texto. */
+interface CuposBadge {
+  clase: string;
+  icono: string;
+  texto: string;
+}
+
+/** Curso con los datos derivados que necesita la plantilla, calculados una sola vez. */
+interface CursoVista extends ProgramacionPedagogia {
+  cuposBadge: CuposBadge;
+}
+
 @Component({
   selector: 'app-lista-pedagogia',
-  imports: [CommonModule, FormsModule],
+  imports: [DatePipe, FormsModule, TextoCortoPipe],
   templateUrl: './lista-pedagogia.html',
   styleUrls: ['./lista-pedagogia.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +61,7 @@ export class ListaPedagogiaComponent implements OnInit {
   private location = inject(Location);
   private pedagogiaService = inject(PedagogiaService);
   private busquedaState = inject(BusquedaStateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Estado leído por el template: signals para evitar NG0100 y repintar con OnPush
   comparendoIdParam = signal<string | null>(null);
@@ -56,16 +75,17 @@ export class ListaPedagogiaComponent implements OnInit {
   readonly errorMensajeInscripcion = signal('');
 
   cursos = signal<ProgramacionPedagogia[]>([]);
+  readonly cursosVista = computed<CursoVista[]>(() =>
+    this.cursos().map((curso) => ({
+      ...curso,
+      cuposBadge: this.calcularCuposBadge(curso.cupos_disponibles, curso.cupos_totales),
+    })),
+  );
   readonly expandidosCursos = signal<ReadonlySet<number>>(new Set());
   readonly LIMITE_DESC = 90;
 
-  textoCorto(texto: string | undefined): string {
-    if (!texto) return '';
-    return texto.length > this.LIMITE_DESC ? texto.slice(0, this.LIMITE_DESC).trimEnd() : texto;
-  }
-
   necesitaExpansion(texto: string | undefined): boolean {
-    return (texto?.length ?? 0) > this.LIMITE_DESC;
+    return excedeLimiteTexto(texto, this.LIMITE_DESC);
   }
 
   toggleExpandidoCurso(id: number): void {
@@ -121,14 +141,9 @@ export class ListaPedagogiaComponent implements OnInit {
 
   private inicializarConsulta(): void {
     this.claveEntradas = this.claveEntradasActual();
-    const numero =
-      this.numeroComparendo()?.trim() ||
-      this.busquedaState.expediente?.trim() ||
-      null;
+    const numero = this.numeroComparendo()?.trim() || this.busquedaState.expediente?.trim() || null;
     const identificacion =
-      this.identificacionEntrada()?.trim() ||
-      this.busquedaState.identificacion?.trim() ||
-      null;
+      this.identificacionEntrada()?.trim() || this.busquedaState.identificacion?.trim() || null;
     const comparendoId = this.comparendoIdEntrada() ?? this.busquedaState.comparendoId;
 
     this.comparendoIdParam.set(numero);
@@ -164,34 +179,32 @@ export class ListaPedagogiaComponent implements OnInit {
     this.errorMensajeCarga.set('');
     this.cursos.set([]);
 
-    this.pedagogiaService.getProgramacionPedagogia(numeroComparendo, identificacion).subscribe({
-      next: (resp) => {
-        console.log('Respuesta API:', resp);
-        console.log('Data es array:', Array.isArray(resp.data));
+    this.pedagogiaService
+      .getProgramacionPedagogia(numeroComparendo, identificacion)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (resp) => {
+          const cursos = this.extraerCursos(resp);
+          this.cursos.set(cursos);
 
-        const cursos = this.extraerCursos(resp);
-        this.cursos.set(cursos);
-
-        console.log('Cursos asignados:', cursos);
-
-        if (cursos.length === 0 && !this.errorAlCargar()) {
+          if (cursos.length === 0 && !this.errorAlCargar()) {
+            this.errorMensajeCarga.set(
+              'No hay actividades pedagógicas disponibles para este comparendo en este momento.',
+            );
+          }
+          this.cargando.set(false);
+        },
+        error: (err) => {
+          this.errorAlCargar.set(true);
           this.errorMensajeCarga.set(
-            'No hay actividades pedagógicas disponibles para este comparendo en este momento.',
+            err?.error?.msg ||
+              err?.error?.message ||
+              'No fue posible cargar las actividades pedagógicas.',
           );
-        }
-        this.cargando.set(false);
-      },
-      error: (err) => {
-        this.errorAlCargar.set(true);
-        this.errorMensajeCarga.set(
-          err?.error?.msg ||
-          err?.error?.message ||
-          'No fue posible cargar las actividades pedagógicas.',
-        );
-        this.cargando.set(false);
-        console.error('Error al cargar pedagogías', err);
-      },
-    });
+          this.cargando.set(false);
+          console.error('Error al cargar pedagogías', err);
+        },
+      });
   }
 
   private extraerCursos(resp: ResponseI): ProgramacionPedagogia[] {
@@ -283,43 +296,45 @@ export class ListaPedagogiaComponent implements OnInit {
 
     this.errorInscripcion.set(false);
 
-    this.pedagogiaService.inscribirPedagogia(
-      identificacion,
-      comparendoId,
-      curso.idProgramacionPedagogia,
-      this.contacto().trim() || undefined
-    ).subscribe({
-      next: (resp) => {
-        const r = resp as any;
-        if (r?.success === false) {
-          const msg: string = r?.msg || '';
-          if (msg.toLowerCase().includes('activa')) {
+    this.pedagogiaService
+      .inscribirPedagogia(
+        identificacion,
+        comparendoId,
+        curso.idProgramacionPedagogia,
+        this.contacto().trim() || undefined,
+      )
+      .subscribe({
+        next: (resp) => {
+          const r = resp as any;
+          if (r?.success === false) {
+            const msg: string = r?.msg || '';
+            if (msg.toLowerCase().includes('activa')) {
+              this.yaInscrito.set(true);
+              this.confirmandoInscripcion.set(false);
+            } else {
+              this.errorInscripcion.set(true);
+              this.errorMensajeInscripcion.set(msg || 'No se pudo completar la inscripción.');
+            }
+            return;
+          }
+          this.pedagogiaId.set((r?.id ?? r?.data?.id)?.toString() || '');
+          this.fechaInscripcion.set(new Date());
+          this.confirmandoInscripcion.set(false);
+          this.inscripcionExitosa.set(true);
+          this.inscripcionCompletada.emit();
+        },
+        error: (err) => {
+          const msg: string = err?.error?.msg || err?.error?.message || '';
+          if (msg.toLowerCase().includes('ya tiene una pedagogía activa')) {
             this.yaInscrito.set(true);
             this.confirmandoInscripcion.set(false);
           } else {
             this.errorInscripcion.set(true);
-            this.errorMensajeInscripcion.set(msg || 'No se pudo completar la inscripción.');
+            this.errorMensajeInscripcion.set(msg || `Error ${err?.status ?? ''}`);
           }
-          return;
-        }
-        this.pedagogiaId.set((r?.id ?? r?.data?.id)?.toString() || '');
-        this.fechaInscripcion.set(new Date());
-        this.confirmandoInscripcion.set(false);
-        this.inscripcionExitosa.set(true);
-        this.inscripcionCompletada.emit();
-      },
-      error: (err) => {
-        const msg: string = err?.error?.msg || err?.error?.message || '';
-        if (msg.toLowerCase().includes('ya tiene una pedagogía activa')) {
-          this.yaInscrito.set(true);
-          this.confirmandoInscripcion.set(false);
-        } else {
-          this.errorInscripcion.set(true);
-          this.errorMensajeInscripcion.set(msg || `Error ${err?.status ?? ''}`);
-        }
-        console.error('Error al inscribir:', err);
-      }
-    });
+          console.error('Error al inscribir:', err);
+        },
+      });
   }
 
   cancelarConfirmacion(): void {
@@ -332,13 +347,23 @@ export class ListaPedagogiaComponent implements OnInit {
     this.contacto.set('');
   }
 
-  getCuposBadge(disponibles: number | undefined, totales: number | undefined): { clase: string; texto: string } {
+  private calcularCuposBadge(
+    disponibles: number | undefined,
+    totales: number | undefined,
+  ): CuposBadge {
     const d = disponibles ?? 0;
     const t = totales ?? 0;
-    if (d === 0) return { clase: 'cupos-badge--rojo',    texto: 'Sin cupos' };
+    if (d === 0)
+      return { clase: 'cupos-badge--rojo', icono: 'bi-x-circle-fill', texto: 'Sin cupos' };
     const pct = t > 0 ? d / t : 1;
-    if (pct <= 0.25) return { clase: 'cupos-badge--naranja', texto: `${d} cupo${d !== 1 ? 's' : ''}` };
-    return               { clase: 'cupos-badge--verde',   texto: `${d} cupos` };
+    if (pct <= 0.25) {
+      return {
+        clase: 'cupos-badge--naranja',
+        icono: 'bi-exclamation-triangle-fill',
+        texto: `${d} cupo${d !== 1 ? 's' : ''}`,
+      };
+    }
+    return { clase: 'cupos-badge--verde', icono: 'bi-check-circle-fill', texto: `${d} cupos` };
   }
 
   volver(): void {
@@ -354,7 +379,9 @@ export class ListaPedagogiaComponent implements OnInit {
       this.cerrarModal.emit();
       return;
     }
-    this.router.navigate(rutasCodigoPolicia(this.router, 'detalle-comparendo', this.ctxNavegacion()));
+    this.router.navigate(
+      rutasCodigoPolicia(this.router, 'detalle-comparendo', this.ctxNavegacion()),
+    );
   }
 
   imprimirComprobante(): void {
@@ -363,19 +390,15 @@ export class ListaPedagogiaComponent implements OnInit {
       console.error('No se encontró el ID de inscripción para generar el certificado');
       return;
     }
-    this.pedagogiaService.certificadoInscripcionPedagogia(id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-pedagogia-${id}.pdf`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
-      }
-    });
+    this.pedagogiaService
+      .certificadoInscripcionPedagogia(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-pedagogia-${id}.pdf`),
+        error: (err) => {
+          console.error('Error al descargar certificado', err);
+        },
+      });
   }
 
   finalizarYDescargar(): void {
@@ -385,43 +408,39 @@ export class ListaPedagogiaComponent implements OnInit {
         this.cerrarModal.emit();
         return;
       }
-      this.router.navigate(rutasCodigoPolicia(this.router, 'lista-comparendos', this.ctxNavegacion()));
+      this.router.navigate(
+        rutasCodigoPolicia(this.router, 'lista-comparendos', this.ctxNavegacion()),
+      );
     };
 
     if (!id) {
       salir();
       return;
     }
-    this.pedagogiaService.certificadoInscripcionPedagogia(id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-pedagogia-${id}.pdf`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        salir();
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
-        salir();
-      }
-    });
+    this.pedagogiaService
+      .certificadoInscripcionPedagogia(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          descargarBlob(blob, `certificado-pedagogia-${id}.pdf`);
+          salir();
+        },
+        error: (err) => {
+          console.error('Error al descargar certificado', err);
+          salir();
+        },
+      });
   }
 
   descargarCertificadoAsistencia(id: number): void {
-    this.pedagogiaService.certificadoAsistenciaPedagogia(id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-asistencia-${id}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado de asistencia', err);
-      }
-    });
+    this.pedagogiaService
+      .certificadoAsistenciaPedagogia(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-asistencia-${id}.pdf`),
+        error: (err) => {
+          console.error('Error al descargar certificado de asistencia', err);
+        },
+      });
   }
 }

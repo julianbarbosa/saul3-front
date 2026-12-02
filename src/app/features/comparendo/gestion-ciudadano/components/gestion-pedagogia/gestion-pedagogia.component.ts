@@ -1,16 +1,26 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
 import {
   PedagogiaInscripcion,
   PedagogiaService,
   ProgramacionDetalle,
 } from 'src/app/core/services/pedagogia.service';
+import { descargarBlob } from 'src/app/core/utils/descarga-archivo.util';
 import { ListaPedagogiaComponent } from '../../lista-pedagogia/lista-pedagogia.component';
 
 @Component({
   selector: 'app-gestion-pedagogia',
-  imports: [CommonModule, ListaPedagogiaComponent],
+  imports: [DatePipe, ListaPedagogiaComponent],
   templateUrl: './gestion-pedagogia.component.html',
   styleUrls: ['./gestion-pedagogia.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,6 +30,7 @@ export class GestionPedagogiaComponent {
     'Medida correctiva de carácter pedagógico y restaurativo, mediante el cual el presunto infractor participa en un programa comunitario o en una actividad pedagógica, con el fin de reflexionar sobre las consecuencias de su conducta y reforzar el respeto por las normas de convivencia.';
   private pedagogiaService = inject(PedagogiaService);
   private busquedaState = inject(BusquedaStateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly conmutablePorPedagogia = input(false);
   readonly mostrarPedagogia = input(false);
@@ -118,36 +129,28 @@ export class GestionPedagogiaComponent {
   descargarCertificadoPedagogia(): void {
     const pedagogiaId = this.pedagogiaId();
     if (!pedagogiaId) return;
-    this.pedagogiaService.certificadoInscripcionPedagogia(pedagogiaId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-pedagogia-${this.pedagogiaId()}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
-      },
-    });
+    this.pedagogiaService
+      .certificadoInscripcionPedagogia(pedagogiaId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-pedagogia-${pedagogiaId}.pdf`),
+        error: (err) => {
+          console.error('Error al descargar certificado', err);
+        },
+      });
   }
 
   descargarCertificadoAsistencia(): void {
     const pedagogiaId = this.pedagogiaId();
     if (!pedagogiaId) return;
-    this.pedagogiaService.certificadoAsistenciaPedagogia(pedagogiaId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `certificado-asistencia-${this.pedagogiaId()}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: (err) => {
-        console.error('Error al descargar certificado de asistencia', err);
-      },
-    });
+    this.pedagogiaService
+      .certificadoAsistenciaPedagogia(pedagogiaId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => descargarBlob(blob, `certificado-asistencia-${pedagogiaId}.pdf`),
+        error: (err) => {
+          console.error('Error al descargar certificado de asistencia', err);
+        },
+      });
   }
 }

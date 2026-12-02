@@ -66,6 +66,7 @@
               >Ingrese la dirección o el NPN del predio</label
             >
             <input
+              #campoTexto
               class="form-control mb-1"
               type="text"
               maxlength="200"
@@ -386,7 +387,9 @@
                   <fieldset class="input-direccion__grupo">
                     <legend>Información adicional</legend>
                     <div class="input-group mb-2">
-                      <label class="visually-hidden" [for]="id() + '-complemento'">Complemento</label>
+                      <label class="visually-hidden" [for]="id() + '-complemento'"
+                        >Complemento</label
+                      >
                       <select
                         class="form-select"
                         [id]="id() + '-complemento'"

@@ -8,7 +8,11 @@ import {
   input,
   output,
   signal,
+  DestroyRef,
+  ElementRef,
+  viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   CatalogosDireccion,
@@ -52,7 +56,9 @@ type PasoDireccion = 'inicio' | 'resultado' | 'formulario';
 })
 export class InputDireccion extends ValidacionCampo {
   private readonly nomenclatura = inject(NomenclaturaService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly campoTexto = viewChild<ElementRef<HTMLInputElement>>('campoTexto');
 
   readonly label = input.required<string>();
   override readonly id = input('input-direccion');
@@ -274,7 +280,7 @@ export class InputDireccion extends ValidacionCampo {
   private seleccionarTexto(): void {
     afterNextRender(
       () => {
-        const campo = document.getElementById(`${this.id()}-texto`) as HTMLInputElement | null;
+        const campo = this.campoTexto()?.nativeElement;
         campo?.focus();
         campo?.select();
       },
@@ -286,13 +292,16 @@ export class InputDireccion extends ValidacionCampo {
     if (this.catalogos()) {
       return;
     }
-    this.nomenclatura.listarCatalogos().subscribe({
-      next: (catalogos) => this.catalogos.set(catalogos),
-      error: () =>
-        this.errores.set([
-          'No fue posible cargar los catálogos de nomenclatura. Intente de nuevo.',
-        ]),
-    });
+    this.nomenclatura
+      .listarCatalogos()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (catalogos) => this.catalogos.set(catalogos),
+        error: () =>
+          this.errores.set([
+            'No fue posible cargar los catálogos de nomenclatura. Intente de nuevo.',
+          ]),
+      });
   }
 
   private actualizarComponentes(cambios: Partial<ComponentesDireccion>): void {

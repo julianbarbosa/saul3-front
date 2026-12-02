@@ -34,12 +34,20 @@
   </div>
   @if (imagenEdicion(); as imagen) {
     <!-- Mientras se edita, el editor reemplaza la vista previa. -->
-    <app-editor-imagen-visita
-      [imagen]="imagen"
-      [nombreBase]="nombre()"
-      (guardado)="edicionGuardada.emit($event)"
-      (cancelado)="edicionCancelada.emit()"
-    />
+    <!-- El editor trae la librería de edición (fabric): se descarga solo cuando se necesita. -->
+    @defer (on immediate) {
+      <app-editor-imagen-visita
+        [imagen]="imagen"
+        [nombreBase]="nombre()"
+        (guardado)="edicionGuardada.emit($event)"
+        (cancelado)="edicionCancelada.emit()"
+      />
+    } @loading (minimum 300ms) {
+      <p role="status">Cargando editor de imágenes…</p>
+    } @error {
+      <p role="alert">No se pudo cargar el editor de imágenes. Intente recargar la página.</p>
+      <app-button label="Cancelar edición" (clicked)="edicionCancelada.emit()" />
+    }
   } @else {
     @if (vistaPrevia(); as vista) {
       <img class="gestion-imagen__vista" [src]="vista" [alt]="'Vista previa de ' + nombre()" />

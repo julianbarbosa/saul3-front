@@ -3,13 +3,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
   TemplateRef,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { descargarBlob } from '../../../core/utils/descarga-archivo.util';
 import { ResponseI } from '../../../core/interfaces/response.interface';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
@@ -63,6 +66,7 @@ type Registro = Record<string, unknown>;
 export class RegistrarAsistenciaPedagogia implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly pedagogiaService = inject(PedagogiaService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly programacion = signal<DetalleProgramacion | null>(null);
   readonly programacionFields = computed<FormViewerField[]>(() => {
@@ -74,9 +78,9 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
       { label: 'Pedagogía', value: d.nombrePedagogia, type: 'text', colMd: 12 },
       { label: 'Descripción', value: d.descripcionPedagogia, type: 'text', colMd: 12 },
       { label: 'Lugar', value: d.lugar, type: 'text', colMd: 6 },
-      { label: 'Fecha', value: d.fecha+ ' '+d.hora, type: 'text', colMd: 6 },
+      { label: 'Fecha', value: d.fecha + ' ' + d.hora, type: 'text', colMd: 6 },
       { label: 'Modalidad', value: d.modalidad, type: 'text', colMd: 6 },
-      { label: 'Duración', value: d.duracion+' minutos', type: 'text', colMd: 6 },
+      { label: 'Duración', value: d.duracion + ' minutos', type: 'text', colMd: 6 },
       { label: 'Cupo', value: d.cupo, type: 'text', colMd: 6 },
       { label: 'Cupo usado', value: d.cupoUsado, type: 'text', colMd: 6 },
     ];
@@ -132,7 +136,12 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
       width: '18%',
       activateFilter: false,
     },
-    { label: 'Fecha de Inscripción', campo: 'fechaInscripcion', width: '12%', activateFilter: false },
+    {
+      label: 'Fecha de Inscripción',
+      campo: 'fechaInscripcion',
+      width: '12%',
+      activateFilter: false,
+    },
   ]);
 
   readonly page = signal(1);
@@ -158,11 +167,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
     return this.filasFiltradas().length;
   }
 
-  onPaginacion(evento: {
-    filter: Record<string, string>;
-    page: number;
-    pageSize: number;
-  }): void {
+  onPaginacion(evento: { filter: Record<string, string>; page: number; pageSize: number }): void {
     this.filtrosActivos.set({
       identificacion: evento.filter['identificacion'] ?? '',
       nombreInfractor: evento.filter['nombreInfractor'] ?? '',
@@ -186,8 +191,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
     const nombre = filtros.nombreInfractor.trim();
 
     return this.asistentes().filter((asistente) => {
-      const coincideIdentificacion =
-        !identificacion || asistente.identificacion === identificacion;
+      const coincideIdentificacion = !identificacion || asistente.identificacion === identificacion;
       const coincideNombre = !nombre || asistente.nombreInfractor === nombre;
       return coincideIdentificacion && coincideNombre;
     });
@@ -201,43 +205,41 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
       ...new Set(asistentes.map((a) => a.nombreInfractor).filter((v) => v.trim() !== '')),
     ].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
 
-    this.opcionesIdentificacion.set(
-      identificaciones.map((value) => ({ label: value, value })),
-    );
+    this.opcionesIdentificacion.set(identificaciones.map((value) => ({ label: value, value })));
     this.opcionesNombreInfractor.set(nombres.map((value) => ({ label: value, value })));
   }
 
   imprimirAsistencia(): void {
     const idProgramacion = this.programacionId();
     if (!idProgramacion) {
-      this.errorImpresion.set('No se pudo identificar la programación para imprimir la asistencia.');
+      this.errorImpresion.set(
+        'No se pudo identificar la programación para imprimir la asistencia.',
+      );
       return;
     }
 
     this.imprimiendo.set(true);
     this.errorImpresion.set('');
-    this.pedagogiaService.imprimirAsistenciaPedagogia(idProgramacion).subscribe({
-      next: (archivo) => {
-        this.imprimiendo.set(false);
-        const url = URL.createObjectURL(archivo);
-        const enlace = document.createElement('a');
-        enlace.href = url;
-        enlace.download = `asistencia-pedagogia-${idProgramacion}.pdf`;
-        enlace.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      },
-      error: (err: unknown) => {
-        this.imprimiendo.set(false);
-        const httpError = err instanceof HttpErrorResponse ? err : null;
-        const cuerpo = httpError?.error as { message?: string; msg?: string } | null;
-        this.errorImpresion.set(
-          cuerpo?.message ??
-            cuerpo?.msg ??
-            'No fue posible generar el archivo de asistencia. Intente nuevamente.',
-        );
-        console.error('Error al imprimir asistencia de pedagogía:', err);
-      },
-    });
+    this.pedagogiaService
+      .imprimirAsistenciaPedagogia(idProgramacion)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (archivo) => {
+          this.imprimiendo.set(false);
+          descargarBlob(archivo, `asistencia-pedagogia-${idProgramacion}.pdf`);
+        },
+        error: (err: unknown) => {
+          this.imprimiendo.set(false);
+          const httpError = err instanceof HttpErrorResponse ? err : null;
+          const cuerpo = httpError?.error as { message?: string; msg?: string } | null;
+          this.errorImpresion.set(
+            cuerpo?.message ??
+              cuerpo?.msg ??
+              'No fue posible generar el archivo de asistencia. Intente nuevamente.',
+          );
+          console.error('Error al imprimir asistencia de pedagogía:', err);
+        },
+      });
   }
 
   cambiarAsistencia(asistente: AsistentePedagogia, evento: Event): void {
@@ -329,9 +331,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
         }
         this.resultadoOperacion.set({
           tipo: 'error',
-          mensaje:
-            mensaje ??
-            'No fue posible registrar la asistencia. Intente nuevamente.',
+          mensaje: mensaje ?? 'No fue posible registrar la asistencia. Intente nuevamente.',
         });
         console.error('Error al registrar asistencia de pedagogía:', err);
       },
@@ -346,38 +346,41 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
     this.cargando.set(true);
     this.error.set('');
 
-    this.pedagogiaService.listarAsistentesProgramacion(id).subscribe({
-      next: (respuesta) => {
-        this.cargando.set(false);
-        const resultado = this.extraerRespuesta(respuesta);
-        if (resultado.error) {
-          this.error.set(resultado.error);
+    this.pedagogiaService
+      .listarAsistentesProgramacion(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          this.cargando.set(false);
+          const resultado = this.extraerRespuesta(respuesta);
+          if (resultado.error) {
+            this.error.set(resultado.error);
+            this.asistentes.set([]);
+            this.sincronizarOpcionesFiltro([]);
+            return;
+          }
+
+          this.programacion.set(resultado.programacion);
+          this.asistentes.set(resultado.asistentes);
+          this.sincronizarOpcionesFiltro(resultado.asistentes);
+          this.page.set(1);
+        },
+        error: (err: unknown) => {
+          this.cargando.set(false);
           this.asistentes.set([]);
           this.sincronizarOpcionesFiltro([]);
-          return;
-        }
-
-        this.programacion.set(resultado.programacion);
-        this.asistentes.set(resultado.asistentes);
-        this.sincronizarOpcionesFiltro(resultado.asistentes);
-        this.page.set(1);
-      },
-      error: (err: unknown) => {
-        this.cargando.set(false);
-        this.asistentes.set([]);
-        this.sincronizarOpcionesFiltro([]);
-        const httpError = err instanceof HttpErrorResponse ? err : null;
-        const cuerpo = httpError?.error as { message?: string; msg?: string } | null;
-        this.error.set(
-          cuerpo?.message ??
-            cuerpo?.msg ??
-            (httpError?.status === 401
-              ? 'No tiene permiso para consultar los asistentes de esta programación.'
-              : 'No fue posible cargar los asistentes de la programación.'),
-        );
-        console.error('Error al consultar asistentes de pedagogía:', err);
-      },
-    });
+          const httpError = err instanceof HttpErrorResponse ? err : null;
+          const cuerpo = httpError?.error as { message?: string; msg?: string } | null;
+          this.error.set(
+            cuerpo?.message ??
+              cuerpo?.msg ??
+              (httpError?.status === 401
+                ? 'No tiene permiso para consultar los asistentes de esta programación.'
+                : 'No fue posible cargar los asistentes de la programación.'),
+          );
+          console.error('Error al consultar asistentes de pedagogía:', err);
+        },
+      });
   }
 
   private extraerRespuesta(respuesta: ResponseI): {
@@ -396,10 +399,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
     const root = this.aRegistro(respuesta.data);
     const nested = root ? this.aRegistro(root['data']) : null;
     const contenedor = nested ?? root;
-    const lista =
-      Array.isArray(respuesta.data)
-        ? respuesta.data
-        : this.obtenerLista(contenedor);
+    const lista = Array.isArray(respuesta.data) ? respuesta.data : this.obtenerLista(contenedor);
 
     if (!lista) {
       return {
@@ -453,9 +453,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
 
       asistentes.push({
         id: this.texto(this.obtener(registro, 'id', 'idInscripcion', 'id_inscripcion') ?? indice),
-        idInscripcion: this.texto(
-          this.obtener(registro, 'id', 'idInscripcion', 'id_inscripcion'),
-        ),
+        idInscripcion: this.texto(this.obtener(registro, 'id', 'idInscripcion', 'id_inscripcion')),
         asistio: this.esAsistenciaMarcada(this.obtener(registro, 'asistio', 'asistencia')),
         numeroExpedienteComparendo: this.texto(
           this.obtener(
@@ -492,9 +490,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
             this.obtener(registro, 'nombreInfractor', 'nombre_infractor', 'infractor'),
         ),
         contacto: this.texto(this.obtener(registro, 'contacto', 'telefono', 'celular')),
-        fechaComparendo: this.texto(
-          this.obtener(registro, 'fechaComparendo', 'fecha_comparendo'),
-        ),
+        fechaComparendo: this.texto(this.obtener(registro, 'fechaComparendo', 'fecha_comparendo')),
         fechaPedagogia: this.texto(this.obtener(registro, 'fechaPedagogia', 'fecha_pedagogia')),
         comportamientoContrario: this.texto(
           this.obtener(
@@ -556,9 +552,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
   }
 
   private aRegistro(valor: unknown): Registro | null {
-    return valor && typeof valor === 'object' && !Array.isArray(valor)
-      ? (valor as Registro)
-      : null;
+    return valor && typeof valor === 'object' && !Array.isArray(valor) ? (valor as Registro) : null;
   }
 
   private texto(valor: unknown): string {

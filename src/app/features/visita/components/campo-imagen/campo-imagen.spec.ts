@@ -69,9 +69,9 @@ describe('CampoImagen', () => {
     let veces = 0;
     component.editar.subscribe(() => veces++);
 
-    const boton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find(
-      (b) => b.textContent?.includes('Editar imagen'),
-    );
+    const boton = Array.from<HTMLButtonElement>(
+      fixture.nativeElement.querySelectorAll('button'),
+    ).find((b) => b.textContent?.includes('Editar imagen'));
     boton?.click();
 
     expect(boton).toBeTruthy();
@@ -91,5 +91,25 @@ describe('CampoImagen', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('input[type="file"]').length).toBe(0);
+  });
+
+  it('al editar muestra el estado de carga y luego reemplaza la vista previa por el editor', async () => {
+    fixture.componentRef.setInput('urlGuardada', 'http://localhost/api/visita/documento/a.jpg');
+    fixture.componentRef.setInput('imagenEdicion', new Blob(['x'], { type: 'image/jpeg' }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain(
+      'Cargando editor de imágenes',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('Editar imagen');
+
+    // El estado de carga dura como mínimo 300 ms aunque el editor ya esté descargado.
+    await new Promise((resolver) => setTimeout(resolver, 400));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-editor-imagen-visita')).not.toBeNull();
   });
 });

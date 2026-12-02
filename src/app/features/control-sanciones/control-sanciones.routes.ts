@@ -1,9 +1,8 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { RegistrarMovimientoExpedienteComponent } from './registrar-movimiento-expediente/registrar-movimiento-expediente.component';
 import { RegistrarMovimientoExpedienteMultipleComponent } from './registrar-movimiento-expediente-multiple/registrar-movimiento-expediente-multiple.component';
 
-const routes: Routes = [
+export const rutasControlSanciones: Routes = [
   {
     path: 'registrar-movimiento',
     component: RegistrarMovimientoExpedienteComponent,
@@ -14,15 +13,14 @@ const routes: Routes = [
     component: RegistrarMovimientoExpedienteMultipleComponent,
     title: 'Movimiento múltiple expediente',
   },
+  // URLs antiguas: se conservan para no romper enlaces y marcadores existentes.
   { path: 'registrarmovimiento', pathMatch: 'full', redirectTo: 'registrar-movimiento' },
   { path: 'registrarmovimiento/:id', redirectTo: 'registrar-movimiento' },
   { path: 'registrar-movimiento/:id', redirectTo: 'registrar-movimiento' },
-  { path: 'registrarmovimientomultiple', pathMatch: 'full', redirectTo: 'registrar-movimiento-multiple' },
+  {
+    path: 'registrarmovimientomultiple',
+    pathMatch: 'full',
+    redirectTo: 'registrar-movimiento-multiple',
+  },
   { path: '', pathMatch: 'full', redirectTo: 'registrar-movimiento-multiple' },
 ];
-
-@NgModule({
-  imports: [RouterModule.forChild(routes)],
-  exports: [RouterModule],
-})
-export class ControlSancionesRoutingModule {}

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { PedagogiaService } from '../../../core/services/pedagogia.service';
 import { RegistrarAsistenciaPedagogia } from './registrar-asistencia-pedagogia';
@@ -13,9 +13,11 @@ describe('RegistrarAsistenciaPedagogia', () => {
 
   beforeEach(async () => {
     imprimirAsistenciaPedagogia = vi.fn().mockReturnValue(NEVER);
-    registrarAsistenciaPedagogia = vi.fn().mockReturnValue(
-      of({ success: true, message: 'Asistencia registrada correctamente.', data: [] }),
-    );
+    registrarAsistenciaPedagogia = vi
+      .fn()
+      .mockReturnValue(
+        of({ success: true, message: 'Asistencia registrada correctamente.', data: [] }),
+      );
     listarAsistentesProgramacion = vi.fn().mockReturnValue(
       of({
         success: true,
@@ -103,7 +105,9 @@ describe('RegistrarAsistenciaPedagogia', () => {
     const texto = fixture.nativeElement.textContent.replace(/\s+/g, ' ').trim();
     const textoDetalle = (
       fixture.nativeElement.querySelector('[aria-labelledby="programacion-titulo"]') as HTMLElement
-    ).textContent.replace(/\s+/g, ' ').trim();
+    ).textContent
+      .replace(/\s+/g, ' ')
+      .trim();
     const encabezados = Array.from(
       fixture.nativeElement.querySelectorAll(
         'thead tr:not(.fila-filtros-columnas) th',
@@ -295,5 +299,16 @@ describe('RegistrarAsistenciaPedagogia', () => {
 
     expect(imprimirAsistenciaPedagogia).toHaveBeenCalledWith(4388);
     expect(fixture.componentInstance.imprimiendo()).toBe(true);
+  });
+
+  it('deja de escuchar la impresión de asistencia al destruirse el componente', () => {
+    const impresion$ = new Subject<Blob>();
+    imprimirAsistenciaPedagogia.mockReturnValue(impresion$);
+    fixture.componentInstance.imprimirAsistencia();
+    expect(impresion$.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(impresion$.observed).toBe(false);
   });
 });

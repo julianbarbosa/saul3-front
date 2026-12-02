@@ -11,6 +11,7 @@ import {
   output,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
@@ -202,22 +203,29 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
       this.cargando = true;
       this.cargandoDetalle = false;
     });
-    this.api.buscarComparendo(numero).subscribe({
-      next: (res) => this.procesarBusquedaComparendo(res),
-      error: () => {
-        this.actualizarVista(() => {
-          this.mostrarModalMensaje(
-            'Error al consultar el comparendo.',
-            'error',
-            this.tituloModalBusqueda,
-          );
-          this.cargando = false;
-        });
-      },
-    });
+    this.api
+      .buscarComparendo(numero)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => this.procesarBusquedaComparendo(res),
+        error: () => {
+          this.actualizarVista(() => {
+            this.mostrarModalMensaje(
+              'Error al consultar el comparendo.',
+              'error',
+              this.tituloModalBusqueda,
+            );
+            this.cargando = false;
+          });
+        },
+      });
   }
 
-  private procesarBusquedaComparendo(res: { success?: boolean; data?: ComparendoResumen; msg?: string }): void {
+  private procesarBusquedaComparendo(res: {
+    success?: boolean;
+    data?: ComparendoResumen;
+    msg?: string;
+  }): void {
     if (!res.success || !res.data) {
       this.actualizarVista(() => {
         this.mostrarModalMensaje(
@@ -246,12 +254,16 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
       this.cargandoDetalle = true;
     });
     forkJoin({
-      expediente: this.api.obtenerExpedientePorComparendo(idComparendo).pipe(catchError(() => of(null))),
-      historial: this.api.historialMovimientos(idComparendo).pipe(catchError(() => of([] as MovimientoExpediente[]))),
+      expediente: this.api
+        .obtenerExpedientePorComparendo(idComparendo)
+        .pipe(catchError(() => of(null))),
+      historial: this.api
+        .historialMovimientos(idComparendo)
+        .pipe(catchError(() => of([] as MovimientoExpediente[]))),
       pago: this.api.consultarPago(idComparendo).pipe(catchError(() => of(null))),
-      fisico: this.api.consultarExpedienteFisico(idComparendo).pipe(
-        catchError(() => of({ expedientefisico: 1 } as { expedientefisico?: number })),
-      ),
+      fisico: this.api
+        .consultarExpedienteFisico(idComparendo)
+        .pipe(catchError(() => of({ expedientefisico: 1 } as { expedientefisico?: number }))),
     })
       .pipe(
         switchMap(({ expediente, historial, pago, fisico }) => {
@@ -269,6 +281,7 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
             map((responsables) => ({ expediente, historial, pago, fisico, responsables })),
           );
         }),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: ({ expediente, responsables, historial, pago, fisico }) => {
@@ -437,7 +450,8 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
           this.actualizarVista(() => {
             this.registrandoMovimiento = false;
             this.mostrarModalResultadoRegistro(
-              r.msg ?? (exito ? 'Se registró el movimiento.' : 'No se pudo registrar el movimiento.'),
+              r.msg ??
+                (exito ? 'Se registró el movimiento.' : 'No se pudo registrar el movimiento.'),
               exito,
             );
           });
@@ -465,12 +479,7 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
   }
 
   private mostrarModalResultadoRegistro(texto: string, exito: boolean): void {
-    this.mostrarModalMensaje(
-      texto,
-      exito ? 'exito' : 'error',
-      this.tituloModalRegistro,
-      exito,
-    );
+    this.mostrarModalMensaje(texto, exito ? 'exito' : 'error', this.tituloModalRegistro, exito);
   }
 
   cerrarModalMensajeRegistro(): void {
@@ -590,7 +599,10 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
     if (!r) {
       return null;
     }
-    const nombre = [r.firstName, r.lastName].filter((p) => !!p?.trim()).join(' ').trim();
+    const nombre = [r.firstName, r.lastName]
+      .filter((p) => !!p?.trim())
+      .join(' ')
+      .trim();
     return nombre.length > 0 ? nombre : null;
   }
 
@@ -619,16 +631,19 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
       fields.push({ label: 'Fecha decisión', value: exp.fechaDecision, type: 'date', colMd: 6 });
     }
     if (exp.fechaEjecutoria != null) {
-      fields.push({ label: 'Fecha ejecutoria', value: exp.fechaEjecutoria, type: 'date', colMd: 6 });
+      fields.push({
+        label: 'Fecha ejecutoria',
+        value: exp.fechaEjecutoria,
+        type: 'date',
+        colMd: 6,
+      });
     }
     return fields;
   }
 
   medidasCorrectivasComparendo(): ComparendoXMedidaCorrectivaResumen[] {
     return (
-      this.comparendo?.medidasCorrectivas ??
-      this.comparendo?.comparendoxmedidacorrectiva ??
-      []
+      this.comparendo?.medidasCorrectivas ?? this.comparendo?.comparendoxmedidacorrectiva ?? []
     );
   }
 
@@ -640,9 +655,16 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
     const tipoId = this.textoCampoComparendo(c.tipoidentificacioninfractor);
     const numeroId = this.textoCampoComparendo(c.identificacioninfractor);
     const identificacion =
-      tipoId === '—' && numeroId === '—' ? '—' : `${tipoId} ${numeroId}`.replace(/\s+/g, ' ').trim();
+      tipoId === '—' && numeroId === '—'
+        ? '—'
+        : `${tipoId} ${numeroId}`.replace(/\s+/g, ' ').trim();
     return [
-      { label: 'Expediente', value: this.textoCampoComparendo(c.expediente), type: 'text', colMd: 6 },
+      {
+        label: 'Expediente',
+        value: this.textoCampoComparendo(c.expediente),
+        type: 'text',
+        colMd: 6,
+      },
       {
         label: 'Fecha comparendo',
         value: c.fechacomparendo,
@@ -650,13 +672,18 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
         colMd: 6,
       },
       { label: 'Identificación ', value: identificacion, type: 'text', colMd: 6 },
-      { label: 'Nombre ', value: this.textoCampoComparendo(c.nombreInfractor), type: 'text', colMd: 6 },
+      {
+        label: 'Nombre ',
+        value: this.textoCampoComparendo(c.nombreInfractor),
+        type: 'text',
+        colMd: 6,
+      },
     ];
   }
 
   readonly columnasMedidasCorrectivas: ColumnaTabla[] = [
     { label: 'Nombre medida', campo: 'nombreMedida', activateFilter: false },
-    { label: 'Entidad remitido', campo: 'entidadRemitido', activateFilter: false }
+    { label: 'Entidad remitido', campo: 'entidadRemitido', activateFilter: false },
   ];
 
   filasMedidasCorrectivas(): { id: number; entidadRemitido: string; nombreMedida: string }[] {
@@ -671,9 +698,11 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit {
     if (val == null || !Number.isFinite(val)) {
       return '—';
     }
-    return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(
-      val,
-    );
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      maximumFractionDigits: 0,
+    }).format(val);
   }
 
   fechaPagoTexto(fechapago: string | null | undefined): string {

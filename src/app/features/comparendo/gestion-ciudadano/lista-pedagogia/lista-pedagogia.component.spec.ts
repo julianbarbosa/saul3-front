@@ -31,11 +31,15 @@ describe('ListaPedagogiaComponent', () => {
   const pedagogiaFalso = {
     getProgramacionPedagogia: vi.fn(),
     inscribirPedagogia: vi.fn(),
+    certificadoInscripcionPedagogia: vi.fn(),
+    certificadoAsistenciaPedagogia: vi.fn(),
   };
 
   beforeEach(async () => {
     pedagogiaFalso.getProgramacionPedagogia.mockReset();
     pedagogiaFalso.inscribirPedagogia.mockReset();
+    pedagogiaFalso.certificadoInscripcionPedagogia.mockReset();
+    pedagogiaFalso.certificadoAsistenciaPedagogia.mockReset();
     pedagogiaFalso.getProgramacionPedagogia.mockReturnValue(of(respuesta([curso('Convivencia')])));
 
     await TestBed.configureTestingModule({
@@ -120,5 +124,64 @@ describe('ListaPedagogiaComponent', () => {
 
     expect(pedagogiaFalso.getProgramacionPedagogia).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Faltan datos para consultar');
+  });
+
+  it('deja de escuchar la consulta de cursos al destruirse el componente', () => {
+    const consulta$ = new Subject<ResponseI>();
+    pedagogiaFalso.getProgramacionPedagogia.mockReturnValue(consulta$);
+    fixture.componentRef.setInput('numeroComparendo', 'RNMC-1');
+    fixture.componentRef.setInput('identificacionEntrada', '123');
+    fixture.detectChanges();
+    expect(consulta$.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(consulta$.observed).toBe(false);
+  });
+
+  it('deja de escuchar la descarga de un certificado al destruirse el componente', () => {
+    const descarga$ = new Subject<Blob>();
+    pedagogiaFalso.certificadoAsistenciaPedagogia.mockReturnValue(descarga$);
+
+    fixture.componentInstance.descargarCertificadoAsistencia(5);
+    expect(descarga$.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(descarga$.observed).toBe(false);
+  });
+
+  it.each([
+    [0, 10, 'cupos-badge--rojo', 'bi-x-circle-fill', 'Sin cupos'],
+    [1, 10, 'cupos-badge--naranja', 'bi-exclamation-triangle-fill', '1 cupo'],
+    [2, 8, 'cupos-badge--naranja', 'bi-exclamation-triangle-fill', '2 cupos'],
+    [9, 10, 'cupos-badge--verde', 'bi-check-circle-fill', '9 cupos'],
+    [undefined, undefined, 'cupos-badge--rojo', 'bi-x-circle-fill', 'Sin cupos'],
+  ])(
+    'calcula el distintivo de cupos para %s de %s',
+    (disponibles, totales, clase, icono, texto) => {
+      fixture.componentInstance.cursos.set([
+        { ...curso('Convivencia'), cupos_disponibles: disponibles, cupos_totales: totales },
+      ]);
+
+      expect(fixture.componentInstance.cursosVista()[0].cuposBadge).toEqual({
+        clase,
+        icono,
+        texto,
+      });
+    },
+  );
+
+  it('pinta el distintivo de cupos con su clase y su icono', async () => {
+    pedagogiaFalso.getProgramacionPedagogia.mockReturnValue(
+      of(respuesta([{ ...curso('Convivencia'), cupos_disponibles: 0, cupos_totales: 10 }])),
+    );
+    fixture.componentRef.setInput('numeroComparendo', 'RNMC-1');
+    fixture.componentRef.setInput('identificacionEntrada', '123');
+    await fixture.whenStable();
+
+    const distintivo = fixture.nativeElement.querySelector('.cupos-badge--rojo') as HTMLElement;
+    expect(distintivo.textContent).toContain('Sin cupos');
+    expect(distintivo.querySelector('i')?.classList.contains('bi-x-circle-fill')).toBe(true);
   });
 });

@@ -77,6 +77,31 @@ describe('CreaObjecionComponent', () => {
     expect(texto()).toContain('El plazo venció.');
   });
 
+  it('deja de escuchar la validación al destruirse el componente', () => {
+    const validacion$ = new Subject<unknown>();
+    objecionFalso.validarObjecion.mockReturnValue(validacion$);
+    estado.comparendoId = 7;
+    fixture.detectChanges();
+    expect(validacion$.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(validacion$.observed).toBe(false);
+  });
+
+  it('deja de escuchar la descarga del certificado al destruirse el componente', () => {
+    const descarga$ = new Subject<Blob>();
+    objecionFalso.descargarCertificado.mockReturnValue(descarga$);
+    fixture.componentInstance.idObjecionCreada.set(3);
+
+    fixture.componentInstance.descargarCertificado();
+    expect(descarga$.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(descarga$.observed).toBe(false);
+  });
+
   it('agrega y elimina archivos sin mutar la lista anterior', () => {
     const componente = fixture.componentInstance;
     const archivo = new File(['x'], 'prueba.pdf', { type: 'application/pdf' });

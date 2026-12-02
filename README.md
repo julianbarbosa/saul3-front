@@ -30,7 +30,7 @@ flowchart TB
   end
 
   subgraph features [Features - lazy loading]
-    Comparendo[ComparendoModule]
+    Comparendo[rutasComparendo]
     Sincronizar[Sincronizar]
     Futuro[Otros módulos...]
   end
@@ -83,8 +83,7 @@ Componentes UI reutilizables (standalone):
 Módulos de negocio. Cada feature puede tener:
 
 - Páginas (componentes standalone).
-- `*-module.ts` — NgModule para lazy loading.
-- `*-routing-module.ts` — Rutas hijas del módulo.
+- `<feature>.routes.ts` — Rutas hijas de la feature (`Routes`), cargadas con `loadChildren`.
 
 Módulos previstos en `menu.json`:
 
@@ -131,15 +130,15 @@ El archivo `src/app/core/menu/menu.json` centraliza:
 Al agregar una nueva pantalla:
 
 1. Crear el componente en `features/<modulo>/`.
-2. Registrar la ruta en `*-routing-module.ts`.
+2. Registrar la ruta en `<feature>.routes.ts`.
 3. Agregar la entrada en `menu.json`.
 4. Registrar lazy loading en `app.routes.ts` (si el módulo es nuevo).
 
 ## Patrón de componentes
 
 - **Standalone** — Layout, header, footer, menu, páginas y shared components.
-- **NgModule + lazy loading** — Features como `ComparendoModule` para cargar rutas bajo demanda.
-- **Híbrido** — Los componentes standalone se referencian directamente en rutas hijas del NgModule.
+- **Rutas con lazy loading** — Cada feature expone un `<feature>.routes.ts` (p. ej. `rutasComparendo`) que `app.routes.ts` carga con `loadChildren`; las pantallas sueltas usan `loadComponent`.
+- **Sin NgModules** — Los componentes standalone se referencian directamente en las rutas.
 
 ## Estilos
 

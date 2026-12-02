@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -140,6 +140,47 @@ describe('ListaComparendosComponent', () => {
     await fixture.whenStable();
     expect(componente.mostrarModalObjecion()).toBe(false);
     expect(componente.comparendoParaObjetar()).toBeNull();
+  });
+
+  it('deja de escuchar la consulta al destruirse el componente', () => {
+    const respuesta$ = new Subject<ResponseI>();
+    comparendoFalso.getComparendosPorIdentificacion.mockReturnValue(respuesta$);
+    estado.identificacion = '123456';
+    fixture.detectChanges();
+    expect(respuesta$.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(respuesta$.observed).toBe(false);
+  });
+
+  it('cancela la descarga de un certificado al destruirse el componente', () => {
+    const http = TestBed.inject(HttpTestingController);
+
+    fixture.componentInstance.descargarCertificado(9);
+    const peticion = http.expectOne((req) => req.url.includes('certificadoinscripcionpedagogia/9'));
+    fixture.destroy();
+
+    expect(peticion.cancelled).toBe(true);
+  });
+
+  it('deja terminar la petición del recibo pero no descarga si el componente ya se destruyó', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const crearUrl = vi
+      .fn<(blob: Blob) => string>()
+      .mockReturnValue('blob:http://localhost/temporal');
+    URL.createObjectURL = crearUrl;
+    fixture.componentRef.setInput('identificacion', '123456789');
+
+    fixture.componentInstance.descargarReciboPago(4);
+    const peticion = http.expectOne((req) =>
+      req.url.includes('crearrecibosidcomparendo/4/123456789'),
+    );
+    fixture.destroy();
+
+    expect(peticion.cancelled).toBe(false);
+    peticion.flush(new Blob(['pdf']));
+    expect(crearUrl).not.toHaveBeenCalled();
   });
 
   it('expande y contrae el texto largo sin mutar el conjunto anterior', () => {

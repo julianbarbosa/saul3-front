@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, input, model, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  model,
+  signal,
+  DestroyRef,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CatastroService } from '../../../../core/services/catastro.service';
 import { Select, SelectOption } from '../../select/select';
 
@@ -11,6 +20,7 @@ import { Select, SelectOption } from '../../select/select';
 })
 export class SelectComuna {
   private readonly catastro = inject(CatastroService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly label = input('Comuna');
   readonly placeholder = input('Seleccione una comuna');
@@ -19,13 +29,16 @@ export class SelectComuna {
   comunas = signal<SelectOption[]>([]);
 
   ngOnInit(): void {
-    this.catastro.getComunas().subscribe((lista) => {
-      this.comunas.set(
-        lista.map((c: any) => ({
-          value: String(c.idcomuna),
-          label: c.codigo,
-        })),
-      );
-    });
+    this.catastro
+      .getComunas()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((lista) => {
+        this.comunas.set(
+          lista.map((c: any) => ({
+            value: String(c.idcomuna),
+            label: c.codigo,
+          })),
+        );
+      });
   }
 }

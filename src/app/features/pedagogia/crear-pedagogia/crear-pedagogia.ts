@@ -1,5 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  TemplateRef,
+  viewChild,
+  DestroyRef,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ResponseI } from '../../../core/interfaces/response.interface';
@@ -20,6 +31,7 @@ type Registro = Record<string, unknown>;
 })
 export class CrearPedagogia implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly pedagogiaService = inject(PedagogiaService);
 
   readonly formulario = this.formBuilder.nonNullable.group({
@@ -162,37 +174,41 @@ export class CrearPedagogia implements OnInit {
     this.cargandoComportamientos.set(true);
     this.errorComportamientos.set('');
 
-    this.pedagogiaService.listarComportamientosContrarios().subscribe({
-      next: (respuesta) => {
-        this.cargandoComportamientos.set(false);
-        const resultado = this.extraerComportamientos(respuesta);
-        if (resultado.error) {
-          this.errorComportamientos.set(resultado.error);
+    this.pedagogiaService
+      .listarComportamientosContrarios()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          this.cargandoComportamientos.set(false);
+          const resultado = this.extraerComportamientos(respuesta);
+          if (resultado.error) {
+            this.errorComportamientos.set(resultado.error);
+            this.comportamientos.set([]);
+            return;
+          }
+          this.comportamientos.set(resultado.comportamientos);
+        },
+        error: (error: unknown) => {
+          this.cargandoComportamientos.set(false);
           this.comportamientos.set([]);
-          return;
-        }
-        this.comportamientos.set(resultado.comportamientos);
-      },
-      error: (error: unknown) => {
-        this.cargandoComportamientos.set(false);
-        this.comportamientos.set([]);
-        const httpError = error instanceof HttpErrorResponse ? error : null;
-        const cuerpo = this.aRegistro(httpError?.error);
-        this.errorComportamientos.set(
-          this.textoError(cuerpo?.['message']) ??
-            this.textoError(cuerpo?.['msg']) ??
-            (httpError?.status === 401
-              ? 'No tiene permiso para consultar los comportamientos contrarios.'
-              : 'No fue posible cargar los comportamientos contrarios.'),
-        );
-        console.error('Error al consultar comportamientos contrarios:', error);
-      },
-    });
+          const httpError = error instanceof HttpErrorResponse ? error : null;
+          const cuerpo = this.aRegistro(httpError?.error);
+          this.errorComportamientos.set(
+            this.textoError(cuerpo?.['message']) ??
+              this.textoError(cuerpo?.['msg']) ??
+              (httpError?.status === 401
+                ? 'No tiene permiso para consultar los comportamientos contrarios.'
+                : 'No fue posible cargar los comportamientos contrarios.'),
+          );
+          console.error('Error al consultar comportamientos contrarios:', error);
+        },
+      });
   }
 
-  private extraerComportamientos(
-    respuesta: unknown,
-  ): { comportamientos: ComportamientoContrario[]; error: string | null } {
+  private extraerComportamientos(respuesta: unknown): {
+    comportamientos: ComportamientoContrario[];
+    error: string | null;
+  } {
     const registro = this.aRegistro(respuesta);
     if (registro?.['success'] === false) {
       return {
@@ -221,11 +237,7 @@ export class CrearPedagogia implements OnInit {
       const fila = this.aRegistro(item);
       const id = fila?.['id'];
       const descripcion = fila?.['descripcion'];
-      if (
-        typeof id !== 'number' ||
-        !Number.isSafeInteger(id) ||
-        typeof descripcion !== 'string'
-      ) {
+      if (typeof id !== 'number' || !Number.isSafeInteger(id) || typeof descripcion !== 'string') {
         return {
           comportamientos: [],
           error: 'El servicio devolvió un comportamiento contrario inválido.',
@@ -246,9 +258,7 @@ export class CrearPedagogia implements OnInit {
   }
 
   private aRegistro(valor: unknown): Registro | null {
-    return valor && typeof valor === 'object' && !Array.isArray(valor)
-      ? (valor as Registro)
-      : null;
+    return valor && typeof valor === 'object' && !Array.isArray(valor) ? (valor as Registro) : null;
   }
 
   private textoError(valor: unknown): string | null {

@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  OnInit,
+  signal,
+  DestroyRef,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ResponseI } from '../../../core/interfaces/response.interface';
@@ -21,6 +29,7 @@ type Registro = Record<string, unknown>;
 })
 export class ProgramarPedagogia implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly pedagogiaService = inject(PedagogiaService);
 
   readonly formulario = this.formBuilder.group({
@@ -100,9 +109,7 @@ export class ProgramarPedagogia implements OnInit {
     const valores = this.formulario.getRawValue();
     const duracion = Number(valores.duracion);
     const cupo = valores.cupo;
-    const pedagogia = this.pedagogias().find(
-      (item) => String(item.id) === valores.pedagogiaId,
-    );
+    const pedagogia = this.pedagogias().find((item) => String(item.id) === valores.pedagogiaId);
     const responsable = this.capacitadores().find(
       (item) => String(item.id) === valores.capacitadorId,
     );
@@ -175,38 +182,41 @@ export class ProgramarPedagogia implements OnInit {
   private cargarDatosIniciales(): void {
     this.cargandoInicial.set(true);
     this.errorInicial.set('');
-    this.pedagogiaService.datosInicialesProgramacionPedagogia().subscribe({
-      next: (respuesta) => {
-        this.cargandoInicial.set(false);
-        if (respuesta.success === false) {
+    this.pedagogiaService
+      .datosInicialesProgramacionPedagogia()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          this.cargandoInicial.set(false);
+          if (respuesta.success === false) {
+            this.errorInicial.set(
+              respuesta.msg ?? respuesta.message ?? 'No fue posible cargar el formulario.',
+            );
+            return;
+          }
+          const resultado = this.extraerDatosIniciales(respuesta.data);
+          if (resultado.error) {
+            this.errorInicial.set(resultado.error);
+            return;
+          }
+          this.capacitadores.set(resultado.capacitadores);
+          this.pedagogias.set(resultado.pedagogias);
+          this.fechas.set(resultado.fechas);
+        },
+        error: (error: unknown) => {
+          this.cargandoInicial.set(false);
+          const httpError = error instanceof HttpErrorResponse ? error : null;
+          const cuerpo = this.aRegistro(httpError?.error);
           this.errorInicial.set(
-            respuesta.msg ?? respuesta.message ?? 'No fue posible cargar el formulario.',
+            this.textoError(cuerpo?.['message']) ??
+              this.textoError(cuerpo?.['msg']) ??
+              (httpError?.status === 401
+                ? 'No tiene permiso para programar pedagogías.'
+                : 'No fue posible cargar los datos para programar la pedagogía.'),
           );
-          return;
-        }
-        const resultado = this.extraerDatosIniciales(respuesta.data);
-        if (resultado.error) {
-          this.errorInicial.set(resultado.error);
-          return;
-        }
-        this.capacitadores.set(resultado.capacitadores);
-        this.pedagogias.set(resultado.pedagogias);
-        this.fechas.set(resultado.fechas);
-      },
-      error: (error: unknown) => {
-        this.cargandoInicial.set(false);
-        const httpError = error instanceof HttpErrorResponse ? error : null;
-        const cuerpo = this.aRegistro(httpError?.error);
-        this.errorInicial.set(
-          this.textoError(cuerpo?.['message']) ??
-            this.textoError(cuerpo?.['msg']) ??
-            (httpError?.status === 401
-              ? 'No tiene permiso para programar pedagogías.'
-              : 'No fue posible cargar los datos para programar la pedagogía.'),
-        );
-        console.error('Error al cargar los datos de programación de pedagogía:', error);
-      },
-    });
+          console.error('Error al cargar los datos de programación de pedagogía:', error);
+        },
+      });
   }
 
   private extraerDatosIniciales(data: unknown): {
@@ -224,7 +234,9 @@ export class ProgramarPedagogia implements OnInit {
     const pedagogias = this.extraerPedagogias(registro['pedagogias']);
     const fechas = this.extraerFechas(registro['fechas']);
     if (!capacitadores || !pedagogias || !fechas) {
-      return this.datosInicialesInvalidos('El servicio devolvió catálogos de programación inválidos.');
+      return this.datosInicialesInvalidos(
+        'El servicio devolvió catálogos de programación inválidos.',
+      );
     }
     return { capacitadores, pedagogias, fechas, error: null };
   }
@@ -332,9 +344,7 @@ export class ProgramarPedagogia implements OnInit {
   }
 
   private aRegistro(value: unknown): Registro | null {
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Registro)
-      : null;
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Registro) : null;
   }
 
   private textoError(value: unknown): string | null {

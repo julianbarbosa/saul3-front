@@ -3,11 +3,14 @@ import {
   ChangeDetectorRef,
   Component,
   computed,
+  ElementRef,
   inject,
   OnDestroy,
   OnInit,
   signal,
+  DestroyRef,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
@@ -40,7 +43,7 @@ import { InputText } from '../../../shared/components/input-text/input-text';
 import { MapComponent } from '../../../shared/components/map/map';
 import { Select } from '../../../shared/components/select/select';
 import { Textarea } from '../../../shared/components/textarea/textarea';
-import { SharedModule } from '../../../shared/shared-module';
+import { NgTemplateOutlet } from '@angular/common';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
 import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
@@ -83,7 +86,7 @@ interface BloqueCampos {
 @Component({
   selector: 'app-gestion',
   imports: [
-    SharedModule,
+    NgTemplateOutlet,
     Button,
     CampoImagen,
     FormViewer,
@@ -127,7 +130,13 @@ export class Gestion implements OnInit, OnDestroy {
       { label: 'Estado', value: v.estado, type: 'text', colMd: 12, emptyText: 'Sin estado' },
       { label: 'Visitador', value: v.visitador, type: 'text', colMd: 12, emptyText: 'Sin asignar' },
       { label: 'Revisor', value: v.revisor, type: 'text', colMd: 12, emptyText: 'Sin asignar' },
-      { label: 'Tipo de Visita', value: v.tipoVisita, type: 'text', colMd: 12, emptyText: 'Sin tipo' },
+      {
+        label: 'Tipo de Visita',
+        value: v.tipoVisita,
+        type: 'text',
+        colMd: 12,
+        emptyText: 'Sin tipo',
+      },
     ];
     if (v.radicadoSolicitud) {
       fields.push({
@@ -233,6 +242,8 @@ export class Gestion implements OnInit, OnDestroy {
   };
 
   private readonly visitaService = inject(VisitaService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly visitaLimpiaService = inject(VisitaLimpiaService);
   private readonly formatoTextoService = inject(FormatoTextoService);
   private readonly route = inject(ActivatedRoute);
@@ -269,7 +280,7 @@ export class Gestion implements OnInit, OnDestroy {
     { campo: VisitaCampo; etiqueta: string; ocultarEtiqueta: boolean }
   >();
   private readonly imagenesNoDisponibles = new Set<string>();
-    /** Imágenes guardadas descargadas con token (nombre → URL blob:). */
+  /** Imágenes guardadas descargadas con token (nombre → URL blob:). */
   private readonly imagenesGuardadas = signal(new Map<string, string | null>());
   private readonly descargandoImagenes = new Set<string>();
   private readonly extensionesImagen = ['png', 'jpeg', 'jpg'];
@@ -311,7 +322,10 @@ export class Gestion implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.catastroService.getBarrios().subscribe((lista) => this.barrios.set(lista));
+    this.catastroService
+      .getBarrios()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((lista) => this.barrios.set(lista));
     this.modoObservacion.set(this.route.snapshot?.queryParamMap?.get('accion') === 'observar');
     const id = this.resolverIdVisita();
     if (!Number.isFinite(id) || id <= 0) {
@@ -493,9 +507,10 @@ export class Gestion implements OnInit, OnDestroy {
     const paso = this.pasos()[indice];
     // Después de dibujar: el paso anterior se cerró y cambió la altura de la página.
     setTimeout(() => {
-      document
-        .getElementById(this.idSeccionCategoria(paso.id))
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      this.buscarPorId(this.idSeccionCategoria(paso.id))?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
     });
   }
 
@@ -560,10 +575,16 @@ export class Gestion implements OnInit, OnDestroy {
     return texto.length > 0 && texto !== 'null';
   }
 
+  /** Busca un elemento por `id` solo dentro de este componente, sin recorrer todo el documento. */
+  private buscarPorId(id: string): HTMLElement | null {
+    const idSeguro = id.replace(/["\\]/g, '\\$&');
+    return this.anfitrion.nativeElement.querySelector<HTMLElement>(`[id="${idSeguro}"]`);
+  }
+
   /** Después de dibujar: el paso o la categoría pudo haberse abierto en este mismo clic. */
   private enfocarCampo(campo: VisitaCampo): void {
     setTimeout(() => {
-      const control = document.getElementById(`campo-${campo.id}`);
+      const control = this.buscarPorId(`campo-${campo.id}`);
       control?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       control?.focus({ preventScroll: true });
     });
@@ -598,7 +619,7 @@ export class Gestion implements OnInit, OnDestroy {
       return;
     }
 
-    const seccion = document.getElementById(this.idSeccionCategoria(id));
+    const seccion = this.buscarPorId(this.idSeccionCategoria(id));
     if (seccion instanceof HTMLDetailsElement) {
       seccion.open = true;
     }
@@ -965,23 +986,25 @@ export class Gestion implements OnInit, OnDestroy {
     }
     this.descargandoImagenes.add(nombre);
     // Fuera del pintado actual para no escribir el signal en medio de él (NG0100).
-    queueMicrotask(() => descarga.subscribe({
-      next: (blob) => {
-        if (!this.descargandoImagenes.delete(nombre)) {
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, url));
-      },
-      error: () => {
-        if (!this.descargandoImagenes.delete(nombre)) {
-          return;
-        }
-        this.marcarImagenNoDisponible(codigo);
-        const ruta = this.visitaService.urlDocumento(nombre);
-        this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, ruta));
-      },
-    }));
+    queueMicrotask(() =>
+      descarga.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (blob) => {
+          if (!this.descargandoImagenes.delete(nombre)) {
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, url));
+        },
+        error: () => {
+          if (!this.descargandoImagenes.delete(nombre)) {
+            return;
+          }
+          this.marcarImagenNoDisponible(codigo);
+          const ruta = this.visitaService.urlDocumento(nombre);
+          this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, ruta));
+        },
+      }),
+    );
   }
 
   private liberarImagenesGuardadas(): void {

@@ -1,11 +1,9 @@
-import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 /** Popup reutilizable para mensajes de operación (éxito, error o informativo). */
 @Component({
   selector: 'app-modal-mensaje',
   standalone: true,
-  imports: [CommonModule],
   templateUrl: './modal-mensaje.html',
   styleUrl: './modal-mensaje.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

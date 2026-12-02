@@ -5,9 +5,6 @@ import { Forbidden } from './features/auth/forbidden/forbidden';
 import { Login } from './features/auth/login/login';
 import { Layout } from './features/main/layout/layout';
 import { Main } from './features/main/main/main';
-import { CrearPedagogia } from './features/pedagogia/crear-pedagogia/crear-pedagogia';
-import { ListaProgramacionPedagogia } from './features/pedagogia/lista-programacion-pedagogia/lista-programacion-pedagogia';
-import { ProgramarPedagogia } from './features/pedagogia/programar-pedagogia/programar-pedagogia';
 
 export const routes: Routes = [
   {
@@ -36,24 +33,33 @@ export const routes: Routes = [
       {
         path: 'comparendo',
         loadChildren: () =>
-          import('./features/comparendo/comparendo-module').then((m) => m.ComparendoModule),
+          import('./features/comparendo/comparendo.routes').then((m) => m.rutasComparendo),
       },
       {
         path: 'pedagogia/listar',
-        component: ListaProgramacionPedagogia,
+        loadComponent: () =>
+          import('./features/pedagogia/lista-programacion-pedagogia/lista-programacion-pedagogia').then(
+            (m) => m.ListaProgramacionPedagogia,
+          ),
         title: 'Listar Pedagogía',
       },
       {
         path: 'pedagogia/crear',
-        component: CrearPedagogia,
+        loadComponent: () =>
+          import('./features/pedagogia/crear-pedagogia/crear-pedagogia').then(
+            (m) => m.CrearPedagogia,
+          ),
         title: 'Crear Pedagogía',
       },
       {
         path: 'pedagogia/programar',
-        component: ProgramarPedagogia,
+        loadComponent: () =>
+          import('./features/pedagogia/programar-pedagogia/programar-pedagogia').then(
+            (m) => m.ProgramarPedagogia,
+          ),
         title: 'Programar Pedagogía',
       },
-      
+
       {
         path: '',
         redirectTo: 'comparendo/sincronizar',
@@ -64,8 +70,8 @@ export const routes: Routes = [
   {
     path: 'codigopolicia',
     loadChildren: () =>
-      import('./features/comparendo/gestion-ciudadano/codigo-policia.module').then(
-        (m) => m.CodigoPoliciaModule,
+      import('./features/comparendo/gestion-ciudadano/codigo-policia.routes').then(
+        (m) => m.rutasHijasCodigoPolicia,
       ),
     title: 'Código de Policía - Consulta de comparendos',
   },
@@ -76,9 +82,8 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadChildren: () =>
-          import('./features/visita/visita-module').then((m) => m.VisitaModule),
-      }
+        loadChildren: () => import('./features/visita/visita.routes').then((m) => m.rutasVisita),
+      },
     ],
   },
   {
@@ -89,8 +94,8 @@ export const routes: Routes = [
       {
         path: '',
         loadChildren: () =>
-          import('./features/control-sanciones/control-sanciones-module').then(
-            (m) => m.ControlSancionesModule,
+          import('./features/control-sanciones/control-sanciones.routes').then(
+            (m) => m.rutasControlSanciones,
           ),
       },
     ],
@@ -103,9 +108,7 @@ export const routes: Routes = [
       {
         path: '',
         loadChildren: () =>
-          import('./features/firma-digital/firma-digital-module').then(
-            (m) => m.FirmaDigitalModule,
-          ),
+          import('./features/firma-digital/firma-digital.routes').then((m) => m.rutasFirmaDigital),
       },
     ],
   },

@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { NgbPopover } from '@ng-bootstrap/ng-bootstrap';
 import type { Options as OpcionesPopper } from '@popperjs/core';
 import {
@@ -203,12 +203,15 @@ export class Table implements AfterViewInit, OnDestroy {
   /** Por debajo de este ancho (px) del contenedor, la tabla pasa a tarjetas. */
   private static readonly ANCHO_TARJETAS = 768;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly documento = inject(DOCUMENT);
   private observadorTamano: ResizeObserver | null = null;
   private medicionPendiente: number | null = null;
   defaultFilter: FiltroTabla[] = [];
 
   private readonly textosTypeahead = signal<Record<string, string>>({});
-  private readonly sugerenciasTypeaheadEstado = signal<Record<string, Record<string, unknown>[]>>({});
+  private readonly sugerenciasTypeaheadEstado = signal<Record<string, Record<string, unknown>[]>>(
+    {},
+  );
   private readonly typeaheadAbiertoEstado = signal<Record<string, boolean>>({});
 
   /** Filtros de columna aplicados (campo → valor). Signal: cambian también desde temporizadores. */
@@ -339,7 +342,11 @@ export class Table implements AfterViewInit, OnDestroy {
 
   /** La columna muestra el embudo. */
   tieneFiltro(column: ColumnaTabla): boolean {
-    return this.mostrarIconoFiltro(column) && column.activateFilter !== false && !!this.claveConsulta(column);
+    return (
+      this.mostrarIconoFiltro(column) &&
+      column.activateFilter !== false &&
+      !!this.claveConsulta(column)
+    );
   }
 
   tieneFiltrosEntrada(): boolean {
@@ -352,7 +359,8 @@ export class Table implements AfterViewInit, OnDestroy {
   }
 
   get cantidadFiltrosColumna(): number {
-    return Object.values(this.filtrosColumna()).filter((valor) => String(valor).trim() !== '').length;
+    return Object.values(this.filtrosColumna()).filter((valor) => String(valor).trim() !== '')
+      .length;
   }
 
   esColumnaOrdenada(column: ColumnaTabla): boolean {
@@ -378,7 +386,8 @@ export class Table implements AfterViewInit, OnDestroy {
   /** Al abrir la tarjeta, el cursor queda en su campo. */
   enfocarCampoFiltro(): void {
     setTimeout(() => {
-      document.querySelector<HTMLElement>('.filtro-popover .tarjeta-filtro__campo')?.focus();
+      // El popover se monta en <body> (container="body"): no es hijo de este componente.
+      this.documento.querySelector<HTMLElement>('.filtro-popover .tarjeta-filtro__campo')?.focus();
     });
   }
 
@@ -553,7 +562,10 @@ export class Table implements AfterViewInit, OnDestroy {
   }
 
   typeaheadVisible(filter: FiltroTabla): boolean {
-    return this.typeaheadAbiertoEstado()[filter.campo] === true && this.sugerenciasTypeahead(filter).length > 0;
+    return (
+      this.typeaheadAbiertoEstado()[filter.campo] === true &&
+      this.sugerenciasTypeahead(filter).length > 0
+    );
   }
 
   onTextoTypeahead(filter: FiltroTabla, texto: string): void {
@@ -781,7 +793,9 @@ export class Table implements AfterViewInit, OnDestroy {
   }
 
   onMultiselectColumna(column: ColumnaTabla, event: Event): void {
-    const seleccion = Array.from((event.target as HTMLSelectElement).selectedOptions).map((opcion) => opcion.value);
+    const seleccion = Array.from((event.target as HTMLSelectElement).selectedOptions).map(
+      (opcion) => opcion.value,
+    );
     this.onFiltroColumna(this.claveConsulta(column), seleccion.join(','));
   }
 
@@ -1011,10 +1025,15 @@ export class Table implements AfterViewInit, OnDestroy {
     this.sugerenciasTypeaheadEstado.update((estado) => ({ ...estado, [filter.campo]: lista }));
   }
 
-  private async consultarTypeahead(filter: FiltroTabla, texto: string): Promise<Record<string, unknown>[]> {
+  private async consultarTypeahead(
+    filter: FiltroTabla,
+    texto: string,
+  ): Promise<Record<string, unknown>[]> {
     try {
       const searchFn = this.getTypeaheadSearchFn(filter);
-      const crudo = searchFn ? await this.resolverBusqueda(searchFn(texto)) : this.filtrarOpcionesLocales(filter, texto);
+      const crudo = searchFn
+        ? await this.resolverBusqueda(searchFn(texto))
+        : this.filtrarOpcionesLocales(filter, texto);
       return [...crudo].map((entry) => this.mapTypeaheadOption(entry));
     } catch {
       return [];

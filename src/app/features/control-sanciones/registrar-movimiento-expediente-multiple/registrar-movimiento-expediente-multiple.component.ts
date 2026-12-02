@@ -8,7 +8,9 @@ import {
   signal,
   TemplateRef,
   viewChild,
+  DestroyRef,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ControlSancionesExpedienteService } from '../../../core/services/control-sanciones-expediente.service';
 import {
@@ -18,10 +20,7 @@ import {
 import { PermisosService } from '../../../core/services/permisos.service';
 import { PageHeader } from '../../../shared/components/header/header';
 import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
-import {
-  ColumnaTabla,
-  Table,
-} from '../../../shared/components/table/table';
+import { ColumnaTabla, Table } from '../../../shared/components/table/table';
 import { RegistrarMovimientoExpedienteComponent } from '../registrar-movimiento-expediente/registrar-movimiento-expediente.component';
 import { esRespuestaExitosaSaul2, fechaDesdeLegacy } from '../utils/fecha-saul2.util';
 
@@ -56,8 +55,8 @@ export type ExpedienteFilaVista = ExpedienteListadoItem & {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
-
   readonly api = inject(ControlSancionesExpedienteService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly estados = ESTADOS_EXPEDIENTE;
   readonly permisos = inject(PermisosService);
   readonly tamanosPagina = TAMANOS_PAGINA;
@@ -120,8 +119,7 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
     return this.todasLasFilas().filter((item) => {
       const idOk = !idFiltro || String(item.id).includes(idFiltro);
       const fmtOk = !formatoFiltro || (item.formato ?? '').includes(formatoFiltro);
-      const nomOk =
-        !nombreFiltro || (item.nombre ?? '').toLowerCase().includes(nombreFiltro);
+      const nomOk = !nombreFiltro || (item.nombre ?? '').toLowerCase().includes(nombreFiltro);
       return idOk && fmtOk && nomOk;
     });
   });
@@ -137,7 +135,10 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
 
   ngOnInit(): void {
     this.seleccionarEstado('pendiente');
-    this.api.listarInspecciones().subscribe((filas) => this.inspecciones.set(filas));
+    this.api
+      .listarInspecciones()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((filas) => this.inspecciones.set(filas));
   }
 
   esPendiente(): boolean {
@@ -185,31 +186,30 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
     this.mensaje.set('');
     this.busquedaRealizada.set(false);
     this.idsSeleccionadosKeys.set([]);
-    this.api.listarExpedientesPorEstado(estado, this.inspeccionSeleccionada() ?? '').subscribe({
-      next: (filas) => {
-        this.busquedaRealizada.set(true);
-        this.page.set(1);
-        this.todasLasFilas.set(
-          filas.map((row) => ({
-            ...row,
-            isChecked: false,
-            updatedAtTexto: this.fmt(row.updatedAt),
-          })),
-        );
-        this.cargando.set(false);
-      },
-      error: () => {
-        this.mensaje.set('Error al consultar expedientes.');
-        this.cargando.set(false);
-      },
-    });
+    this.api
+      .listarExpedientesPorEstado(estado, this.inspeccionSeleccionada() ?? '')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (filas) => {
+          this.busquedaRealizada.set(true);
+          this.page.set(1);
+          this.todasLasFilas.set(
+            filas.map((row) => ({
+              ...row,
+              isChecked: false,
+              updatedAtTexto: this.fmt(row.updatedAt),
+            })),
+          );
+          this.cargando.set(false);
+        },
+        error: () => {
+          this.mensaje.set('Error al consultar expedientes.');
+          this.cargando.set(false);
+        },
+      });
   }
 
-  onPaginacion(evento: {
-    filter: Record<string, string>;
-    page: number;
-    pageSize: number;
-  }): void {
+  onPaginacion(evento: { filter: Record<string, string>; page: number; pageSize: number }): void {
     this.filtrosColumna.set(evento.filter ?? {});
     this.page.set(evento.page);
     this.pageSize.set(evento.pageSize);
@@ -254,10 +254,7 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
           this.cargando.set(false);
           const exito = esRespuestaExitosaSaul2(r);
           this.mostrarModalResultadoRegistro(
-            r.msg ??
-              (exito
-                ? 'Se registró el movimiento.'
-                : 'No se pudo registrar el movimiento.'),
+            r.msg ?? (exito ? 'Se registró el movimiento.' : 'No se pudo registrar el movimiento.'),
             exito,
           );
         },

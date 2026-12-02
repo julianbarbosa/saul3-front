@@ -1,9 +1,8 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { Gestion } from './gestion/gestion';
 import { Tarea } from './tarea/tarea';
 
-const routes: Routes = [
+export const rutasVisita: Routes = [
   {
     path: 'gestionar',
     component: Gestion,
@@ -15,9 +14,3 @@ const routes: Routes = [
     title: 'Visitas Pendientes',
   },
 ];
-
-@NgModule({
-  imports: [RouterModule.forChild(routes)],
-  exports: [RouterModule],
-})
-export class VisitaRoutingModule {}

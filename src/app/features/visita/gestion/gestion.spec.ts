@@ -82,6 +82,8 @@ describe('Gestion', () => {
     visitaApi.fallaFormulario = false;
     // El id de la visita ya no va en la URL: el componente lo lee de history.state o de la sesión del tab.
     sessionStorage.setItem(ID_VISITA_GESTION_SESION, '3931');
+    // jsdom no implementa scrollIntoView.
+    Element.prototype.scrollIntoView = vi.fn();
     await TestBed.configureTestingModule({
       imports: [Gestion],
       providers: [
