@@ -69,7 +69,11 @@
 
   <ng-template #celdaEstado let-fila>
     @if (fila.nombreEstado) {
-      <span [class]="estilos.claseEstado(fila.nombreEstado)">{{ fila.nombreEstado }}</span>
+      <app-etiqueta
+        class="tarea-estado"
+        [texto]="fila.nombreEstado"
+        [variante]="estilos.varianteEtiquetaEstado(fila.nombreEstado)"
+      />
     }
   </ng-template>
 
