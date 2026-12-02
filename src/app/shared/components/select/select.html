@@ -4,23 +4,70 @@
   [class.campo--exito]="enExito"
   [class.campo--deshabilitado]="readOnly || disabled"
 >
-  <label class="campo__label" [for]="id">
+  <label class="campo__label" [for]="id" [id]="id + '-label'">
     {{ label }}
     @if (required) {
       <span class="campo__requerido" aria-hidden="true">&nbsp;*</span>
     }
   </label>
 
-  <div class="campo__select">
-    <select
-      class="campo__control"
+  <div
+    class="campo__select"
+    [class.campo__select--abierto]="abierto()"
+    [class.campo__select--deshabilitado]="readOnly || disabled"
+  >
+    <button
+      type="button"
+      class="campo__control campo__disparador"
       [class.campo__control--vacio]="vacio"
       [id]="id"
       [disabled]="readOnly || disabled"
-      [required]="required"
       [attr.aria-required]="required || null"
       [attr.aria-invalid]="enError || null"
       [attr.aria-describedby]="enError ? idError : null"
+      [attr.aria-expanded]="abierto()"
+      aria-haspopup="listbox"
+      [attr.aria-controls]="idLista"
+      (click)="alternarLista()"
+      (keydown)="onDisparadorKeydown($event)"
+      (blur)="onDisparadorBlur()"
+    >
+      <span class="campo__disparador-texto">{{ textoVisible() }}</span>
+    </button>
+    <i
+      class="bi bi-chevron-down campo__flecha"
+      [class.campo__flecha--abierta]="abierto()"
+      aria-hidden="true"
+    ></i>
+
+    @if (abierto() && !readOnly && !disabled) {
+      <ul class="campo__lista" [id]="idLista" role="listbox" [attr.aria-labelledby]="id + '-label'">
+        @for (option of options; track trackOption(option) + '|' + $index) {
+          <li
+            class="campo__opcion"
+            role="option"
+            [class.campo__opcion--seleccionada]="esOpcionSeleccionada(option)"
+            [class.campo__opcion--resaltada]="
+              indiceResaltado() === $index && !esOpcionSeleccionada(option)
+            "
+            [attr.aria-selected]="esOpcionSeleccionada(option)"
+            (mouseenter)="resaltarOpcion($index)"
+            (mousedown)="seleccionarOpcion(option, $event)"
+          >
+            {{ optionLabel(option) }}
+          </li>
+        }
+      </ul>
+    }
+
+    <!-- Compatibilidad con pruebas y lectores que esperan un control nativo. -->
+    <select
+      class="campo__nativo-oculto"
+      tabindex="-1"
+      aria-hidden="true"
+      [disabled]="readOnly || disabled"
+      [required]="required"
+      [value]="valorActual"
       (change)="onChange($event)"
       (blur)="onBlur()"
     >
@@ -33,7 +80,6 @@
         </option>
       }
     </select>
-    <i class="bi bi-chevron-down campo__flecha" aria-hidden="true"></i>
   </div>
 
   @if (enError) {
