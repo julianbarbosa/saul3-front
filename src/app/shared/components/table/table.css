@@ -1,7 +1,7 @@
 /*
  * Tabla de listados según VIS_TABL (KIT UI SAUL3):
  * encabezado azul, tarjeta con bordes redondeados, filas blancas con línea gris
- * y paginador «« Anterior 1 Siguiente »».
+ * y paginador Gov.co (Anterior / números / Siguiente).
  *
  * Responsive: el componente mide si la tabla cabe completa en el espacio que tiene
  * (no según la ventana), así se adapta igual con el menú abierto, con zoom o con más columnas.
@@ -20,7 +20,7 @@
   container-type: inline-size;
   container-name: tabla-ssj;
   min-width: 0;
-  color: var(--ssj-gris-texto, #4b4b4b);
+  color: var(--ssj-gris-texto, #000000);
 }
 
 /* ---------- Filtros superiores ---------- */
@@ -313,36 +313,133 @@ col.table-checkbox-col-width {
   box-shadow: inset 5px 0 0 var(--ssj-amarillo, #fecc2f);
 }
 
-/* ---------- Paginador ---------- */
+/* ---------- Paginador Gov.co ---------- */
 
-.tabla-ssj__paginacion {
+.tabla-ssj__paginacion.pagination-container-govco {
+  margin: 1.5rem 8px 0;
+  line-height: normal;
+}
+
+.tabla-ssj .nav-pagination-govco {
   display: flex;
-  justify-content: center;
-  margin-top: 1.5rem;
+  height: auto;
+  background: transparent;
+  box-shadow: none;
 }
 
-.tabla-ssj__paginacion .pagination {
+.tabla-ssj .pagination-govco {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tabla-ssj .pagination-govco ul {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  --bs-pagination-color: var(--ssj-gris-texto, #4b4b4b);
-  --bs-pagination-bg: #e8ecef;
-  --bs-pagination-border-color: #e1e2e4;
-  --bs-pagination-hover-color: var(--ssj-azul, #0943b5);
-  --bs-pagination-hover-bg: var(--ssj-azul-claro, #b5c7e9);
-  --bs-pagination-hover-border-color: #e1e2e4;
-  --bs-pagination-focus-color: var(--ssj-azul, #0943b5);
-  --bs-pagination-focus-bg: #e8ecef;
-  --bs-pagination-focus-box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
-  --bs-pagination-active-color: #fff;
-  --bs-pagination-active-bg: var(--ssj-azul, #0943b5);
-  --bs-pagination-active-border-color: var(--ssj-azul, #0943b5);
-  --bs-pagination-disabled-color: var(--ssj-gris-borde, #737373);
-  --bs-pagination-disabled-bg: #e8ecef;
-  --bs-pagination-disabled-border-color: #e1e2e4;
+  margin: 0;
+  padding-left: 0;
+  background: #fff;
 }
 
-.tabla-ssj__flecha {
+.tabla-ssj .pagination-govco ul li {
+  list-style: none;
+  line-height: 2.5rem;
+  text-align: center;
+  font-weight: 500;
+  font-family: 'Nunito Sans', sans-serif;
+  font-size: 14px;
+}
+
+.tabla-ssj .btn-paginador-govco {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.tabla-ssj .pagination-govco ul li.page-item-govco {
+  margin: 0 0.5rem;
+}
+
+.tabla-ssj .pagination-govco ul li.number-govco,
+.tabla-ssj .pagination-govco ul li.dots-govco {
+  margin: 0;
+}
+
+.tabla-ssj .pagination-govco ul li.number-govco .btn-paginador-govco,
+.tabla-ssj .pagination-govco ul li.dots-govco span {
+  display: block;
+  height: 2.5rem;
+  width: 2.5rem;
+  font-family: 'Nunito Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 2.5rem;
+  color: #0b457f;
+  text-decoration: none;
+}
+
+.tabla-ssj .pagination-govco ul li.page-item-govco.prev-page-govco .btn-paginador-govco,
+.tabla-ssj .pagination-govco ul li.page-item-govco.next-page-govco .btn-paginador-govco {
+  color: #3366cc;
+  text-decoration: underline;
+}
+
+.tabla-ssj .prev-page-icon-govco,
+.tabla-ssj .next-page-icon-govco {
   display: none;
+  height: 16px;
+  line-height: 1;
+}
+
+.tabla-ssj .pagination-govco ul li.page-item-govco.disabled-govco .btn-paginador-govco {
+  pointer-events: none;
+  color: #bababa;
+  opacity: 1;
+  cursor: default;
+}
+
+.tabla-ssj .pagination-govco ul li.dots-govco {
+  cursor: default;
+}
+
+.tabla-ssj .pagination-govco ul li.active-govco {
+  border-radius: 4px;
+  background: #3366cc;
+}
+
+.tabla-ssj .pagination-govco ul li.active-govco .btn-paginador-govco {
+  color: #fff;
+}
+
+.tabla-ssj .pagination-govco ul li.number-govco:not(.active-govco) .btn-paginador-govco:hover,
+.tabla-ssj .pagination-govco ul li.number-govco:not(.active-govco) .btn-paginador-govco:focus-visible {
+  border-radius: 4px;
+  background: #e6effd;
+  outline: none;
+}
+
+.tabla-ssj .pagination-govco ul li.dots-govco span:hover {
+  color: #0b457f;
+  background: transparent;
+}
+
+.tabla-ssj .pagination-govco ul li.prev-page-govco .btn-paginador-govco:hover,
+.tabla-ssj .pagination-govco ul li.next-page-govco .btn-paginador-govco:hover,
+.tabla-ssj .pagination-govco ul li.prev-page-govco .btn-paginador-govco:focus-visible,
+.tabla-ssj .pagination-govco ul li.next-page-govco .btn-paginador-govco:focus-visible {
+  color: #004884;
+  background: transparent;
+  outline: none;
+}
+
+.tabla-ssj .pagination-govco ul li.number-govco:not(.active-govco) .btn-paginador-govco:focus-visible {
+  border: 1px solid #000;
 }
 
 .tabla-ssj__resumen {
@@ -352,19 +449,20 @@ col.table-checkbox-col-width {
   text-align: center;
 }
 
-/* Contenedor angosto: «‹ ›» en lugar de «Anterior / Siguiente». */
-@container tabla-ssj (max-width: 479.98px) {
-  .tabla-ssj__texto-paginador {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
+@media (max-width: 575px) {
+  .tabla-ssj .pagination-govco ul li.page-item-govco.prev-page-govco .btn-paginador-govco,
+  .tabla-ssj .pagination-govco ul li.page-item-govco.next-page-govco .btn-paginador-govco {
+    text-decoration: none;
   }
 
-  .tabla-ssj__flecha {
+  .tabla-ssj .prev-page-icon-govco,
+  .tabla-ssj .next-page-icon-govco {
     display: inline;
+  }
+
+  .tabla-ssj .prev-page-text-govco,
+  .tabla-ssj .next-page-text-govco {
+    display: none;
   }
 }
 

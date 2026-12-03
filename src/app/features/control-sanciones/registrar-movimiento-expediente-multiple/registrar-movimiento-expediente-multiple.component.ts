@@ -16,6 +16,8 @@ import {
   InspeccionItem,
 } from '../../../core/interfaces/control-sanciones-expediente.interface';
 import { PermisosService } from '../../../core/services/permisos.service';
+import { Buscador, BuscadorSugerencia } from '../../../shared/components/buscador/buscador';
+import { Button } from '../../../shared/components/button/button';
 import { PageHeader } from '../../../shared/components/header/header';
 import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import {
@@ -47,6 +49,8 @@ export type ExpedienteFilaVista = ExpedienteListadoItem & {
     CommonModule,
     FormsModule,
     PageHeader,
+    Buscador,
+    Button,
     ModalMensajeComponent,
     Table,
     RegistrarMovimientoExpedienteComponent,
@@ -66,6 +70,7 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   private readonly estadoActivo = signal<string | undefined>(undefined);
   private readonly todasLasFilas = signal<ExpedienteFilaVista[]>([]);
   inspecciones: InspeccionItem[] = [];
+  readonly terminoBuscadorInspeccion = signal('');
   private readonly filtrosColumna = signal<Record<string, string>>({});
   idsSeleccionadosKeys: string[] = [];
   page = 1;
@@ -133,6 +138,17 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
 
   readonly cantidadCheckeado = computed(() => this.idsSeleccionadosKeys.length);
 
+  readonly sugerenciasInspeccion = computed<BuscadorSugerencia[]>(() => {
+    const termino = this.terminoBuscadorInspeccion().trim().toLowerCase();
+    if (!termino) {
+      return [];
+    }
+    return this.inspecciones
+      .filter((ins) => ins.nombre.toLowerCase().includes(termino))
+      .slice(0, 10)
+      .map((ins) => ({ id: String(ins.id), destacado: ins.nombre }));
+  });
+
   ngOnInit(): void {
     this.seleccionarEstado('pendiente');
     this.api.listarInspecciones().subscribe((filas) => {
@@ -179,9 +195,50 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
     this.page = 1;
     this.busquedaRealizada = false;
     this.mensaje = '';
+    this.terminoBuscadorInspeccion.set('');
     if (!this.requiereInspeccion()) {
       this.buscar();
     }
+  }
+
+  onTerminoInspeccionChange(termino: string): void {
+    this.terminoBuscadorInspeccion.set(termino);
+  }
+
+  onSugerenciaInspeccion(sugerencia: BuscadorSugerencia): void {
+    const id = Number(sugerencia.id);
+    if (Number.isNaN(id)) {
+      return;
+    }
+    this.busqueda.inspeccion = id;
+    this.terminoBuscadorInspeccion.set(sugerencia.destacado);
+    this.buscar();
+  }
+
+  onBuscarInspeccion(termino: string): void {
+    if (!this.busqueda.estado || this.cargando) {
+      return;
+    }
+    const texto = termino.trim().toLowerCase();
+    if (!texto) {
+      this.mensaje = 'Escriba el nombre de la inspección para buscar.';
+      return;
+    }
+    const exacta = this.inspecciones.find((ins) => ins.nombre.toLowerCase() === texto);
+    const parcial =
+      exacta ?? this.inspecciones.find((ins) => ins.nombre.toLowerCase().includes(texto));
+    if (!parcial) {
+      this.mensaje = 'No se encontró la inspección indicada.';
+      return;
+    }
+    this.busqueda.inspeccion = parcial.id;
+    this.terminoBuscadorInspeccion.set(parcial.nombre);
+    this.buscar();
+  }
+
+  limpiarBuscadorInspeccion(): void {
+    this.terminoBuscadorInspeccion.set('');
+    this.busqueda.inspeccion = null;
   }
 
   private requiereInspeccionPara(estado: string): boolean {
@@ -306,6 +363,7 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   limpiar(): void {
     this.todasLasFilas.set([]);
     this.busqueda = {};
+    this.terminoBuscadorInspeccion.set('');
     this.estadoActivo.set(undefined);
     this.filtrosColumna.set({});
     this.idsSeleccionadosKeys = [];
