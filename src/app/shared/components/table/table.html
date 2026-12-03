@@ -299,69 +299,79 @@
       </div>
 
       @if (data?.length && mostrarPaginacion) {
-        <nav class="tabla-ssj__paginacion" aria-label="Paginación">
-          <ul class="pagination mb-0">
-            <li class="page-item" [class.disabled]="page === 1">
-              <button
-                type="button"
-                class="page-link"
-                [disabled]="page === 1"
-                (click)="cambiarPagina(1)"
-                aria-label="Primera página"
-              >
-                ««
-              </button>
-            </li>
-            <li class="page-item" [class.disabled]="page === 1">
-              <button
-                type="button"
-                class="page-link"
-                [disabled]="page === 1"
-                (click)="onPaginaAnterior()"
-                aria-label="Página anterior"
-              >
-                <span aria-hidden="true" class="tabla-ssj__flecha">‹</span
-                ><span class="tabla-ssj__texto-paginador">Anterior</span>
-              </button>
-            </li>
-            @for (p of paginas; track p) {
-              <li class="page-item" [class.active]="p === page">
-                <button
-                  type="button"
-                  class="page-link"
-                  [attr.aria-current]="p === page ? 'page' : null"
-                  [attr.aria-label]="'Página ' + p"
-                  (click)="cambiarPagina(p)"
-                >
-                  {{ p }}
-                </button>
-              </li>
-            }
-            <li class="page-item" [class.disabled]="page === totalPaginas">
-              <button
-                type="button"
-                class="page-link"
-                [disabled]="page === totalPaginas"
-                (click)="onPaginaSiguiente()"
-                aria-label="Página siguiente"
-              >
-                <span class="tabla-ssj__texto-paginador">Siguiente</span
-                ><span aria-hidden="true" class="tabla-ssj__flecha">›</span>
-              </button>
-            </li>
-            <li class="page-item" [class.disabled]="page === totalPaginas">
-              <button
-                type="button"
-                class="page-link"
-                [disabled]="page === totalPaginas"
-                (click)="cambiarPagina(totalPaginas)"
-                aria-label="Última página"
-              >
-                »»
-              </button>
-            </li>
-          </ul>
-        </nav>
+        <div class="pagination-container-govco tabla-ssj__paginacion">
+          <nav class="nav-pagination-govco" aria-label="Paginación">
+            <div class="pagination-govco">
+              <ul>
+                @for (item of itemsPaginador; track trackItemPaginador(item, $index)) {
+                  @switch (item.tipo) {
+                    @case ('prev') {
+                      <li
+                        class="page-item-govco prev-page-govco"
+                        [class.disabled-govco]="item.deshabilitado"
+                        [class.no]="!item.deshabilitado"
+                      >
+                        <button
+                          type="button"
+                          class="btn-paginador-govco"
+                          [disabled]="item.deshabilitado"
+                          aria-label="Página anterior"
+                          (click)="onPaginaAnterior()"
+                        >
+                          <span class="prev-page-icon-govco" aria-hidden="true"
+                            ><i class="bi bi-chevron-left"></i
+                          ></span>
+                          <span class="prev-page-text-govco">Anterior</span>
+                        </button>
+                      </li>
+                    }
+                    @case ('next') {
+                      <li
+                        class="page-item-govco next-page-govco"
+                        [class.disabled-govco]="item.deshabilitado"
+                      >
+                        <button
+                          type="button"
+                          class="btn-paginador-govco"
+                          [disabled]="item.deshabilitado"
+                          aria-label="Página siguiente"
+                          (click)="onPaginaSiguiente()"
+                        >
+                          <span class="next-page-icon-govco" aria-hidden="true"
+                            ><i class="bi bi-chevron-right"></i
+                          ></span>
+                          <span class="next-page-text-govco">Siguiente</span>
+                        </button>
+                      </li>
+                    }
+                    @case ('puntos') {
+                      <li class="page-item-govco dots-govco" aria-hidden="true">
+                        <span>...</span>
+                      </li>
+                    }
+                    @case ('numero') {
+                      <li
+                        class="page-item-govco number-govco"
+                        [class.active-govco]="item.activo"
+                        [class.no]="!item.activo"
+                      >
+                        <button
+                          type="button"
+                          class="btn-paginador-govco"
+                          [attr.aria-current]="item.activo ? 'page' : null"
+                          [attr.aria-label]="'Página ' + item.valor"
+                          (click)="cambiarPagina(item.valor)"
+                        >
+                          {{ item.valor }}
+                        </button>
+                      </li>
+                    }
+                  }
+                }
+              </ul>
+            </div>
+          </nav>
+        </div>
         <p class="tabla-ssj__resumen">
           Página {{ page }} de {{ totalPaginas }} · Mostrando {{ data!.length }} de {{ total }}
           {{ textoRegistros }}.
