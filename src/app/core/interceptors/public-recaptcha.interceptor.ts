@@ -1,6 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, from, switchMap } from 'rxjs';
+import { catchError, from, of, switchMap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { RECAPTCHA_TOKEN_HEADER } from '../constants/recaptcha.constants';
@@ -47,15 +47,11 @@ export const publicRecaptchaInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (environment.RECAPTCHA_ENABLED) {
     return from(v3.execute(environment.RECAPTCHA_ACTION)).pipe(
-      switchMap((token) => enviarConToken(token)),
       catchError((err) => {
         console.error('No se pudo obtener token reCAPTCHA:', err);
-        const guardado = tokens.getToken();
-        if (guardado) {
-          return enviarConToken(guardado);
-        }
-        return next(req);
+        return of(tokens.getToken());
       }),
+      switchMap((token) => (token ? enviarConToken(token) : next(req))),
     );
   }
 

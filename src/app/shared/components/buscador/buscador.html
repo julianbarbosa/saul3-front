@@ -1,0 +1,68 @@
+<div class="search-govco">
+  <div
+    class="bar-search-govco"
+    [class.active]="activo()"
+    [class.exist-content]="conContenido()"
+    [class.disabled]="disabled"
+  >
+    <input
+      #inputBusqueda
+      type="text"
+      class="input-search-govco"
+      [class.noActive]="noActive"
+      [id]="id"
+      [placeholder]="placeholder"
+      [attr.aria-label]="ariaLabel"
+      [disabled]="disabled"
+      [value]="value"
+      autocomplete="off"
+      (input)="onInput($event)"
+      (focus)="onFocus()"
+      (blur)="onBlurInput()"
+      (keydown)="onKeydownInput($event)"
+    />
+    <button
+      type="button"
+      class="icon-search-govco icon-close-search-govco"
+      aria-label="Limpiar"
+      [disabled]="disabled"
+      (click)="limpiarBusqueda()"
+      (blur)="onBlurLimpiar()"
+    >
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="icon-search-govco search-icon-search-govco"
+      aria-label="Buscar"
+      [disabled]="disabled"
+      (click)="clicIconoBuscar()"
+    >
+      <i class="bi bi-search" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  @if (mostrarSugerencias) {
+    <div class="container-options-search-govco" role="presentation">
+      <div class="options-search-govco">
+        <ul role="listbox" [attr.aria-labelledby]="id">
+          @for (sugerencia of sugerencias; track trackSugerencia(sugerencia, $index)) {
+            <li role="presentation">
+              <button
+                type="button"
+                class="options-search-govco__enlace"
+                role="option"
+                (click)="seleccionarSugerencia(sugerencia, $event)"
+                (keydown)="onKeydownSugerencia($event, $index)"
+                (blur)="onBlurSugerencia()"
+              >
+                {{ textoSugerencia }}
+                <strong>{{ sugerencia.destacado }}</strong>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+</div>

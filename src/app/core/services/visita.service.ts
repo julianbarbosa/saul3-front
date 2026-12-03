@@ -15,6 +15,7 @@ import {
   VisitaListadoConsulta,
   VisitaDuplicada,
   VisitaListadoRespuesta,
+  ReporteSolicitudesVisitaRespuesta,
 } from '../interfaces/visita.interface';
 import { EstilosVisitaService } from './estilos-visita.service';
 import { serializarValorVisita } from './visita-limpia.service';
@@ -163,6 +164,21 @@ export class VisitaService {
         { direccion, npn: npn || null, idVisitaExcluir },
       )
       .pipe(map((respuesta) => respuesta.data ?? []));
+  }
+
+  /**
+   * GET `/visita/reporte-solicitudes`: solicitudes pendientes por asignar entre dos fechas (YYYY-MM-DD).
+   * Ambas fechas son inclusivas; el backend valida el rango.
+   */
+  consultarReporteSolicitudes(
+    fechaInicial: string,
+    fechaFinal: string,
+  ): Observable<ReporteSolicitudesVisitaRespuesta> {
+    const params = new HttpParams().set('fechaInicial', fechaInicial).set('fechaFinal', fechaFinal);
+    return this.http.get<ReporteSolicitudesVisitaRespuesta>(
+      `${this.baseUrl}/visita/reporte-solicitudes`,
+      { params },
+    );
   }
 
   editarRadicado(idVisita: number, radicado: string): Observable<VisitaAccionRespuesta> {

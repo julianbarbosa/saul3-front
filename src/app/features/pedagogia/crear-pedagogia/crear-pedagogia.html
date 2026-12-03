@@ -1,96 +1,62 @@
 <section class="container py-4" aria-labelledby="crear-pedagogia-titulo">
-  <header class="d-flex align-items-center gap-3 border-bottom pb-3 mb-4">
-    <i class="bi bi-mortarboard fs-5 text-primary" aria-hidden="true"></i>
-    <h1 id="crear-pedagogia-titulo" class="h4 mb-0">Crear Pedagogías</h1>
-  </header>
+  <app-page-header titulo="Crear Pedagogía" icono="mortarboard" tituloId="crear-pedagogia-titulo" />
 
   <div class="card border shadow-sm">
     <div class="card-body p-3 p-md-4">
-      @if (resultado(); as estado) {
-        <div
-          class="alert"
-          [class.alert-success]="estado.tipo === 'exito'"
-          [class.alert-danger]="estado.tipo === 'error'"
-          role="status"
-          aria-live="polite"
-        >
-          {{ estado.mensaje }}
-        </div>
-      }
-
       <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
         <div class="mb-3">
-          <label for="pedagogia-nombre" class="form-label">
-            Nombre <span class="text-danger" aria-hidden="true">*</span>
-          </label>
-          <input
+          <app-input-text
             id="pedagogia-nombre"
-            class="form-control"
-            [class.is-invalid]="formularioEnviado() && formulario.controls.nombre.invalid"
-            formControlName="nombre"
+            [attr.id]="null"
             type="text"
+            label="Nombre"
+            [value]="formulario.controls.nombre.value"
             placeholder="Nombre de la Pedagogía."
             autocomplete="off"
-            required
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Ingrese el nombre de la pedagogía."
+            (valueChange)="actualizarNombre($event)"
+            (blurred)="formulario.controls.nombre.markAsTouched()"
           />
-          @if (formularioEnviado() && formulario.controls.nombre.invalid) {
-            <div class="invalid-feedback">Ingrese el nombre de la pedagogía.</div>
-          }
         </div>
 
         <div class="mb-3">
-          <label for="pedagogia-descripcion" class="form-label">
-            Descripción <span class="text-danger" aria-hidden="true">*</span>
-          </label>
-          <textarea
+          <app-textarea
             id="pedagogia-descripcion"
-            class="form-control"
-            [class.is-invalid]="formularioEnviado() && formulario.controls.descripcion.invalid"
-            formControlName="descripcion"
-            rows="4"
+            [attr.id]="null"
+            label="Descripción"
+            [value]="formulario.controls.descripcion.value"
             placeholder="Ingrese la descripción de la pedagogía."
-            autocomplete="off"
-            required
-          ></textarea>
-          @if (formularioEnviado() && formulario.controls.descripcion.invalid) {
-            <div class="invalid-feedback">Ingrese la descripción de la pedagogía.</div>
-          }
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Ingrese la descripción de la pedagogía."
+            (valueChange)="actualizarDescripcion($event)"
+            (blurred)="formulario.controls.descripcion.markAsTouched()"
+          />
         </div>
 
         <div class="mb-4">
-          <label for="pedagogia-tipo" class="form-label">
-            Tipo <span class="text-danger" aria-hidden="true">*</span>
-          </label>
-          <select
+          <app-select
             id="pedagogia-tipo"
-            class="form-select"
-            [class.is-invalid]="formularioEnviado() && formulario.controls.tipo.invalid"
-            formControlName="tipo"
-            required
-          >
-            <option value="">-- Seleccione --</option>
-            @for (tipo of tipos; track tipo) {
-              <option [value]="tipo">{{ tipo }}</option>
-            }
-          </select>
-          @if (formularioEnviado() && formulario.controls.tipo.invalid) {
-            <div class="invalid-feedback">Seleccione el tipo de pedagogía.</div>
-          }
+            [attr.id]="null"
+            label="Tipo"
+            [options]="tipos"
+            [value]="formulario.controls.tipo.value"
+            placeholder="Seleccione el tipo de pedagogía"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Seleccione el tipo de pedagogía."
+            (valueChange)="actualizarTipo($event)"
+          />
         </div>
 
         <section aria-labelledby="comportamientos-titulo">
           <h2 id="comportamientos-titulo" class="h6 mb-2">Comportamientos contrarios</h2>
-          <div class="mb-3">
-            <label for="buscar-comportamiento" class="form-label">Filtrar comportamientos</label>
-            <input
-              id="buscar-comportamiento"
-              class="form-control"
-              type="search"
-              placeholder="Escriba una palabra clave"
-              [value]="busqueda()"
-              (input)="onBusqueda($event)"
-            />
-          </div>
+          <app-etiqueta
+            [texto]="'Comportamientos seleccionados: ' + totalSeleccionados()"
+            class="d-inline-block mb-3"
+          />
 
           @if (errorComportamientos()) {
             <div class="alert alert-danger" role="alert">{{ errorComportamientos() }}</div>
@@ -119,14 +85,12 @@
         </section>
 
         <footer class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-4">
-          <button type="submit" class="btn btn-primary" [disabled]="guardando()">
-            @if (guardando()) {
-              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-              Guardando…
-            } @else {
-              Crear Pedagogía
-            }
-          </button>
+          <app-button
+            [label]="guardando() ? 'Guardando…' : 'Crear Pedagogía'"
+            type="submit"
+            [relleno]="true"
+            [disabled]="guardando()"
+          />
           <a
             class="btn btn-link"
             [routerLink]="['/gestion-acceso-justicia', 'pedagogia', 'listar']"
@@ -138,6 +102,16 @@
     </div>
   </div>
 </section>
+
+<app-modal-mensaje
+  [visible]="resultado() !== null"
+  [titulo]="
+    resultado()?.tipo === 'exito' ? 'Operación exitosa' : 'No fue posible completar la operación'
+  "
+  [mensaje]="resultado()?.mensaje ?? ''"
+  [variante]="resultado()?.tipo ?? 'info'"
+  (cerrar)="cerrarResultado()"
+/>
 
 <ng-template #celdaSeleccion let-comportamiento>
   <input

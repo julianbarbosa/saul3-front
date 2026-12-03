@@ -3,6 +3,8 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 
+import type { EtiquetaVariante } from '../../shared/components/etiqueta/etiqueta';
+
 /**
  * Estilos de la Guía de estilos y del Grupo 34 (componentes de formulario).
  * Es la única fuente de colores, fuente y títulos para las pantallas de Visitas:
@@ -78,6 +80,14 @@ export const TITULOS_SSJ: Readonly<Record<NivelTitulo, EstiloTitulo>> = {
 
 /** Tonos de la etiqueta de estado (VIS_TABL). */
 export type TonoEstado = 'aviso' | 'exito' | 'info' | 'peligro' | 'neutro';
+
+const VARIANTE_ETIQUETA_POR_TONO: Readonly<Record<TonoEstado, EtiquetaVariante>> = {
+  aviso: 'pendiente',
+  exito: 'completado',
+  peligro: 'error',
+  info: 'informativa',
+  neutro: 'informativa',
+};
 
 /**
  * Colores de cada etiqueta. Los fondos son los de VIS_TABL; el texto de «aviso» y «éxito»
@@ -269,6 +279,11 @@ export class EstilosVisitaService {
   /** Clases de la etiqueta de un estado de visita. Ej.: `<span [class]="estilos.claseEstado(fila.nombreEstado)">`. */
   claseEstado(estado: string | null | undefined): string {
     return `ssj-estado ssj-estado--${tonoEstadoVisita(estado)}`;
+  }
+
+  /** Variante Gov.co de `app-etiqueta` según el nombre de estado de visita. */
+  varianteEtiquetaEstado(estado: string | null | undefined): EtiquetaVariante {
+    return VARIANTE_ETIQUETA_POR_TONO[tonoEstadoVisita(estado)];
   }
 
   /**

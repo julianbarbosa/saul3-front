@@ -32,25 +32,23 @@
   </ul>
 
   @if (requiereInspeccion()) {
-    <div class="row g-2 align-items-end mb-3">
-      <div class="col-md-5">
-        <label class="form-label" for="inspeccion">Inspección</label>
-        <select id="inspeccion" class="form-select" [(ngModel)]="busqueda.inspeccion">
-          <option [ngValue]="null">Seleccione…</option>
-          @for (ins of inspecciones; track ins.id) {
-            <option [ngValue]="ins.id">{{ ins.nombre }}</option>
-          }
-        </select>
-      </div>
-      <div class="col-md-2">
-        <button
-          type="button"
-          class="btn btn-success w-100"
-          (click)="buscar()"
+    <div class="row g-2 mb-3">
+      <div class="col-md-8 col-lg-6">
+        <label class="form-label" for="inspeccion-buscador">Inspección</label>
+        <app-buscador
+          id="inspeccion-buscador"
+          placeholder="Buscar inspección"
+          ariaLabel="Buscar inspección"
+          textoSugerencia="Inspección"
           [disabled]="cargando || !busqueda.estado"
-        >
-          Buscar
-        </button>
+          [limpiarAlSeleccionar]="false"
+          [sugerencias]="sugerenciasInspeccion()"
+          [value]="terminoBuscadorInspeccion()"
+          (valueChange)="onTerminoInspeccionChange($event)"
+          (sugerenciaSeleccionada)="onSugerenciaInspeccion($event)"
+          (buscar)="onBuscarInspeccion($event)"
+          (limpiar)="limpiarBuscadorInspeccion()"
+        />
       </div>
     </div>
   }
@@ -81,28 +79,40 @@
       <p class="mt-2">Cantidad seleccionados: {{ cantidadCheckeado() }}</p>
     }
 
-    <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
+    <div class="d-flex flex-wrap gap-2 justify-content-end align-items-center mt-3 acciones-expediente-multiple">
       @if (permisos.tiene('controlsanciones_movimiento_expediente_tesoreria') && busqueda.estado === 'aprobada') {
-        <button type="button" class="btn btn-primary" (click)="registrarMovimiento('enviadotesoreria')">
-          Enviar a tesorería
-        </button>
+        <app-button
+          label="Enviar a tesorería"
+          [relleno]="true"
+          [disabled]="cargando"
+          (clicked)="registrarMovimiento('enviadotesoreria')"
+        />
       }
       @if (permisos.tiene('controlsanciones_movimiento_expediente_inspeccion') && busqueda.estado === 'rechazado') {
-        <button type="button" class="btn btn-primary" (click)="registrarMovimiento('devuelto')">
-          Devolver a inspección
-        </button>
+        <app-button
+          label="Devolver a inspección"
+          [relleno]="true"
+          [disabled]="cargando"
+          (clicked)="registrarMovimiento('devuelto')"
+        />
       }
       @if (permisos.tiene('tesoreria_cargar_expediente') && busqueda.estado === 'devueltoportesoreria') {
-        <button type="button" class="btn btn-primary" (click)="registrarMovimiento('cerrado')">
-          Devolver a control sanciones
-        </button>
+        <app-button
+          label="Devolver a control sanciones"
+          [relleno]="true"
+          [disabled]="cargando"
+          (clicked)="registrarMovimiento('cerrado')"
+        />
       }
       @if (permisos.tiene('controlsanciones_cerrar_expediente') && busqueda.estado === 'enviadotesoreria') {
-        <button type="button" class="btn btn-primary" (click)="registrarMovimiento('cerrado')">
-          Envío custodia
-        </button>
+        <app-button
+          label="Envío custodia"
+          [relleno]="true"
+          [disabled]="cargando"
+          (clicked)="registrarMovimiento('cerrado')"
+        />
       }
-      <button type="button" class="btn btn-outline-secondary" (click)="limpiar()">Limpiar</button>
+      <app-button label="Limpiar" [disabled]="cargando" (clicked)="limpiar()" />
     </div>
   }
 </div>

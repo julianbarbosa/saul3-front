@@ -1,20 +1,9 @@
 <section class="container py-4" aria-labelledby="programar-pedagogia-titulo">
-  <header class="d-flex align-items-center gap-3 border-bottom pb-3 mb-4">
-    <i class="bi bi-mortarboard fs-5 text-primary" aria-hidden="true"></i>
-    <h1 id="programar-pedagogia-titulo" class="h4 mb-0">Programar Pedagogía</h1>
-  </header>
-
-  @if (resultado(); as estado) {
-    <div
-      class="alert"
-      [class.alert-success]="estado.tipo === 'exito'"
-      [class.alert-danger]="estado.tipo === 'error'"
-      role="status"
-      aria-live="polite"
-    >
-      {{ estado.mensaje }}
-    </div>
-  }
+  <app-page-header
+    titulo="Programar Pedagogía"
+    icono="mortarboard"
+    tituloId="programar-pedagogia-titulo"
+  />
 
   @if (cargandoInicial()) {
     <div class="text-center py-5 text-muted" role="status" aria-live="polite">
@@ -29,179 +18,144 @@
         <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
           <div class="row g-3">
             <div class="col-md-4">
-              <label for="duracion-pedagogia" class="form-label">
-                Duración (minutos) <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <select
+              <app-select
                 id="duracion-pedagogia"
-                class="form-select"
-                [class.is-invalid]="formularioEnviado() && formulario.controls.duracion.invalid"
-                formControlName="duracion"
-                (change)="consultarHorarios()"
-                required
-              >
-                <option value="">-- Seleccione --</option>
-                @for (duracion of duraciones; track duracion) {
-                  <option [value]="duracion">{{ duracion }}</option>
-                }
-              </select>
-              @if (formularioEnviado() && formulario.controls.duracion.invalid) {
-                <div class="invalid-feedback">Seleccione la duración.</div>
-              }
-            </div>
-
-            <div class="col-md-4">
-              <label for="fecha-pedagogia" class="form-label">
-                Fecha <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="fecha-pedagogia"
-                class="form-select"
-                [class.is-invalid]="formularioEnviado() && formulario.controls.fecha.invalid"
-                formControlName="fecha"
-                (change)="consultarHorarios()"
-                required
-              >
-                <option value="">-- Seleccione --</option>
-                @for (fecha of fechas(); track fecha.fecha) {
-                  <option [value]="fecha.fecha">{{ fecha.fecha }}</option>
-                }
-              </select>
-              @if (formularioEnviado() && formulario.controls.fecha.invalid) {
-                <div class="invalid-feedback">Seleccione la fecha.</div>
-              }
-            </div>
-
-            <div class="col-md-4">
-              <label for="hora-pedagogia" class="form-label">
-                Hora <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="hora-pedagogia"
-                class="form-select"
-                [class.is-invalid]="formularioEnviado() && formulario.controls.hora.invalid"
-                formControlName="hora"
-                required
-              >
-                <option value="">-- Seleccione --</option>
-                @for (hora of horasDisponibles(); track hora) {
-                  <option [value]="hora">{{ hora }}</option>
-                }
-              </select>
-              @if (formularioEnviado() && formulario.controls.hora.invalid) {
-                <div class="invalid-feedback">Seleccione la hora.</div>
-              }
-            </div>
-
-            <div class="col-md-6">
-              <label for="pedagogia-seleccionada" class="form-label">
-                Pedagogía <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="pedagogia-seleccionada"
-                class="form-select"
-                [class.is-invalid]="formularioEnviado() && formulario.controls.pedagogiaId.invalid"
-                formControlName="pedagogiaId"
-                required
-              >
-                <option value="">-- Seleccione --</option>
-                @for (pedagogia of pedagogias(); track pedagogia.id) {
-                  <option [value]="pedagogia.id">{{ pedagogia.nombre }}</option>
-                }
-              </select>
-              @if (formularioEnviado() && formulario.controls.pedagogiaId.invalid) {
-                <div class="invalid-feedback">Seleccione la pedagogía.</div>
-              }
-            </div>
-
-            <div class="col-md-6">
-              <label for="cupo-pedagogia" class="form-label">
-                Cupo <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <input
-                id="cupo-pedagogia"
-                type="number"
-                min="0"
-                max="100"
-                step="1"
-                class="form-control"
-                [class.is-invalid]="formularioEnviado() && formulario.controls.cupo.invalid"
-                formControlName="cupo"
-                required
+                [attr.id]="null"
+                label="Duración (minutos)"
+                [options]="opcionesDuracion"
+                [value]="formulario.controls.duracion.value"
+                placeholder="Seleccione la duración"
+                [required]="true"
+                [validar]="formularioEnviado()"
+                mensajeError="Seleccione la duración."
+                (valueChange)="actualizarDuracion($event)"
               />
-              @if (formularioEnviado() && formulario.controls.cupo.invalid) {
-                <div class="invalid-feedback">Ingrese un cupo entre 0 y 100.</div>
+            </div>
+
+            <div class="col-md-4">
+              <app-select
+                id="fecha-pedagogia"
+                [attr.id]="null"
+                label="Fecha"
+                [options]="opcionesFecha()"
+                [value]="formulario.controls.fecha.value"
+                placeholder="Seleccione la fecha"
+                [required]="true"
+                [validar]="formularioEnviado()"
+                mensajeError="Seleccione la fecha."
+                (valueChange)="actualizarFecha($event)"
+              />
+            </div>
+
+            <div class="col-md-4">
+              <app-select
+                id="hora-pedagogia"
+                [attr.id]="null"
+                label="Hora"
+                [options]="horasDisponibles()"
+                [value]="formulario.controls.hora.value"
+                placeholder="Seleccione la hora"
+                [required]="true"
+                [validar]="formularioEnviado()"
+                mensajeError="Seleccione la hora."
+                (valueChange)="actualizarHora($event)"
+              />
+              @if (horasDisponibles().length > 0) {
+                <app-etiqueta
+                  [texto]="horasDisponibles().length + ' horarios disponibles'"
+                  class="mt-2"
+                />
               }
             </div>
 
             <div class="col-md-6">
-              <label for="capacitador-pedagogia" class="form-label">
-                Capacitador <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <select
+              <app-select
+                id="pedagogia-seleccionada"
+                [attr.id]="null"
+                label="Pedagogía"
+                [options]="opcionesPedagogia()"
+                [value]="formulario.controls.pedagogiaId.value"
+                placeholder="Seleccione la pedagogía"
+                [required]="true"
+                [validar]="formularioEnviado()"
+                mensajeError="Seleccione la pedagogía."
+                (valueChange)="actualizarPedagogia($event)"
+              />
+            </div>
+
+            <div class="col-md-6">
+              <app-input-text
+                id="cupo-pedagogia"
+                [attr.id]="null"
+                type="number"
+                label="Cupo"
+                [value]="
+                  formulario.controls.cupo.value === null
+                    ? ''
+                    : formulario.controls.cupo.value.toString()
+                "
+                min="0"
+                max="50"
+                step="1"
+                [required]="true"
+                [validar]="formularioEnviado()"
+                [invalidoExterno]="formularioEnviado() && formulario.controls.cupo.invalid"
+                mensajeError="Ingrese un cupo entero entre 0 y 50."
+                (valueChange)="actualizarCupo($event)"
+              />
+            </div>
+
+            <div class="col-md-6">
+              <app-select
                 id="capacitador-pedagogia"
-                class="form-select"
-                [class.is-invalid]="formularioEnviado() && formulario.controls.capacitadorId.invalid"
-                formControlName="capacitadorId"
-                (change)="actualizarLugar()"
-                required
-              >
-                <option value="">-- Seleccione --</option>
-                @for (capacitador of capacitadores(); track capacitador.id) {
-                  <option [value]="capacitador.id">{{ capacitador.nombre }}</option>
-                }
-              </select>
-              @if (formularioEnviado() && formulario.controls.capacitadorId.invalid) {
-                <div class="invalid-feedback">Seleccione el capacitador.</div>
-              }
+                [attr.id]="null"
+                label="Capacitador"
+                [options]="opcionesCapacitador()"
+                [value]="formulario.controls.capacitadorId.value"
+                placeholder="Seleccione el capacitador"
+                [required]="true"
+                [validar]="formularioEnviado()"
+                mensajeError="Seleccione el capacitador."
+                (valueChange)="actualizarCapacitador($event)"
+              />
             </div>
 
             <div class="col-md-6">
-              <label for="modalidad-pedagogia" class="form-label">
-                Modalidad <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <select
+              <app-select
                 id="modalidad-pedagogia"
-                class="form-select"
-                [class.is-invalid]="formularioEnviado() && formulario.controls.modalidad.invalid"
-                formControlName="modalidad"
-                (change)="actualizarLugar()"
-                required
-              >
-                <option value="">-- Seleccione --</option>
-                <option value="presencial">Presencial</option>
-                <option value="virtual">Virtual</option>
-              </select>
-              @if (formularioEnviado() && formulario.controls.modalidad.invalid) {
-                <div class="invalid-feedback">Seleccione la modalidad.</div>
-              }
+                [attr.id]="null"
+                label="Modalidad"
+                [options]="modalidades"
+                [value]="formulario.controls.modalidad.value"
+                placeholder="Seleccione la modalidad"
+                [required]="true"
+                [validar]="formularioEnviado()"
+                mensajeError="Seleccione la modalidad."
+                (valueChange)="actualizarModalidad($event)"
+              />
             </div>
 
             <div class="col-12">
-              <label for="lugar-pedagogia" class="form-label">
-                {{
+              <app-input-text
+                id="lugar-pedagogia"
+                [attr.id]="null"
+                [label]="
                   formulario.controls.modalidad.value === 'virtual'
                     ? 'URL aula virtual'
                     : 'Lugar de encuentro'
-                }}
-                <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <input
-                id="lugar-pedagogia"
-                type="text"
-                class="form-control"
-                [class.is-invalid]="formularioEnviado() && formulario.controls.lugar.invalid"
-                formControlName="lugar"
+                "
+                [value]="formulario.controls.lugar.value"
                 [placeholder]="
                   formulario.controls.modalidad.value === 'virtual'
                     ? 'Ingrese el enlace de la reunión'
                     : 'Ingrese el lugar de encuentro'
                 "
-                required
+                autocomplete="off"
+                [required]="true"
+                [validar]="formularioEnviado()"
+                mensajeError="Ingrese la localización."
+                (valueChange)="actualizarLugarTexto($event)"
               />
-              @if (formularioEnviado() && formulario.controls.lugar.invalid) {
-                <div class="invalid-feedback">Ingrese la localización.</div>
-              }
               @if (formulario.controls.modalidad.value === 'virtual') {
                 <a
                   class="small"
@@ -215,14 +169,13 @@
             </div>
 
             <div class="col-12">
-              <label for="observaciones-pedagogia" class="form-label">
-                Observaciones (precondiciones/herramientas)
-              </label>
-              <input
+              <app-textarea
                 id="observaciones-pedagogia"
-                type="text"
-                class="form-control"
-                formControlName="observaciones"
+                [attr.id]="null"
+                label="Observaciones (precondiciones/herramientas)"
+                [value]="formulario.controls.observaciones.value"
+                placeholder="Ingrese observaciones opcionales."
+                (valueChange)="actualizarObservaciones($event)"
               />
             </div>
           </div>
@@ -233,14 +186,12 @@
               Google Calendar
             </a>
             <div class="d-flex align-items-center gap-2">
-              <button type="submit" class="btn btn-primary" [disabled]="guardando()">
-                @if (guardando()) {
-                  <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-                  Guardando…
-                } @else {
-                  Crear Programación de Pedagogía
-                }
-              </button>
+              <app-button
+                [label]="guardando() ? 'Guardando…' : 'Crear Programación de Pedagogía'"
+                type="submit"
+                [relleno]="true"
+                [disabled]="guardando()"
+              />
               <a
                 class="btn btn-link"
                 [routerLink]="['/gestion-acceso-justicia', 'pedagogia', 'listar']"
@@ -254,3 +205,13 @@
     </div>
   }
 </section>
+
+<app-modal-mensaje
+  [visible]="resultado() !== null"
+  [titulo]="
+    resultado()?.tipo === 'exito' ? 'Operación exitosa' : 'No fue posible completar la operación'
+  "
+  [mensaje]="resultado()?.mensaje ?? ''"
+  [variante]="resultado()?.tipo ?? 'info'"
+  (cerrar)="cerrarResultado()"
+/>

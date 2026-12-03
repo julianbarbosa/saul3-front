@@ -9,6 +9,6 @@ export const environment = {
 
   /** reCAPTCHA v3 — alineado con RECAPTCHA_* del backend SAUL3. */
   RECAPTCHA_ENABLED: false,
-  RECAPTCHA_SITE_KEY: '6LerDs0tAAAAAMmSbQaIto2im3nkv6vBZfqUpvtR',
+  RECAPTCHA_SITE_KEY: '6LdSbNQtAAAAAE1m15-vNUuu1BLMS_Rm-Avz7m8e',
   RECAPTCHA_ACTION: 'api_access',
 };
