@@ -207,17 +207,20 @@ export interface VisitaDuplicada {
   coincidePor: 'direccion' | 'npn' | 'direccion_npn';
 }
 
-/** Una solicitud del Reporte de solicitudes de visitas (GET `/visita/reporte-solicitudes`). */
+/**
+ * Una solicitud del Reporte de solicitudes de visitas (GET `/visita/reporte-solicitudes`).
+ * El backend no envía los atributos que están en null; por eso casi todos son opcionales.
+ */
 export interface ReporteSolicitudVisita {
   idVisita: number;
   idSolicitud: number;
-  radicado: string | null;
-  fechaSolicitud: string | null;
-  direccion: string | null;
-  tipoVisita: { codigo: string | null; nombre: string | null };
-  estado: { codigo: string | null; nombre: string | null };
-  /** Respuestas de Control Posterior; `null` cuando la visita no las tiene. */
-  controlPosterior: Record<string, unknown> | null;
+  radicado?: string;
+  fechaSolicitud?: string;
+  direccion?: string;
+  tipoVisita?: { codigo?: string; nombre?: string };
+  estado?: { codigo?: string; nombre?: string };
+  /** Respuestas de Control Posterior; no viene cuando la visita no las tiene. */
+  controlPosterior?: Record<string, unknown>;
 }
 
 /** Respuesta del Reporte de solicitudes de visitas: es el mismo contenido que se descarga en JSON. */
