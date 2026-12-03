@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { Gestion } from './gestion/gestion';
+import { ReporteSolicitudes } from './reporte-solicitudes/reporte-solicitudes';
 import { Tarea } from './tarea/tarea';
 
 const routes: Routes = [
@@ -13,6 +14,11 @@ const routes: Routes = [
     path: 'listar-visita',
     component: Tarea,
     title: 'Visitas Pendientes',
+  },
+  {
+    path: 'reporte-solicitudes',
+    component: ReporteSolicitudes,
+    title: 'Reporte de solicitudes de visitas',
   },
 ];
 
