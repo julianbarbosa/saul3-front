@@ -51,13 +51,13 @@ jobs:
           echo "Código actualizado:"
           git log -1 --oneline
 
-      - name: Verify project (saul3-front, no legacy tysa-front)
+      - name: Verify project 
         working-directory: /var/www/qa/saul3-front
         run: |
           echo "package.json name: $(node -p "require('./package.json').name")"
           if ! grep -q '"name": "saul3-front"' package.json; then
-            echo "::error::Este clon sigue siendo el proyecto antiguo (tysa-front / Angular 15)."
-            echo "Haz push de saul3-front a origin/quality o apunta DEPLOY_ROOT al repo correcto."
+            echo "::error::El package.json de $DEPLOY_ROOT no corresponde a saul3-front."
+            echo "Verifica que DEPLOY_ROOT apunte al clon correcto y que origin/quality contenga saul3-front."
             head -20 package.json
             exit 1
           fi

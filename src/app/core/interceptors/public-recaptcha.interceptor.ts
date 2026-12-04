@@ -4,6 +4,7 @@ import { catchError, from, of, switchMap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { RECAPTCHA_TOKEN_HEADER } from '../constants/recaptcha.constants';
+import { esContextoPublicoCodigoPolicia } from '../helpers/codigo-policia-route.helper';
 import { AuthService } from '../services/auth.service';
 import { RecaptchaTokenService } from '../services/recaptcha-token.service';
 import { RecaptchaV3Service } from '../services/recaptcha-v3.service';
@@ -21,7 +22,8 @@ const esPeticionSaul3Publica = (url: string): boolean => {
 /**
  * Sin sesión SAUL3: adjunta X-Recaptcha-Token a las peticiones a la API
  * (flujo ciudadano /codigopolicia y demás accesos públicos).
- * Con sesión vigente el auth-token.interceptor envía Bearer y no se exige reCAPTCHA.
+ * Con sesión vigente el auth-token.interceptor envía Bearer y no se exige reCAPTCHA,
+ * salvo en /codigopolicia: allí el token se envía SIEMPRE, haya sesión o no.
  */
 export const publicRecaptchaInterceptor: HttpInterceptorFn = (req, next) => {
   if (!esPeticionSaul3Publica(req.url) || req.headers.has(RECAPTCHA_TOKEN_HEADER)) {
@@ -29,7 +31,7 @@ export const publicRecaptchaInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const auth = inject(AuthService);
-  if (auth.isAuthenticated()) {
+  if (!esContextoPublicoCodigoPolicia() && auth.isAuthenticated()) {
     return next(req);
   }
 
