@@ -1,8 +1,7 @@
 /*
  * Etiqueta informativa / de estado — KIT Gov.co (SAUL3).
- * Work Sans Medium: misma carga que barra Gov.co.
+ * Work Sans Medium: @font-face autoalojado en src/styles.css (sin Google Fonts).
  */
-@import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@500&display=swap');
 
 :host {
   display: inline-block;
