@@ -6,11 +6,6 @@ import { RegistrarAsistenciaPedagogia } from '../pedagogia/registrar-asistencia-
 
 const routes: Routes = [
   {
-    path: 'gestion-ciudadano',
-    loadChildren: () =>
-      import('./gestion-ciudadano/codigo-policia.module').then((m) => m.CodigoPoliciaModule),
-  },
-  {
     path: 'sincronizar',
     component: Sincronizar,
   },

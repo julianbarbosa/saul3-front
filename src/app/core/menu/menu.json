@@ -17,12 +17,7 @@
               "label": "Sincronizar RNMC",
               "path": "sincronizar",
               "loadComponent": "@modules/comparendo/pages/registrar/registrar-comparendo.component#RegistrarComparendoComponent"
-            },
-            {
-              "id": "gestion-ciudadano",
-              "label": "Gestión ciudadano",
-              "path": "gestion-ciudadano"
-            }          
+            }
           ]
         },  
         {
