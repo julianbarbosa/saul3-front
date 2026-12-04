@@ -116,6 +116,9 @@ describe('EstilosVisitaService', () => {
 
   it('claseEstado y claseBoton arman las clases de la guía', () => {
     expect(servicio.claseEstado('Vencida')).toBe('ssj-estado ssj-estado--peligro');
+    expect(servicio.varianteEtiquetaEstado('Vencida')).toBe('error');
+    expect(servicio.varianteEtiquetaEstado('Visitada')).toBe('completado');
+    expect(servicio.varianteEtiquetaEstado('Pendiente por visita')).toBe('pendiente');
     expect(servicio.claseBoton()).toBe('ssj-boton');
     expect(servicio.claseBoton({ variante: 'peligro', relleno: true, pequeno: true })).toBe(
       'ssj-boton ssj-boton--peligro ssj-boton--relleno ssj-boton--pequeno',
@@ -129,7 +132,7 @@ describe('EstilosVisitaService', () => {
     servicio.sincronizar('/visita/gestionar/7279?x=1');
     expect(document.body.classList.contains(CLASE_VISITAS)).toBe(true);
 
-    servicio.sincronizar('/gestion-acceso-justicia/comparendo/descargar');
+    servicio.sincronizar('/gestion-acceso-justicia/comparendo/sincronizar');
     expect(document.body.classList.contains(CLASE_VISITAS)).toBe(false);
 
     // Una ruta que solo empieza igual no cuenta.

@@ -1,10 +1,11 @@
-/* El tamaño y el color del título los pone EstilosVisitaService (h1 de la guía). */
-.titulo-listado {
-  margin: 0.5rem 0 1rem;
-}
-
 .contenedor-tabla {
   min-width: 0;
+}
+
+/* Estados largos («Pendiente por visita») sin cortar a 150px del KIT. */
+:host ::ng-deep .tarea-estado .etiqueta-govco {
+  width: auto;
+  max-width: 100%;
 }
 
 .contenedor-tabla.cargando {

@@ -6,46 +6,11 @@
   <section class="gestion-encabezado" aria-labelledby="gestion-encabezado-titulo">
     <h1 id="gestion-encabezado-titulo" class="gestion-encabezado__titulo">Registro de Visita</h1>
     <h2 class="gestion-encabezado__subtitulo">Datos generales de la solicitud</h2>
-    <dl class="gestion-encabezado__datos">
-      <div>
-        <dt>Consecutivo</dt>
-        <dd>{{ visita.consecutivo }}</dd>
-      </div>
-      <div>
-        <dt>Estado</dt>
-        <dd>{{ visita.estado || 'Sin estado' }}</dd>
-      </div>
-      <div>
-        <dt>Visitador</dt>
-        <dd>{{ visita.visitador || 'Sin asignar' }}</dd>
-      </div>
-      <div>
-        <dt>Revisor</dt>
-        <dd>{{ visita.revisor || 'Sin asignar' }}</dd>
-      </div>
-      <div>
-        <dt>Tipo de Visita</dt>
-        <dd>{{ visita.tipoVisita || 'Sin tipo' }}</dd>
-      </div>
-      @if (visita.radicadoSolicitud) {
-        <div>
-          <dt>Radicado Solicitud</dt>
-          <dd>{{ visita.radicadoSolicitud }}</dd>
-        </div>
-      }
-      @if (visita.radicadoRespuesta) {
-        <div>
-          <dt>Radicado Respuesta</dt>
-          <dd>{{ visita.radicadoRespuesta }}</dd>
-        </div>
-      }
-      @if (visita.radicadoInspeccion) {
-        <div>
-          <dt>Radicado Remisión a Inspección</dt>
-          <dd>{{ visita.radicadoInspeccion }}</dd>
-        </div>
-      }
-    </dl>
+    <app-form-viewer
+      class="gestion-encabezado__datos"
+      [fields]="encabezadoFields()"
+      ariaLabel="Datos generales de la solicitud"
+    />
   </section>
 }
 
@@ -75,6 +40,24 @@
       [validar]="validarCampo(campo)"
       (valueChange)="seleccionarBarrio(campo, $event)"
     />
+  } @else if (esDireccion(campo)) {
+    <app-input-direccion
+      [id]="'campo-' + campo.id"
+      [label]="etiqueta"
+      [ocultarEtiqueta]="!!ocultarEtiqueta"
+      [value]="valorCampo(campo)"
+      [readOnly]="soloLectura(campo)"
+      [required]="esRequerido(campo)"
+      [validar]="validarCampo(campo)"
+      (valueChange)="seleccionarDireccion(campo, $event)"
+      (seleccion)="validarDuplicados(campo, $event)"
+    />
+    @if (duplicadosDe(campo).length > 0) {
+      <button type="button" class="btn btn-link btn-sm px-0" (click)="verDuplicados(campo)">
+        <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
+        Ver duplicados ({{ duplicadosDe(campo).length }})
+      </button>
+    }
   } @else if (esSelect(campo)) {
     <app-select
       [id]="'campo-' + campo.id"
@@ -98,10 +81,15 @@
       [urlGuardada]="urlImagenGuardada(campo)"
       [noDisponible]="imagenNoDisponible(campo.codigo)"
       [bloqueado]="modoObservacion"
+      [imagenEdicion]="imagenEdicion(campo.codigo)"
+      [preparandoEdicion]="preparandoEdicion() === campo.codigo"
       (archivoChange)="onArchivoSeleccionado(campo, $event)"
       (blurred)="saveItem(campo)"
       (quitar)="limpiarSeleccion(campo)"
       (noDisponibleChange)="marcarImagenNoDisponible(campo.codigo)"
+      (editar)="editarImagen(campo)"
+      (edicionGuardada)="onImagenEditada(campo, $event)"
+      (edicionCancelada)="cerrarEditor()"
     />
   } @else if (esTextoLargo(campo)) {
     <app-textarea
@@ -375,6 +363,23 @@
           }
         </section>
       }
+
+      <!-- Barra de acciones al final del formulario, como «Revisión de la Visita» en SAUL. -->
+      <section class="gestion-revision" aria-labelledby="gestion-revision-titulo">
+        <h2 id="gestion-revision-titulo" class="gestion-revision__titulo">Revisión de la Visita</h2>
+        <div class="gestion-revision__acciones">
+          <app-button
+            [label]="generandoInforme() ? 'Generando PDF…' : 'Generar PDF'"
+            [relleno]="true"
+            [disabled]="generandoInforme()"
+            (clicked)="generarInforme()"
+          />
+        </div>
+      </section>
     </div>
   </div>
+}
+
+@if (duplicadosAbiertos(); as duplicados) {
+  <app-visitas-duplicadas [visitas]="duplicados" (continuar)="cerrarDuplicados()" />
 }

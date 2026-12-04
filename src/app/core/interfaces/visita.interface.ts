@@ -54,7 +54,7 @@ export interface VisitaEncabezado {
   radicadoInspeccion: string | null;
 }
 
-/** Respuesta cruda del API SAUL2 (formato legacy). */
+/** Respuesta cruda de saul3 `/visita/generar/{id}` (conserva el formato legacy de saul2). */
 export interface ItemVisitaCampoRaw {
   idItemVisita: number;
   nombre: string;
@@ -193,4 +193,46 @@ export interface VisitaAccionRespuesta {
   success: boolean;
   message?: string;
   msg?: string;
+}
+
+/** POST `/visita/validar-direccion`: visita en proceso con la misma dirección o el mismo NPN. */
+export interface VisitaDuplicada {
+  idVisita: number;
+  idSolicitud: number;
+  radicado: string | null;
+  tipoVisita: string | null;
+  estado: string;
+  direccion: string | null;
+  npn: string | null;
+  coincidePor: 'direccion' | 'npn' | 'direccion_npn';
+}
+
+/**
+ * Una solicitud del Reporte de solicitudes de visitas (GET `/visita/reporte-solicitudes`).
+ * El backend no envía los atributos que están en null; por eso casi todos son opcionales.
+ */
+export interface ReporteSolicitudVisita {
+  idVisita: number;
+  idSolicitud: number;
+  radicado?: string;
+  fechaSolicitud?: string;
+  direccion?: string;
+  tipoVisita?: { codigo?: string; nombre?: string };
+  estado?: { codigo?: string; nombre?: string };
+  /** Respuestas de Control Posterior; no viene cuando la visita no las tiene. */
+  controlPosterior?: Record<string, unknown>;
+}
+
+/** Respuesta del Reporte de solicitudes de visitas: es el mismo contenido que se descarga en JSON. */
+export interface ReporteSolicitudesVisitaRespuesta {
+  success: boolean;
+  msg: string;
+  data: {
+    fechaInicial: string;
+    fechaFinal: string;
+    fechaGeneracion: string;
+    estado: string;
+    total: number;
+    solicitudes: ReporteSolicitudVisita[];
+  };
 }

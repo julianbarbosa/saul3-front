@@ -1,0 +1,41 @@
+/*
+ * Etiqueta informativa / de estado — KIT Gov.co (SAUL3).
+ * Work Sans Medium: @font-face autoalojado en src/styles.css (sin Google Fonts).
+ */
+
+:host {
+  display: inline-block;
+}
+
+.etiqueta-govco {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 150px;
+  min-height: 28px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background-color: #B5C7E9;
+  color: #0943B5;
+  font-family: 'Work Sans', 'Nunito Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.etiqueta-govco.completado {
+  background-color: #cde6df;
+  color: #0d684b;
+}
+
+.etiqueta-govco.error {
+  background-color: #eecdd2;
+  color: #b30937;
+}
+
+.etiqueta-govco.pendiente {
+  background-color: #ffeecc;
+  color: #8B5D13;
+}

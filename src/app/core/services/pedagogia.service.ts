@@ -48,11 +48,132 @@ export interface PedagogiaInscripcion {
   programacion_pedagogia: ProgramacionDetalle | null;
 }
 
+export interface RegistrarAsistenciaPedagogiaPayload {
+  programacionPedagogia: { id: number };
+  data: Array<{ idComparendo: number; check: boolean }>;
+}
+
+export interface ComportamientoContrario {
+  id: number;
+  descripcion: string;
+}
+
+export interface CrearPedagogiaPayload {
+  tipo: string;
+  nombre: string;
+  descripcion: string;
+  comportamientosIds: number[];
+}
+
+export interface CapacitadorPedagogia {
+  id: number;
+  nombre: string;
+  direccion?: string;
+}
+
+export interface CatalogoPedagogia {
+  id: number;
+  tipo: string;
+  nombre: string;
+  descripcion: string;
+}
+
+export interface FechaPedagogia {
+  fecha: string;
+}
+
+export interface CrearProgramacionPedagogiaPayload {
+  cupo: number;
+  pedagogia: { id: number };
+  responsable: { id: number };
+  duracion: number;
+  fechaCita: { fecha: string };
+  fechaInicialISO: string;
+  modalidad: 'Presencial' | 'Virtual';
+  lugar: string;
+  observaciones: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PedagogiaService {
   private http = inject(HttpClient);
 
-  getProgramacionPedagogia(numeroComparendo: string, identificacion: string): Observable<ResponseI> {
+  datosInicialesProgramacionPedagogia(): Observable<ResponseI> {
+    return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/pedagogia/inicial`);
+  }
+
+  obtenerDetalleProgramacionPedagogia(idProgramacion: number | string): Observable<ResponseI> {
+    const id = encodeURIComponent(String(idProgramacion));
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia/${id}`,
+    );
+  }
+
+  guardarProgramacionPedagogia(payload: CrearProgramacionPedagogiaPayload): Observable<ResponseI> {
+    return this.http.post<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`,
+      payload,
+    );
+  }
+
+  actualizarProgramacionPedagogia(
+    idProgramacion: number | string,
+    payload: CrearProgramacionPedagogiaPayload,
+  ): Observable<ResponseI> {
+    const id = encodeURIComponent(String(idProgramacion));
+    return this.http.put<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia/${id}`,
+      payload,
+    );
+  }
+
+  listarComportamientosContrarios(): Observable<unknown> {
+    return this.http.get<unknown>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/comportamientocontrario`,
+    );
+  }
+
+  crearPedagogia(payload: CrearPedagogiaPayload): Observable<ResponseI> {
+    return this.http.post<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/pedagogia`,
+      payload,
+    );
+  }
+
+  listarProgramacionesPedagogia(): Observable<ResponseI> {
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`,
+    );
+  }
+
+  listarAsistentesProgramacion(idProgramacion: number | string): Observable<ResponseI> {
+    const id = encodeURIComponent(String(idProgramacion));
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/registrarasistenciapedagogia/${id}`,
+    );
+  }
+
+  registrarAsistenciaPedagogia(
+    payload: RegistrarAsistenciaPedagogiaPayload,
+  ): Observable<ResponseI> {
+    return this.http.post<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/asistentesprogramacionpedagogia`,
+      payload,
+    );
+  }
+
+  imprimirAsistenciaPedagogia(idProgramacion: number | string): Observable<Blob> {
+    const id = encodeURIComponent(String(idProgramacion));
+    return this.http.get(
+      `${environment.SAUL3_API_URL}/programacion-pedagogia/${id}/imprimir-asistencia`,
+      { responseType: 'blob' },
+    );
+  }
+
+  getProgramacionPedagogia(
+    numeroComparendo: string,
+    identificacion: string,
+  ): Observable<ResponseI> {
     const numero = encodeURIComponent(numeroComparendo.trim());
     const doc = encodeURIComponent(identificacion.trim());
     // Spinner propio en lista-pedagogia; evita CD cruzado con el overlay global (NG0100).

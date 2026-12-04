@@ -7,99 +7,98 @@
         {
           "id": "comparendo",
           "label": "Comparendos Ley 1801",
+          "icon": "clipboard-check",
           "path": "comparendo",
           "loadChildren": "@modules/comparendo/comparendo.module#ComparendoModule",
+          "permissions": ["actualizarcomparendo_controlpolicivo"],
           "children": [
             {
-              "id": "descargar-registrar",
-              "label": "Descargar del RNMC",
-              "path": "descargar",
+              "id": "sincronizar-rnmc",
+              "label": "Sincronizar RNMC",
+              "path": "sincronizar",
               "loadComponent": "@modules/comparendo/pages/registrar/registrar-comparendo.component#RegistrarComparendoComponent"
-            },
-            {
-              "id": "comparendo-consultar",
-              "label": "Consultar",
-              "path": "consultar",
-              "loadComponent": "@modules/comparendo/pages/consultar/consultar-comparendo.component#ConsultarComparendoComponent"
-            },
-            {
-              "id": "gestion-ciudadano",
-              "label": "Gestión ciudadano",
-              "path": "gestion-ciudadano"
-            }            
-          ]
-        },
-        {
-          "id": "medida-multa",
-          "label": "Medida Correctiva Multa",
-          "path": "medida-multa",
-          "loadChildren": "@modules/medida-multa/medida-multa.module#MedidaMultaModule",
-          "children": [           
-            {
-              "id": "medida-multa-audiencia",
-              "label": "Audiencia",
-              "path": ":comparendoId/audiencia",
-              "loadComponent": "@modules/medida-multa/pages/audiencia/audiencia.component#AudienciaComponent"
-            },
-            {
-              "id": "medida-multa-primera-instancia",
-              "label": "Primera Instancia",
-              "path": ":comparendoId/primera-instancia",
-              "loadComponent": "@modules/medida-multa/pages/primera-instancia/primera-instancia.component#PrimeraInstanciaComponent"
-            },
-            {
-              "id": "medida-multa-segunda-instancia",
-              "label": "Segunda Instancia",
-              "path": ":comparendoId/segunda-instancia",
-              "loadComponent": "@modules/medida-multa/pages/segunda-instancia/segunda-instancia.component#SegundaInstanciaComponent"
             }
-
-            
+          ]
+        },  
+        {
+          "id": "firma-digital",
+          "label": "Firma Digital",
+          "icon": "pen",
+          "basePath": "/firma-digital",
+          "path": "",
+          "permissions": ["controlpolicivo_gestionfirmadigital"],
+          "children": [
+            {
+              "id": "listar-procesos-firma",
+              "label": "Listar Procesos de Firma",
+              "path": "listar"
+            }
           ]
         },
+
         {
           "id": "pedagogia",
           "label": "Medida Correctiva Pedagogía",
+          "icon": "mortarboard",
           "path": "pedagogia",
           "loadChildren": "@modules/pedagogia/pedagogia.module#PedagogiaModule",
-          "permissions": ["pedagogia_programar"],
+          "permissions": [
+            "pedagogia_crear_programacion",
+            "pedagogia_listar",
+            "pedagogia_registrar_asistencia",
+            "pedagogia_registrar_asistentes",
+            "pedagogia_ver_asistencia",
+            "pedagogia_imprimir_asistencia",
+            "pedagogia_listar_comportamiento_contrario",
+            "pedagogia_crear",
+            "pedagogia_editar_programacion",
+            "pedagogia_inicial"
+          ],
           "children": [
-            {
-              "id": "pedagogia-tipo",
-              "label": "Tipos de Pedagogía",
-              "path": "tipo",
-              "loadComponent": "@modules/pedagogia/pages/tipo/tipo-pedagogia.component#TipoPedagogiaComponent"
-            },
             {
               "id": "pedagogia-crear",
               "label": "Crear Pedagogía",
               "path": "crear",
-              "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent"
+              "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent",
+              "permissions": ["pedagogia_crear"]
             },
             {
               "id": "pedagogia-listar",
               "label": "Listar Pedagogía",
               "path": "listar",
-              "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent"
+              "loadComponent": "@modules/pedagogia/pages/crear/crear-pedagogia.component#CrearPedagogiaComponent",
+              "permissions": [
+                "pedagogia_listar",
+                "pedagogia_registrar_asistencia",
+                "pedagogia_registrar_asistentes",
+                "pedagogia_ver_asistencia",
+                "pedagogia_imprimir_asistencia"
+              ]
             },
             {
               "id": "pedagogia-programar",
               "label": "Programar Pedagogía",
               "path": "programar",
               "loadComponent": "@modules/pedagogia/pages/programar/programar-pedagogia.component#ProgramarPedagogiaComponent",
-              "permissions": ["pedagogia_programar"]
+              "permissions": [
+                "pedagogia_crear_programacion",
+                "pedagogia_inicial",
+                "pedagogia_listar_comportamiento_contrario"
+              ]
             },
             {
               "id": "pedagogia-calendario",
               "label": "Calendario de Programaciones",
               "path": "calendario",
-              "loadComponent": "@modules/pedagogia/pages/calendario/calendario-pedagogia.component#CalendarioPedagogiaComponent"
+              "loadComponent": "@modules/pedagogia/pages/calendario/calendario-pedagogia.component#CalendarioPedagogiaComponent",
+              "permissions": ["pedagogia_listar"]
             }
           ]
         },
         {
           "id": "control-sanciones",
           "label": "Control a Sanciones",
+          "icon": "shield-check",
           "basePath": "/control-sanciones",
           "path": "",
           "permissions": [
@@ -122,16 +121,36 @@
                 "controlsanciones_movimiento_expediente_inspeccion",
                 "controlsanciones_cerrar_expediente"
               ]
+            },
+            {
+              "id": "cs-listar-expedientes",
+              "label": "Listar expedientes",
+              "path": "registrar-movimiento-multiple",
+              "permissions": [
+                "controlsanciones_ingresar_expediente",
+                "controlsanciones_movimiento_expediente_oficina",
+                "controlsanciones_movimiento_expediente_tesoreria",
+                "controlsanciones_movimiento_expediente_inspeccion",
+                "controlsanciones_cerrar_expediente"
+              ]
             }
           ]
         },
         {
           "id": "control-construcciones",
           "label": "Control a Construcciones",
+          "icon": "building",
           "basePath": "/visita",
           "path": "",
+          "permissions": ["registrarvisita_vis"],
           "children": [
-            { "id": "cc-visitas-pendientes", "label": "Visitas Pendientes", "path": "listar-visita" }
+            { "id": "cc-visitas-pendientes", "label": "Visitas Pendientes", "path": "listar-visita" },
+            {
+              "id": "cc-reporte-solicitudes",
+              "label": "Reporte de solicitudes de visitas",
+              "path": "reporte-solicitudes",
+              "permissions": ["registrarvisita_vis", "visita_crear_tarea"]
+            }
           ]
         }
       ]

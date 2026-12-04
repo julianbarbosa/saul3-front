@@ -2,7 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import { VisitaCampo, VisitaDetalle } from '../../../core/interfaces/visita.interface';
+import {
+  VisitaCampo,
+  VisitaDetalle,
+  VisitaDuplicada,
+} from '../../../core/interfaces/visita.interface';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { Gestion, ID_VISITA_GESTION_SESION } from './gestion';
@@ -16,6 +20,13 @@ const visitaApi = {
   fallaDetalle: false,
   /** true: generar (obtenerFormulario) responde con error, como pasa en algunas visitas. */
   fallaFormulario: false,
+  /** Visitas en proceso que responde /visita/validar-direccion. */
+  duplicadas: [] as VisitaDuplicada[],
+  consultasDuplicadas: [] as { direccion: string; npn: string | null; excluir: number | null }[],
+  buscarVisitasDuplicadas: (direccion: string, npn: string | null, excluir: number | null) => {
+    visitaApi.consultasDuplicadas.push({ direccion, npn, excluir });
+    return of(visitaApi.duplicadas);
+  },
   obtenerFormulario: (idVisita: number) => {
     visitaApi.llamadas.push(`generar ${idVisita}`);
     if (visitaApi.fallaFormulario) {
@@ -54,6 +65,7 @@ const visitaApi = {
     return of({ success: false, msg: 'no guardada' });
   },
   urlDocumento: (nombre: string) => `http://saul.local/upload/documentos/${nombre}`,
+  descargarDocumento: () => of(new Blob(['img'], { type: 'image/png' })),
 };
 
 describe('Gestion', () => {
@@ -62,6 +74,8 @@ describe('Gestion', () => {
 
   beforeEach(async () => {
     visitaApi.enviados = [];
+    visitaApi.duplicadas = [];
+    visitaApi.consultasDuplicadas = [];
     visitaApi.imagenes = 0;
     visitaApi.llamadas = [];
     visitaApi.fallaDetalle = false;
@@ -293,11 +307,11 @@ describe('Gestion', () => {
     const raiz: HTMLElement = fixture.nativeElement;
     const encabezado = raiz.querySelector('.gestion-encabezado');
     expect(encabezado?.querySelector('h1')?.textContent?.trim()).toBe('Registro de Visita');
-    const datos = [...(encabezado?.querySelectorAll('dl > div') ?? [])].map((fila) =>
-      [
-        fila.querySelector('dt')?.textContent?.trim(),
-        fila.querySelector('dd')?.textContent?.trim(),
-      ].join(': '),
+    const datosHost = encabezado?.querySelector('app-form-viewer .form-viewer__datos');
+    const etiquetas = [...(datosHost?.querySelectorAll('dt') ?? [])] as HTMLElement[];
+    const valores = [...(datosHost?.querySelectorAll('dd') ?? [])] as HTMLElement[];
+    const datos = etiquetas.map((etiqueta, indice) =>
+      [etiqueta.textContent?.trim(), valores[indice]?.textContent?.trim()].join(': '),
     );
     expect(datos).toEqual([
       'Consecutivo: 3931',
@@ -421,16 +435,152 @@ describe('Gestion', () => {
   });
 
   it('guarda el texto al perder el foco y aplica el valor devuelto', () => {
-    const campo = campoTexto(20, 'v6_direccion', 'Dirección', '');
+    const campo = campoTexto(20, 'v6_propietario', 'Propietario', '');
     component.dataForm.set([categoriaRegistro([campo])]);
     fixture.detectChanges();
 
     const input = fixture.nativeElement.querySelector('#campo-20') as HTMLInputElement;
-    input.value = 'Calle 20';
+    input.value = 'Ana Pérez';
     input.dispatchEvent(new Event('blur'));
 
-    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_direccion', valor: 'Calle 20' }]);
+    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_propietario', valor: 'Ana Pérez' }]);
     expect(campo.valor).toBe('guardado-servidor');
+  });
+
+  it('usa el plugin de dirección en campos de texto cuyo código contiene «direccion»', () => {
+    const direccionProyecto = campoTexto(23, 'v15_direccion_proyecto', 'Dirección proyecto', '');
+    const direccionConTilde = campoTexto(24, 'v13_dirección_proyecto', 'Dirección', '');
+    const observacion = campoTexto(25, 'v15_observacion', 'Observación', '');
+    const fechaDireccion = { ...campoTexto(26, 'v15_direccion_fecha', 'Fecha', ''), tipo: 'fecha' };
+
+    const direccionPredio = {
+      ...campoTexto(27, 'v1_direccion', 'Dirección del Predio', ''),
+      tipo: 'texto-largo',
+    };
+
+    expect(component.esDireccion(direccionPredio)).toBe(true);
+    expect(component.esDireccion(direccionProyecto)).toBe(true);
+    expect(component.esDireccion(direccionConTilde)).toBe(true);
+    expect(component.esDireccion(observacion)).toBe(false);
+    expect(component.esDireccion(fechaDireccion)).toBe(false);
+    expect(component.esInput(direccionProyecto)).toBe(false);
+  });
+
+  /** Campo como llega de `itemvisita`: label = parametro.label (puede no venir). */
+  const campoItem = (id: number, codigo: string, nombre: string, label: string | null = null) => ({
+    ...campoTexto(id, codigo, nombre, ''),
+    nombre,
+    label,
+  });
+
+  it('muestra la lista de barrios en todos los formularios (datos reales de itemvisita)', () => {
+    const barrios = [
+      campoItem(30, 'v5_nombre_barrio', 'Nombre barrio', 'BARRIO O URBANIZACIÓN'),
+      campoItem(31, 'v6_nombre_barrio', 'Nombre barrio'),
+      campoItem(32, 'v13_nombre_barrio', 'Nombre barrio'),
+      campoItem(33, 'v15_nombre_barrio', 'Barrio', 'BARRIO O URBANIZACIÓN'),
+    ];
+    const otros = [
+      campoItem(34, 'v5_codigo_barrio', 'Codigo barrio', 'Código de barrio'),
+      campoItem(35, 'v6_codigo_barrio', 'Codigo barrio'),
+      campoItem(36, 'tipo_urbanizacion', 'Tipo Urbanización'),
+      campoItem(37, 'barrio_sector', 'Barrio o Sector'),
+      campoItem(38, 'comuna_corregimiento', 'Comuna o Corregimiento'),
+    ];
+
+    for (const campo of barrios) {
+      expect(component.esCampoBarrio(campo), campo.codigo).toBe(true);
+    }
+    for (const campo of otros) {
+      expect(component.esCampoBarrio(campo), campo.codigo).toBe(false);
+    }
+  });
+
+  it('al elegir el barrio llena «Codigo barrio» y «Comuna» del mismo formulario (v6)', () => {
+    const barrio = campoItem(40, 'v6_nombre_barrio', 'Nombre barrio');
+    const codigo = campoItem(41, 'v6_codigo_barrio', 'Codigo barrio');
+    const comuna = campoItem(42, 'v6_comuna', 'Comuna');
+    component.barrios.set([{ idbarrio: 1, nombre: 'San Fernando', codigo: '1904' }]);
+    component.dataForm.set([categoriaRegistro([barrio, codigo, comuna])]);
+
+    component.seleccionarBarrio(barrio, 'San Fernando');
+
+    expect(visitaApi.enviados).toEqual([
+      { codigo: 'v6_nombre_barrio', valor: 'San Fernando' },
+      { codigo: 'v6_codigo_barrio', valor: '1904' },
+      { codigo: 'v6_comuna', valor: '19' },
+    ]);
+  });
+
+  it('los campos tipo direccion usan el plugin de nomenclatura y guardan la dirección elegida', () => {
+    const campo = {
+      ...campoTexto(22, 'v6_direccion', 'Dirección', 'CL 5 38 20'),
+      tipo: 'direccion',
+    };
+    component.dataForm.set([categoriaRegistro([campo])]);
+    fixture.detectChanges();
+
+    const raiz: HTMLElement = fixture.nativeElement;
+    expect(raiz.querySelector('app-input-direccion')).not.toBeNull();
+    const input = raiz.querySelector('#campo-22') as HTMLInputElement;
+    expect(input.readOnly).toBe(true);
+    expect(input.value).toBe('CL 5 38 20');
+    expect(component.esInput(campo)).toBe(false);
+
+    component.seleccionarDireccion(campo, 'CL 47A OESTE 5C BIS 4 AP 301');
+
+    expect(visitaApi.enviados).toEqual([
+      { codigo: 'v6_direccion', valor: 'CL 47A OESTE 5C BIS 4 AP 301' },
+    ]);
+  });
+
+  it('al elegir la dirección avisa las visitas en proceso y deja verlas de nuevo con «Ver duplicados»', () => {
+    const campo = { ...campoTexto(22, 'v6_direccion', 'Dirección', ''), tipo: 'direccion' };
+    component.dataForm.set([categoriaRegistro([campo])]);
+    component.idVisita = 3814;
+    visitaApi.duplicadas = [
+      {
+        idVisita: 3700,
+        idSolicitud: 120,
+        radicado: '202641730100001',
+        tipoVisita: 'Control Preventivo',
+        estado: 'Pendiente de visita',
+        direccion: 'CL 23 1 25',
+        npn: '760010100031200030039000000039',
+        coincidePor: 'direccion_npn',
+      },
+    ];
+    fixture.detectChanges();
+
+    component.validarDuplicados(campo, {
+      valor: 'CL 23 1 25',
+      direccion: 'CL 23 1 25',
+      direccionVisual: 'Calle 23 # 1 - 25',
+      informacionAdicional: '',
+      idNomenclatura: 5,
+      idPredio: 9,
+      npn: '760010100031200030039000000039',
+    });
+    fixture.detectChanges();
+
+    const raiz: HTMLElement = fixture.nativeElement;
+    expect(visitaApi.consultasDuplicadas).toEqual([
+      { direccion: 'CL 23 1 25', npn: '760010100031200030039000000039', excluir: 3814 },
+    ]);
+    expect(raiz.querySelector('app-visitas-duplicadas')).not.toBeNull();
+
+    (
+      raiz.querySelector('app-visitas-duplicadas .modal-footer button') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-visitas-duplicadas')).toBeNull();
+
+    const verDuplicados = [...raiz.querySelectorAll('button')].find((boton) =>
+      boton.textContent?.includes('Ver duplicados (1)'),
+    ) as HTMLButtonElement;
+    verDuplicados.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-visitas-duplicadas')).not.toBeNull();
   });
 
   it('envía la fecha con el formato de America/Bogota', () => {
@@ -581,6 +731,47 @@ describe('Gestion', () => {
       ],
     ]);
     expect(component.bloquesCampos(campos)).toBe(bloques);
+  });
+
+  it('pone cada descripción bajo su imagen aunque el formulario traiga primero las dos imágenes', () => {
+    const imagen1 = campoImagen(1, 'v15_imagen_registro1', 'Imagen registro1', null);
+    const imagen2 = campoImagen(2, 'v15_imagen_registro2', 'Imagen registro2', null);
+    const descripcion1 = campoTexto(3, 'v15_descripcion_registro1', 'Descripcion registro 1', '');
+    const descripcion2 = campoTexto(4, 'v15_descripcion_registro2', 'Descripcion registro 2', '');
+    const imagen3 = campoImagen(5, 'v15_imagen_registro3', 'Imagen registro3', null);
+    const imagen4 = campoImagen(6, 'v15_imagen_registro4', 'Imagen registro4', null);
+    const descripcion3 = campoTexto(7, 'v15_descripcion_registro3', 'Descripcion registro 3', '');
+    const descripcion4 = campoTexto(8, 'v15_descripcion_registro4', 'Descripcion registro 4', '');
+    const campos = [
+      imagen1,
+      imagen2,
+      descripcion1,
+      descripcion2,
+      imagen3,
+      imagen4,
+      descripcion3,
+      descripcion4,
+    ];
+
+    const bloques = component.bloquesCampos(campos);
+
+    expect(bloques).toHaveLength(1);
+    expect(
+      bloques[0].filas.map((fila) => fila.map((celda) => [celda.campo.id, celda.clase])),
+    ).toEqual([
+      [
+        [1, 'col-12 col-md-6 order-md-1'],
+        [3, 'col-12 col-md-6 order-md-3'],
+        [2, 'col-12 col-md-6 order-md-2'],
+        [4, 'col-12 col-md-6 order-md-4'],
+      ],
+      [
+        [5, 'col-12 col-md-6 order-md-1'],
+        [7, 'col-12 col-md-6 order-md-3'],
+        [6, 'col-12 col-md-6 order-md-2'],
+        [8, 'col-12 col-md-6 order-md-4'],
+      ],
+    ]);
   });
 
   it('pone dos imágenes seguidas sin descripción en la misma fila', () => {
