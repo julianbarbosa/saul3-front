@@ -1,64 +1,99 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, from, of, switchMap } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { PERMISOS_API_PATH } from '../constants/permisos.constants';
 import { RECAPTCHA_TOKEN_HEADER } from '../constants/recaptcha.constants';
 import { AuthService } from '../services/auth.service';
-import { RecaptchaTokenService } from '../services/recaptcha-token.service';
 import { RecaptchaV3Service } from '../services/recaptcha-v3.service';
+
+const RUTAS_EXCLUIDAS_RECAPTCHA = [
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+  PERMISOS_API_PATH,
+] as const;
 
 const esPeticionSaul3Publica = (url: string): boolean => {
   if (!url.startsWith(environment.SAUL3_API_URL)) {
     return false;
   }
-  if (url.includes('/auth/login') || url.includes('/auth/refresh')) {
-    return false;
-  }
-  return true;
+  return !RUTAS_EXCLUIDAS_RECAPTCHA.some((fragment) => url.includes(fragment));
 };
 
 /**
- * Sin sesión SAUL3: adjunta X-Recaptcha-Token a las peticiones a la API
- * (flujo ciudadano /codigopolicia y demás accesos públicos).
- * Con sesión vigente el auth-token.interceptor envía Bearer y no se exige reCAPTCHA.
+ * Sin sesión de funcionario SAUL3: genera un token reCAPTCHA v3 fresco (un solo uso)
+ * y lo adjunta en X-Recaptcha-Token.
+ *
+ * Reglas de seguridad (autenticación dual):
+ * - Si la petición ya lleva Authorization o existe sesión de funcionario iniciada,
+ *   NUNCA se ejecuta reCAPTCHA ni se adjunta X-Recaptcha-Token.
+ * - Nunca se persiste ni reutiliza un token reCAPTCHA v3 anterior (son de un solo uso).
+ * - Si RECAPTCHA_ENABLED está activo y falla la obtención del token, falla cerrado (403).
  */
 export const publicRecaptchaInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!esPeticionSaul3Publica(req.url) || req.headers.has(RECAPTCHA_TOKEN_HEADER)) {
+  if (
+    !esPeticionSaul3Publica(req.url) ||
+    req.headers.has('Authorization') ||
+    req.headers.has(RECAPTCHA_TOKEN_HEADER)
+  ) {
     return next(req);
   }
 
   const auth = inject(AuthService);
-  if (auth.isAuthenticated()) {
+  if (auth.tieneSesionIniciada() || auth.isAuthenticated()) {
     return next(req);
   }
 
-  const tokens = inject(RecaptchaTokenService);
+  if (!environment.RECAPTCHA_ENABLED) {
+    return next(req);
+  }
+
   const v3 = inject(RecaptchaV3Service);
 
-  const enviarConToken = (token: string) => {
-    tokens.setToken(token);
-    return next(
-      req.clone({
-        setHeaders: { [RECAPTCHA_TOKEN_HEADER]: token },
-      }),
-    );
-  };
+  return from(v3.execute(environment.RECAPTCHA_ACTION)).pipe(
+    switchMap((token) => {
+      const tokenLimpio = token?.trim();
+      if (!tokenLimpio) {
+        return throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              statusText: 'reCAPTCHA requerido',
+              url: req.url,
+              error: {
+                success: false,
+                msg: 'No fue posible obtener un token reCAPTCHA válido.',
+              },
+            }),
+        );
+      }
 
-  if (environment.RECAPTCHA_ENABLED) {
-    return from(v3.execute(environment.RECAPTCHA_ACTION)).pipe(
-      catchError((err) => {
-        console.error('No se pudo obtener token reCAPTCHA:', err);
-        return of(tokens.getToken());
-      }),
-      switchMap((token) => (token ? enviarConToken(token) : next(req))),
-    );
-  }
+      return next(
+        req.clone({
+          setHeaders: { [RECAPTCHA_TOKEN_HEADER]: tokenLimpio },
+        }),
+      );
+    }),
+    catchError((err: unknown) => {
+      if (err instanceof HttpErrorResponse) {
+        return throwError(() => err);
+      }
 
-  const guardado = tokens.getToken();
-  if (guardado) {
-    return enviarConToken(guardado);
-  }
-
-  return next(req);
+      console.error('No se pudo obtener token reCAPTCHA:', err);
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            statusText: 'reCAPTCHA no disponible',
+            url: req.url,
+            error: {
+              success: false,
+              msg: 'No fue posible validar reCAPTCHA.',
+            },
+          }),
+      );
+    }),
+  );
 };
