@@ -158,7 +158,7 @@ export class Sincronizar implements OnInit {
   private cargarTiposIdentificacion(): void {
     this.cargandoTipos.set(true);
     this.errorTipos.set(false);
-    this.comparendoService.getTiposDocIdentificacionRnmc().subscribe({
+    this.comparendoService.getTiposDocIdentificacionRnmcFuncionario().subscribe({
       next: (response) => {
         const data: TipoDocIdentificacionApi[] = Array.isArray(response) ? response : [];
 
