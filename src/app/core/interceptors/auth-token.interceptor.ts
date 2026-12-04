@@ -7,6 +7,7 @@ import {
   AUTH_TOKEN_TYPE_COOKIE_KEY,
   MARGEN_RENOVACION_ACCESS_SEG,
 } from '../constants/auth-cookie-keys';
+import { esContextoPublicoCodigoPolicia } from '../helpers/codigo-policia-route.helper';
 import { AuthService } from '../services/auth.service';
 import { getAuthCookie } from '../utils/auth-cookie.util';
 
@@ -30,7 +31,15 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   const esLogin = req.url.includes('/auth/login');
   const esRefresh = req.url.includes('/auth/refresh');
 
-  if (!esApiSaul3 || esLogin || esRefresh || req.headers.has('Authorization')) {
+  // En /codigopolicia (público) nunca se envía Bearer: el backend priorizaría el Bearer
+  // y no validaría reCAPTCHA; allí solo viaja X-Recaptcha-Token (publicRecaptchaInterceptor).
+  if (
+    !esApiSaul3 ||
+    esLogin ||
+    esRefresh ||
+    req.headers.has('Authorization') ||
+    esContextoPublicoCodigoPolicia()
+  ) {
     return next(req);
   }
 
