@@ -30,7 +30,6 @@ import {
   getAuthCookie,
   setAuthCookie,
 } from '../utils/auth-cookie.util';
-import { RECAPTCHA_TOKEN_COOKIE_KEY } from '../constants/recaptcha.constants';
 import { PermisosService } from './permisos.service';
 
 const INTERVAL_CONTROL_INACTIVIDAD_MS = 10_000;
@@ -84,19 +83,6 @@ export class AuthService {
       return false;
     }
     return !this.estaVencido(token, 0);
-  }
-
-  /**
-   * Indica si existe una sesión de funcionario iniciada (aunque el access token
-   * esté vencido y pendiente de refresh). Evita degradar peticiones de funcionario
-   * al flujo reCAPTCHA ciudadano.
-   */
-  tieneSesionIniciada(): boolean {
-    return (
-      getAuthCookie(AUTH_COOKIE_KEY) === 'true' ||
-      Boolean(this.obtenerToken()?.trim()) ||
-      Boolean(this.obtenerRefreshToken()?.trim())
-    );
   }
 
   obtenerToken(): string | null {
@@ -449,7 +435,6 @@ export class AuthService {
     deleteAuthCookie(AUTH_REFRESH_EXPIRES_COOKIE_KEY);
     deleteAuthCookie(`${AUTH_COOKIE_KEY}-user`);
     deleteAuthCookie(`${AUTH_COOKIE_KEY}-roles`);
-    deleteAuthCookie(RECAPTCHA_TOKEN_COOKIE_KEY);
     sessionStorage.removeItem(AUTH_ROLES_SESSION_KEY);
     sessionStorage.removeItem(AUTH_ROLES_SESSION_KEY_LEGACY);
     sessionStorage.removeItem('auth-permisos-cache');

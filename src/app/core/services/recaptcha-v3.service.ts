@@ -58,11 +58,7 @@ export class RecaptchaV3Service {
         script.defer = true;
         script.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(siteKey)}`;
         script.onload = () => resolve();
-        script.onerror = () => {
-          script.remove();
-          this.scriptLoaded = null;
-          reject(new Error('No se pudo cargar el script de reCAPTCHA'));
-        };
+        script.onerror = () => reject(new Error('No se pudo cargar el script de reCAPTCHA'));
         document.head.appendChild(script);
       });
     }

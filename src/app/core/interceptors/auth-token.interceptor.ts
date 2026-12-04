@@ -10,24 +10,20 @@ import {
 import { AuthService } from '../services/auth.service';
 import { getAuthCookie } from '../utils/auth-cookie.util';
 
-const conToken = (req: HttpRequest<unknown>, token: string): HttpRequest<unknown> => {
-  const tokenLimpio = token.trim();
-  const tipo = (getAuthCookie(AUTH_TOKEN_TYPE_COOKIE_KEY) ?? 'Bearer').trim() || 'Bearer';
-  return req.clone({
+const conToken = (req: HttpRequest<unknown>, token: string): HttpRequest<unknown> =>
+  req.clone({
     setHeaders: {
-      Authorization: `${tipo} ${tokenLimpio}`,
+      Authorization: `${getAuthCookie(AUTH_TOKEN_TYPE_COOKIE_KEY) ?? 'Bearer'} ${token}`,
     },
   });
-};
 
 /**
  * Adjunta el access token a las peticiones Saul3.
  *
  * Flujo:
- *  1. ¿Token vigente? Sí  -> request con token (si responde 401, intenta refresh).
- *  2. ¿Token expirado o ausente con sesión iniciada? Sí -> refresh -> request con el nuevo token.
- *  3. Si el refresh falla (o llega un 401 incluso tras refrescar) -> se cierra la sesión local
- *     sin degradar a flujo ciudadano.
+ *  1. ¿Token expirado? No  -> request con token.
+ *  2. ¿Token expirado? Sí  -> refresh (token + refresh-token nuevos) -> request con el nuevo token.
+ *  3. Si el refresh falla (o llega un 401 incluso tras refrescar) -> se cierra la sesión local.
  */
 export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   const esApiSaul3 = req.url.startsWith(environment.SAUL3_API_URL);
@@ -39,7 +35,7 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const auth = inject(AuthService);
-  const token = auth.obtenerToken()?.trim() || null;
+  const token = auth.obtenerToken();
 
   const cerrarPorExpiracion = (error: unknown) => {
     auth.cerrarSesionPorExpiracion();
@@ -48,7 +44,7 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
 
   /** Refresca (una sola llamada compartida) y reintenta la petición con el token nuevo. */
   const refrescarYReintentar = () => {
-    if (!auth.obtenerRefreshToken()?.trim() || auth.refreshTokenExpirado()) {
+    if (auth.refreshTokenExpirado()) {
       return cerrarPorExpiracion(
         new HttpErrorResponse({ status: 401, statusText: 'Sesión expirada' }),
       );
@@ -56,30 +52,11 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
 
     return auth.refrescarToken().pipe(
       catchError((error: unknown) => cerrarPorExpiracion(error)),
-      switchMap((nuevoToken) => {
-        const nuevoLimpio = nuevoToken?.trim();
-        if (!nuevoLimpio) {
-          return cerrarPorExpiracion(
-            new HttpErrorResponse({ status: 401, statusText: 'Sesión expirada' }),
-          );
-        }
-
-        return next(conToken(req, nuevoLimpio)).pipe(
-          catchError((error: unknown) => {
-            if (error instanceof HttpErrorResponse && error.status === 401) {
-              return cerrarPorExpiracion(error);
-            }
-            return throwError(() => error);
-          }),
-        );
-      }),
+      switchMap((nuevoToken) => next(conToken(req, nuevoToken))),
     );
   };
 
   if (!token) {
-    if (auth.tieneSesionIniciada()) {
-      return refrescarYReintentar();
-    }
     return next(req);
   }
 
