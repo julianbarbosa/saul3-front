@@ -1,6 +1,6 @@
 <section class="container py-4" aria-labelledby="lista-programacion-pedagogia-titulo">
   <app-page-header
-    titulo="Programaciones de Pedagogía"
+    [titulo]="titulo"
     tituloId="lista-programacion-pedagogia-titulo"
     descripcion="Consulta las jornadas pedagógicas programadas."
   />
@@ -45,6 +45,7 @@
       title="Agregar asistente"
       [soloIcono]="true"
       [compacto]="true"
+      (clicked)="abrirModalAgregarAsistente(fila)"
     />
     <a
       class="btn btn-sm btn-outline-success"
@@ -66,6 +67,150 @@
     />
   </div>
 </ng-template>
+
+<ng-template #celdaAccionAgregarComparendo let-comparendo>
+  <app-button
+    [label]="agregandoAsistenteId() === comparendo.idComparendo ? 'Agregando…' : 'Agregar'"
+    icono="person-plus"
+    [title]="'Agregar a ' + comparendo.nombreInfractor"
+    [ariaLabel]="'Agregar a ' + comparendo.nombreInfractor"
+    [soloIcono]="true"
+    [compacto]="true"
+    [disabled]="agregandoAsistenteId() !== null"
+    (clicked)="agregarAsistente(comparendo)"
+  />
+</ng-template>
+
+@if (modalAgregarAsistenteAbierto()) {
+  <div
+    class="modal fade show d-block"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="agregar-asistente-pedagogia-titulo"
+    [attr.aria-busy]="cargandoComparendosDisponibles() || agregandoAsistenteId() !== null"
+  >
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="agregar-asistente-pedagogia-titulo">
+            Agregar asistente
+          </h2>
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Cerrar"
+            [disabled]="agregandoAsistenteId() !== null"
+            (click)="cerrarModalAgregarAsistente()"
+          ></button>
+        </div>
+
+        <div class="modal-body">
+          <p class="text-muted">
+            Busca comparendos disponibles por fecha, identificación o número de expediente o
+            comparendo. Puedes combinar los filtros.
+          </p>
+
+          <form
+            [formGroup]="formularioBusquedaComparendos"
+            (ngSubmit)="buscarComparendosDisponibles(1)"
+            class="row g-3 align-items-end mb-4"
+          >
+            <div class="col-md-3">
+              <app-input-text
+                id="buscar-comparendo-fecha"
+                [attr.id]="null"
+                type="date"
+                label="Fecha"
+                [value]="formularioBusquedaComparendos.controls.fecha.value"
+                (valueChange)="actualizarFechaBusquedaComparendo($event)"
+              />
+            </div>
+            <div class="col-md-3">
+              <app-input-text
+                id="buscar-comparendo-identificacion"
+                [attr.id]="null"
+                label="Identificación"
+                [value]="formularioBusquedaComparendos.controls.identificacion.value"
+                autocomplete="off"
+                (valueChange)="actualizarIdentificacionBusquedaComparendo($event)"
+              />
+            </div>
+            <div class="col-md-3">
+              <app-input-text
+                id="buscar-comparendo-numero"
+                [attr.id]="null"
+                label="Expediente o comparendo"
+                [value]="formularioBusquedaComparendos.controls.comparendo.value"
+                autocomplete="off"
+                (valueChange)="actualizarNumeroBusquedaComparendo($event)"
+              />
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+              <app-button
+                label="Buscar"
+                type="submit"
+                [relleno]="true"
+                [disabled]="cargandoComparendosDisponibles()"
+              />
+              <app-button
+                label="Limpiar"
+                variante="primario"
+                [disabled]="cargandoComparendosDisponibles()"
+                (clicked)="limpiarBusquedaComparendos()"
+              />
+            </div>
+          </form>
+
+          @if (errorComparendosDisponibles()) {
+            <div class="alert alert-danger" role="alert">{{ errorComparendosDisponibles() }}</div>
+          }
+          @if (errorAgregarAsistente()) {
+            <div class="alert alert-danger" role="alert">{{ errorAgregarAsistente() }}</div>
+          }
+
+          @if (cargandoComparendosDisponibles()) {
+            <div class="text-center py-5 text-muted" role="status" aria-live="polite">
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              Buscando comparendos disponibles…
+            </div>
+          } @else if (!errorComparendosDisponibles()) {
+            <app-table
+              [columns]="columnasComparendosDisponibles()"
+              [data]="comparendosDisponibles()"
+              [total]="totalComparendosDisponibles()"
+              [page]="paginaComparendosDisponibles"
+              [pageSize]="perPageComparendosDisponibles"
+              [pageSizeOptions]="[15, 30, 50]"
+              [mostrarBotonLimpiar]="false"
+              [mostrarBotonAplicar]="false"
+              textoRegistros="comparendos disponibles"
+              rowIdField="idComparendo"
+              (pageChange)="cambiarPaginaComparendosDisponibles($event)"
+              (pageSizeChange)="cambiarTamanoPaginaComparendosDisponibles($event)"
+            />
+          }
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="agregandoAsistenteId() !== null"
+            (click)="cerrarModalAgregarAsistente()"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    class="modal-backdrop fade show"
+    aria-hidden="true"
+    (click)="cerrarModalAgregarAsistente()"
+  ></div>
+}
 
 @if (modalEdicionAbierto()) {
   <div
@@ -285,4 +430,16 @@
   [mensaje]="resultadoEdicion()?.mensaje ?? ''"
   [variante]="resultadoEdicion()?.tipo ?? 'info'"
   (cerrar)="cerrarResultadoEdicion()"
+/>
+
+<app-modal-mensaje
+  [visible]="resultadoAgregarAsistente() !== null"
+  [titulo]="
+    resultadoAgregarAsistente()?.tipo === 'exito'
+      ? 'Operación exitosa'
+      : 'No fue posible completar la operación'
+  "
+  [mensaje]="resultadoAgregarAsistente()?.mensaje ?? ''"
+  [variante]="resultadoAgregarAsistente()?.tipo ?? 'info'"
+  (cerrar)="cerrarResultadoAgregarAsistente()"
 />
