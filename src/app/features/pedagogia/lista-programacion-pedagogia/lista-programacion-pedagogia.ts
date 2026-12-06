@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { Button } from '../../../shared/components/button/button';
 import { Etiqueta } from '../../../shared/components/etiqueta/etiqueta';
@@ -15,8 +15,10 @@ import { ResponseI } from '../../../core/interfaces/response.interface';
 import {
   CapacitadorPedagogia,
   CatalogoPedagogia,
+  ComparendoDisponible,
   CrearProgramacionPedagogiaPayload,
   FechaPedagogia,
+  FiltrosComparendosDisponibles,
   PedagogiaService,
 } from '../../../core/services/pedagogia.service';
 
@@ -40,9 +42,12 @@ type FilaProgramacion = Registro & { registroOriginal?: Registro };
   templateUrl: './lista-programacion-pedagogia.html',
 })
 export class ListaProgramacionPedagogia implements OnInit {
+  private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   private readonly pedagogiaService = inject(PedagogiaService);
   private edicionCargaId = 0;
+
+  readonly titulo = this.route.snapshot.title ?? 'Calendario de Programaciones';
 
   readonly formularioEdicion = this.formBuilder.group({
     duracion: this.formBuilder.nonNullable.control('', Validators.required),
@@ -60,9 +65,17 @@ export class ListaProgramacionPedagogia implements OnInit {
     lugar: this.formBuilder.nonNullable.control('', Validators.required),
     observaciones: this.formBuilder.nonNullable.control(''),
   });
+  readonly formularioBusquedaComparendos = this.formBuilder.nonNullable.group({
+    fecha: '',
+    identificacion: '',
+    comparendo: '',
+  });
 
   private readonly celdaAcciones =
     viewChild<TemplateRef<{ $implicit: FilaProgramacion }>>('celdaAcciones');
+  private readonly celdaAccionAgregarComparendo = viewChild<
+    TemplateRef<{ $implicit: ComparendoDisponible }>
+  >('celdaAccionAgregarComparendo');
 
   readonly columnas = computed<ColumnaTabla[]>(() => [
     { label: 'Acciones', campo: null, width: '15%', template: this.celdaAcciones() },
@@ -81,11 +94,22 @@ export class ListaProgramacionPedagogia implements OnInit {
   readonly cargando = signal(false);
   readonly error = signal('');
   readonly modalEdicionAbierto = signal(false);
+  readonly modalAgregarAsistenteAbierto = signal(false);
   readonly cargandoEdicion = signal(false);
+  readonly cargandoComparendosDisponibles = signal(false);
   readonly guardandoEdicion = signal(false);
+  readonly agregandoAsistenteId = signal<number | null>(null);
   readonly errorEdicion = signal('');
+  readonly errorComparendosDisponibles = signal('');
+  readonly errorAgregarAsistente = signal('');
   readonly formularioEdicionEnviado = signal(false);
   readonly resultadoEdicion = signal<{ tipo: 'exito' | 'error'; mensaje: string } | null>(null);
+  readonly resultadoAgregarAsistente = signal<{ tipo: 'exito' | 'error'; mensaje: string } | null>(
+    null,
+  );
+  readonly comparendosDisponibles = signal<ComparendoDisponible[]>([]);
+  readonly programacionAgregarAsistente = signal<number | null>(null);
+  readonly totalComparendosDisponibles = signal(0);
   readonly capacitadores = signal<CapacitadorPedagogia[]>([]);
   readonly pedagogias = signal<CatalogoPedagogia[]>([]);
   readonly fechas = signal<FechaPedagogia[]>([]);
@@ -105,8 +129,32 @@ export class ListaProgramacionPedagogia implements OnInit {
     { value: 'virtual', label: 'Virtual' },
   ];
 
+  readonly columnasComparendosDisponibles = computed<ColumnaTabla[]>(() => [
+    {
+      label: 'Acciones',
+      campo: null,
+      width: '8%',
+      template: this.celdaAccionAgregarComparendo(),
+    },
+    { label: 'Id', campo: 'idComparendo', width: '6%', activateFilter: false },
+    { label: 'Expediente', campo: 'numeroExpediente', width: '12%', activateFilter: false },
+    { label: 'Comparendo', campo: 'numeroComparendo', width: '12%', activateFilter: false },
+    { label: 'Identificación', campo: 'identificacion', width: '12%', activateFilter: false },
+    { label: 'Infractor', campo: 'nombreInfractor', width: '18%', activateFilter: false },
+    { label: 'Fecha', campo: 'fechaComparendo', width: '15%', activateFilter: false },
+    {
+      label: 'Comportamiento contrario',
+      campo: 'comportamientoContrario',
+      width: '17%',
+      activateFilter: false,
+    },
+  ]);
+
   page = 1;
   pageSize = 10;
+  paginaComparendosDisponibles = 1;
+  perPageComparendosDisponibles = 15;
+  private busquedaComparendosId = 0;
 
   ngOnInit(): void {
     this.cargarListado();
@@ -129,6 +177,173 @@ export class ListaProgramacionPedagogia implements OnInit {
   onCambioTamanoPagina(tamano: number): void {
     this.pageSize = tamano;
     this.page = 1;
+  }
+
+  abrirModalAgregarAsistente(fila: FilaProgramacion): void {
+    const registro = fila.registroOriginal ?? fila;
+    const idProgramacion = this.idNumerico(
+      this.obtener(registro, 'id', 'idProgramacionPedagogia', 'idprogramacionpedagogia'),
+    );
+    this.modalAgregarAsistenteAbierto.set(true);
+    this.programacionAgregarAsistente.set(idProgramacion);
+    this.formularioBusquedaComparendos.reset();
+    this.paginaComparendosDisponibles = 1;
+    this.perPageComparendosDisponibles = 15;
+    this.comparendosDisponibles.set([]);
+    this.totalComparendosDisponibles.set(0);
+    this.errorComparendosDisponibles.set('');
+    this.errorAgregarAsistente.set('');
+
+    if (idProgramacion === null) {
+      this.errorComparendosDisponibles.set(
+        'No se encontró el ID de la programación para buscar comparendos.',
+      );
+      return;
+    }
+
+    this.buscarComparendosDisponibles();
+  }
+
+  cerrarModalAgregarAsistente(): void {
+    if (this.agregandoAsistenteId() !== null) {
+      return;
+    }
+    this.busquedaComparendosId++;
+    this.modalAgregarAsistenteAbierto.set(false);
+    this.programacionAgregarAsistente.set(null);
+    this.cargandoComparendosDisponibles.set(false);
+    this.errorComparendosDisponibles.set('');
+    this.errorAgregarAsistente.set('');
+    this.comparendosDisponibles.set([]);
+    this.totalComparendosDisponibles.set(0);
+  }
+
+  actualizarFechaBusquedaComparendo(valor: string): void {
+    this.formularioBusquedaComparendos.controls.fecha.setValue(valor);
+  }
+
+  actualizarIdentificacionBusquedaComparendo(valor: string): void {
+    this.formularioBusquedaComparendos.controls.identificacion.setValue(valor);
+  }
+
+  actualizarNumeroBusquedaComparendo(valor: string): void {
+    this.formularioBusquedaComparendos.controls.comparendo.setValue(valor);
+  }
+
+  limpiarBusquedaComparendos(): void {
+    this.formularioBusquedaComparendos.reset();
+    this.buscarComparendosDisponibles(1);
+  }
+
+  buscarComparendosDisponibles(pagina = 1, perPage = this.perPageComparendosDisponibles): void {
+    const idProgramacion = this.programacionAgregarAsistente();
+    if (idProgramacion === null) {
+      this.errorComparendosDisponibles.set(
+        'No se encontró el ID de la programación para buscar comparendos.',
+      );
+      return;
+    }
+
+    const valores = this.formularioBusquedaComparendos.getRawValue();
+    const filtros: FiltrosComparendosDisponibles = { page: pagina, per_page: perPage };
+    for (const campo of ['fecha', 'identificacion', 'comparendo'] as const) {
+      const valor = valores[campo].trim();
+      if (valor) {
+        filtros[campo] = valor;
+      }
+    }
+
+    const busquedaId = ++this.busquedaComparendosId;
+    this.cargandoComparendosDisponibles.set(true);
+    this.errorComparendosDisponibles.set('');
+    this.errorAgregarAsistente.set('');
+    this.paginaComparendosDisponibles = pagina;
+    this.perPageComparendosDisponibles = perPage;
+
+    this.pedagogiaService.listarComparendosDisponibles(idProgramacion, filtros).subscribe({
+      next: (respuesta) => {
+        if (busquedaId !== this.busquedaComparendosId || !this.modalAgregarAsistenteAbierto()) {
+          return;
+        }
+        this.cargandoComparendosDisponibles.set(false);
+        const resultado = this.extraerComparendosDisponibles(respuesta);
+        if (resultado.error) {
+          this.errorComparendosDisponibles.set(resultado.error);
+          this.comparendosDisponibles.set([]);
+          this.totalComparendosDisponibles.set(0);
+          return;
+        }
+        this.comparendosDisponibles.set(resultado.comparendos);
+        this.totalComparendosDisponibles.set(resultado.total);
+        this.paginaComparendosDisponibles = resultado.pagina;
+        this.perPageComparendosDisponibles = resultado.perPage;
+      },
+      error: (error: unknown) => {
+        if (busquedaId !== this.busquedaComparendosId || !this.modalAgregarAsistenteAbierto()) {
+          return;
+        }
+        this.cargandoComparendosDisponibles.set(false);
+        this.comparendosDisponibles.set([]);
+        this.totalComparendosDisponibles.set(0);
+        this.errorComparendosDisponibles.set(
+          this.mensajeErrorComparendos(error, 'No fue posible consultar los comparendos.'),
+        );
+        console.error('Error al buscar comparendos disponibles:', error);
+      },
+    });
+  }
+
+  cambiarPaginaComparendosDisponibles(pagina: number): void {
+    this.buscarComparendosDisponibles(pagina);
+  }
+
+  cambiarTamanoPaginaComparendosDisponibles(perPage: number): void {
+    this.buscarComparendosDisponibles(1, perPage);
+  }
+
+  agregarAsistente(comparendo: ComparendoDisponible): void {
+    const idProgramacion = this.programacionAgregarAsistente();
+    if (idProgramacion === null || this.agregandoAsistenteId() !== null) {
+      return;
+    }
+
+    this.errorAgregarAsistente.set('');
+    this.agregandoAsistenteId.set(comparendo.idComparendo);
+    this.pedagogiaService
+      .inscribirPedagogia(
+        comparendo.identificacion,
+        comparendo.idComparendo,
+        idProgramacion,
+        comparendo.contacto ?? undefined,
+      )
+      .subscribe({
+        next: (respuesta) => {
+          this.agregandoAsistenteId.set(null);
+          if (respuesta.success === false) {
+            this.errorAgregarAsistente.set(
+              respuesta.msg ?? respuesta.message ?? 'No se pudo agregar el asistente.',
+            );
+            return;
+          }
+          this.cerrarModalAgregarAsistente();
+          this.resultadoAgregarAsistente.set({
+            tipo: 'exito',
+            mensaje: respuesta.msg ?? respuesta.message ?? 'Asistente agregado correctamente.',
+          });
+          this.cargarListado();
+        },
+        error: (error: unknown) => {
+          this.agregandoAsistenteId.set(null);
+          this.errorAgregarAsistente.set(
+            this.mensajeErrorComparendos(error, 'No fue posible agregar el asistente.'),
+          );
+          console.error('Error al agregar asistente a la programación:', error);
+        },
+      });
+  }
+
+  cerrarResultadoAgregarAsistente(): void {
+    this.resultadoAgregarAsistente.set(null);
   }
 
   abrirEdicion(fila: FilaProgramacion): void {
@@ -364,6 +579,112 @@ export class ListaProgramacionPedagogia implements OnInit {
 
   cerrarResultadoEdicion(): void {
     this.resultadoEdicion.set(null);
+  }
+
+  private extraerComparendosDisponibles(respuesta: ResponseI): {
+    comparendos: ComparendoDisponible[];
+    total: number;
+    pagina: number;
+    perPage: number;
+    error: string | null;
+  } {
+    if (respuesta.success === false) {
+      return {
+        comparendos: [],
+        total: 0,
+        pagina: 1,
+        perPage: this.perPageComparendosDisponibles,
+        error: respuesta.msg ?? respuesta.message ?? 'No fue posible consultar los comparendos.',
+      };
+    }
+
+    if (!Array.isArray(respuesta.data)) {
+      return {
+        comparendos: [],
+        total: 0,
+        pagina: 1,
+        perPage: this.perPageComparendosDisponibles,
+        error: 'El servicio devolvió un listado de comparendos inesperado.',
+      };
+    }
+
+    const pagination = this.aRegistro(this.aRegistro(respuesta)?.['pagination']);
+    const total = this.enteroNoNegativo(pagination?.['totalItems']);
+    const pagina = this.idNumerico(pagination?.['currentPage']);
+    const perPage = this.idNumerico(pagination?.['perPage']);
+    if (pagination && (total === null || pagina === null || perPage === null)) {
+      return {
+        comparendos: [],
+        total: 0,
+        pagina: 1,
+        perPage: this.perPageComparendosDisponibles,
+        error: 'El servicio devolvió información de paginación inválida.',
+      };
+    }
+
+    const comparendos: ComparendoDisponible[] = [];
+    for (const item of respuesta.data) {
+      const registro = this.aRegistro(item);
+      const idComparendo = this.idNumerico(registro?.['idComparendo']);
+      const numeroExpediente = this.textoError(registro?.['numeroExpediente']);
+      const numeroComparendo = this.textoError(registro?.['numeroComparendo']);
+      const identificacion = this.textoError(registro?.['identificacion']);
+      const nombreInfractorRaw = registro?.['nombreInfractor'];
+      const nombreInfractor =
+        typeof nombreInfractorRaw === 'string' && nombreInfractorRaw.trim()
+          ? nombreInfractorRaw.trim()
+          : 'Sin nombre registrado';
+      const contacto = registro?.['contacto'];
+      const fechaComparendo = this.textoError(registro?.['fechaComparendo']);
+      const comportamientoContrario = this.textoError(registro?.['comportamientoContrario']);
+      if (
+        idComparendo === null ||
+        !numeroExpediente ||
+        !numeroComparendo ||
+        !identificacion ||
+        (nombreInfractorRaw !== null && typeof nombreInfractorRaw !== 'string') ||
+        (contacto !== null && typeof contacto !== 'string') ||
+        !fechaComparendo ||
+        !comportamientoContrario
+      ) {
+        return {
+          comparendos: [],
+          total: 0,
+          pagina: 1,
+          perPage: this.perPageComparendosDisponibles,
+          error: 'El servicio devolvió un comparendo disponible inválido.',
+        };
+      }
+      comparendos.push({
+        idComparendo,
+        numeroExpediente,
+        numeroComparendo,
+        identificacion,
+        nombreInfractor,
+        contacto,
+        fechaComparendo,
+        comportamientoContrario,
+      });
+    }
+    return {
+      comparendos,
+      total: total ?? comparendos.length,
+      pagina: pagina ?? this.paginaComparendosDisponibles,
+      perPage: perPage ?? this.perPageComparendosDisponibles,
+      error: null,
+    };
+  }
+
+  private mensajeErrorComparendos(error: unknown, predeterminado: string): string {
+    const httpError = error instanceof HttpErrorResponse ? error : null;
+    const cuerpo = this.aRegistro(httpError?.error);
+    return (
+      this.textoError(cuerpo?.['message']) ??
+      this.textoError(cuerpo?.['msg']) ??
+      (httpError?.status === 401 || httpError?.status === 403
+        ? 'No tiene permiso para realizar esta acción.'
+        : predeterminado)
+    );
   }
 
   private filaSeleccionada = signal<FilaProgramacion | null>(null);
