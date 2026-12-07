@@ -4,6 +4,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
   selector: 'app-button',
   imports: [],
   templateUrl: './button.html',
+  styleUrl: './button.css',
 })
 export class Button {
   @Input({ required: true }) label = '';
@@ -14,6 +15,11 @@ export class Button {
   @Input() variante: 'primario' | 'exito' | 'peligro' = 'primario';
   /** «Middle button»: ocupa todo el ancho disponible. */
   @Input() bloque = false;
+  @Input() icono: string | null = null;
+  @Input() title: string | null = null;
+  @Input() ariaLabel: string | null = null;
+  @Input() soloIcono = false;
+  @Input() compacto = false;
 
   @Output() clicked = new EventEmitter<void>();
 

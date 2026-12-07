@@ -71,6 +71,8 @@ export interface ColumnaTabla {
   iconoFiltro?: boolean;
   activateFilter?: boolean;
   tipoFiltro?: string;
+  filtroEntrada?: boolean;
+  filtroInputmode?: 'numeric' | 'text';
   opciones?: unknown[];
   options?: unknown[];
   filtroPlaceholder?: string;
@@ -97,6 +99,12 @@ export interface OrdenTablaEvento {
   direccion: DireccionOrden;
 }
 
+export type ItemPaginadorGovco =
+  | { tipo: 'prev'; deshabilitado: boolean }
+  | { tipo: 'next'; deshabilitado: boolean }
+  | { tipo: 'numero'; valor: number; activo: boolean }
+  | { tipo: 'puntos' };
+
 /**
  * Tabla reutilizable para listados con filtros superiores, filtro por columna
  * y paginación. Es solo presentación: no llama APIs. El contenedor arma
@@ -122,6 +130,8 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   @Input() mostrarEnlaceRelacionar = false;
   @Input() mostrarBotonLimpiar = true;
   @Input() mostrarBotonAplicar = true;
+  /** Barra «Mostrar», contador y controles de página (por defecto visible). */
+  @Input() mostrarPaginacion = true;
   @Input() mostrarBotonEditar = false;
   @Input() editFilter = false;
   /** Primera columna con checkbox por fila y “seleccionar página” en cabecera. */
@@ -165,7 +175,7 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   /** Clic en una cabecera `sortable`: misma columna alterna ASC/DESC; otra columna empieza en ASC. */
   @Output() sortChange = new EventEmitter<OrdenTablaEvento>();
 
-  paginas: number[] = [];
+  itemsPaginador: ItemPaginadorGovco[] = [];
 
   /**
    * true en pantallas angostas (celular): cada fila se muestra como tarjeta.
@@ -314,6 +324,10 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
     return this.mostrarIconoFiltro(column) && column.activateFilter !== false && !!this.claveConsulta(column);
   }
 
+  tieneFiltrosEntrada(): boolean {
+    return this.columns.some((column) => column.filtroEntrada);
+  }
+
   /** La columna tiene un filtro aplicado: el embudo queda relleno aunque la tarjeta esté cerrada. */
   filtroActivo(column: ColumnaTabla): boolean {
     return this.valorFiltroColumna(column).trim() !== '';
@@ -407,10 +421,66 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
 
   calcularPaginacion(): void {
     this.totalPaginas = Math.max(1, Math.ceil(this.total / this.pageSize));
-    const ventana = 2;
-    const inicio = Math.max(1, this.page - ventana);
-    const fin = Math.min(this.totalPaginas, this.page + ventana);
-    this.paginas = Array.from({ length: fin - inicio + 1 }, (_, i) => inicio + i);
+    this.itemsPaginador = this.dibujarElementosPaginador(this.totalPaginas, this.page);
+  }
+
+  trackItemPaginador(item: ItemPaginadorGovco, indice: number): string {
+    if (item.tipo === 'numero') {
+      return `numero-${item.valor}`;
+    }
+    return `${item.tipo}-${indice}`;
+  }
+
+  /** Ventana de páginas Gov.co (misma lógica que el paginador oficial). */
+  private dibujarElementosPaginador(pages: number, page: number): ItemPaginadorGovco[] {
+    const items: ItemPaginadorGovco[] = [];
+    items.push({ tipo: 'prev', deshabilitado: page <= 1 });
+
+    if (pages < 6) {
+      for (let p = 1; p <= pages; p++) {
+        items.push({ tipo: 'numero', valor: p, activo: page === p });
+      }
+    } else {
+      let beforePages = page - 1;
+      let afterPages = page + 1;
+
+      if (page > 2) {
+        items.push({ tipo: 'numero', valor: 1, activo: page === 1 });
+        if (page > 3) {
+          items.push({ tipo: 'puntos' });
+        }
+      }
+
+      if (page === 1) {
+        afterPages += 2;
+      } else if (page === 2) {
+        afterPages += 1;
+      }
+
+      if (page === pages) {
+        beforePages -= 2;
+      } else if (page === pages - 1) {
+        beforePages -= 1;
+      }
+
+      const inicioVentana = Math.max(1, beforePages);
+      for (let p = inicioVentana; p <= afterPages; p++) {
+        if (p > pages) {
+          continue;
+        }
+        items.push({ tipo: 'numero', valor: p, activo: page === p });
+      }
+
+      if (page < pages - 1) {
+        if (page < pages - 2) {
+          items.push({ tipo: 'puntos' });
+        }
+        items.push({ tipo: 'numero', valor: pages, activo: page === pages });
+      }
+    }
+
+    items.push({ tipo: 'next', deshabilitado: page >= pages });
+    return items;
   }
 
   cambiarPagina(p: number): void {

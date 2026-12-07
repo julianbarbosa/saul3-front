@@ -4,6 +4,10 @@ import { Forbidden } from './features/auth/forbidden/forbidden';
 import { Login } from './features/auth/login/login';
 import { Layout } from './features/main/layout/layout';
 import { Main } from './features/main/main/main';
+import { CrearPedagogia } from './features/pedagogia/crear-pedagogia/crear-pedagogia';
+import { ListarPedagogia } from './features/pedagogia/listar-pedagogia/listar-pedagogia';
+import { ListaProgramacionPedagogia } from './features/pedagogia/lista-programacion-pedagogia/lista-programacion-pedagogia';
+import { ProgramarPedagogia } from './features/pedagogia/programar-pedagogia/programar-pedagogia';
 
 export const routes: Routes = [
   {
@@ -34,8 +38,29 @@ export const routes: Routes = [
           import('./features/comparendo/comparendo-module').then((m) => m.ComparendoModule),
       },
       {
+        path: 'pedagogia/calendario',
+        component: ListaProgramacionPedagogia,
+        title: 'Calendario de Programaciones',
+      },
+      {
+        path: 'pedagogia/listar',
+        component: ListarPedagogia,
+        title: 'Listar Pedagogía',
+      },
+      {
+        path: 'pedagogia/crear',
+        component: CrearPedagogia,
+        title: 'Crear Pedagogía',
+      },
+      {
+        path: 'pedagogia/programar',
+        component: ProgramarPedagogia,
+        title: 'Programar Pedagogía',
+      },
+
+      {
         path: '',
-        redirectTo: 'comparendo/descargar',
+        redirectTo: 'comparendo/sincronizar',
         pathMatch: 'full',
       },
     ],
@@ -51,13 +76,12 @@ export const routes: Routes = [
   {
     path: 'visita',
     component: Layout,
-    // canActivate: [authGuard],
+    canActivate: [authGuard],
     children: [
       {
         path: '',
-        loadChildren: () =>
-          import('./features/visita/visita-module').then((m) => m.VisitaModule),
-      }
+        loadChildren: () => import('./features/visita/visita-module').then((m) => m.VisitaModule),
+      },
     ],
   },
   {
@@ -71,6 +95,18 @@ export const routes: Routes = [
           import('./features/control-sanciones/control-sanciones-module').then(
             (m) => m.ControlSancionesModule,
           ),
+      },
+    ],
+  },
+  {
+    path: 'firma-digital',
+    component: Layout,
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        loadChildren: () =>
+          import('./features/firma-digital/firma-digital-module').then((m) => m.FirmaDigitalModule),
       },
     ],
   },

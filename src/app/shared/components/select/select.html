@@ -2,35 +2,86 @@
   class="form-group campo"
   [class.campo--error]="enError"
   [class.campo--exito]="enExito"
-  [class.campo--deshabilitado]="readOnly"
+  [class.campo--deshabilitado]="readOnly || disabled"
 >
-  <label class="campo__label" [for]="id">
+  <label class="campo__label" [for]="id" [id]="id + '-label'">
     {{ label }}
     @if (required) {
       <span class="campo__requerido" aria-hidden="true">&nbsp;*</span>
     }
   </label>
-  <select
-    class="form-select campo__control"
-    [class.campo__control--vacio]="vacio"
-    [id]="id"
-    [disabled]="readOnly"
-    [required]="required"
-    [attr.aria-required]="required || null"
-    [attr.aria-invalid]="enError || null"
-    [attr.aria-describedby]="enError ? idError : null"
-    (change)="onChange($event)"
-    (blur)="onBlur()"
+
+  <div
+    class="campo__select"
+    [class.campo__select--abierto]="abierto()"
+    [class.campo__select--deshabilitado]="readOnly || disabled"
   >
-    @if (vacio) {
-      <option value="" selected [disabled]="required">{{ placeholder }}</option>
+    <button
+      type="button"
+      class="campo__control campo__disparador"
+      [class.campo__control--vacio]="vacio"
+      [id]="id"
+      [disabled]="readOnly || disabled"
+      [attr.aria-required]="required || null"
+      [attr.aria-invalid]="enError || null"
+      [attr.aria-describedby]="enError ? idError : null"
+      [attr.aria-expanded]="abierto()"
+      aria-haspopup="listbox"
+      [attr.aria-controls]="idLista"
+      (click)="alternarLista()"
+      (keydown)="onDisparadorKeydown($event)"
+      (blur)="onDisparadorBlur()"
+    >
+      <span class="campo__disparador-texto">{{ textoVisible() }}</span>
+    </button>
+    <i
+      class="bi bi-chevron-down campo__flecha"
+      [class.campo__flecha--abierta]="abierto()"
+      aria-hidden="true"
+    ></i>
+
+    @if (abierto() && !readOnly && !disabled) {
+      <ul class="campo__lista" [id]="idLista" role="listbox" [attr.aria-labelledby]="id + '-label'">
+        @for (option of options; track trackOption(option) + '|' + $index) {
+          <li
+            class="campo__opcion"
+            role="option"
+            [class.campo__opcion--seleccionada]="esOpcionSeleccionada(option)"
+            [class.campo__opcion--resaltada]="
+              indiceResaltado() === $index && !esOpcionSeleccionada(option)
+            "
+            [attr.aria-selected]="esOpcionSeleccionada(option)"
+            (mouseenter)="resaltarOpcion($index)"
+            (mousedown)="seleccionarOpcion(option, $event)"
+          >
+            {{ optionLabel(option) }}
+          </li>
+        }
+      </ul>
     }
-    @for (option of options; track trackOption(option) + '|' + $index) {
-      <option [value]="optionValue(option)" [selected]="optionValue(option) === valorActual">
-        {{ optionLabel(option) }}
-      </option>
-    }
-  </select>
+
+    <!-- Compatibilidad con pruebas y lectores que esperan un control nativo. -->
+    <select
+      class="campo__nativo-oculto"
+      tabindex="-1"
+      aria-hidden="true"
+      [disabled]="readOnly || disabled"
+      [required]="required"
+      [value]="valorActual"
+      (change)="onChange($event)"
+      (blur)="onBlur()"
+    >
+      @if (vacio) {
+        <option value="" selected [disabled]="required">{{ placeholder }}</option>
+      }
+      @for (option of options; track trackOption(option) + '|' + $index) {
+        <option [value]="optionValue(option)" [selected]="optionValue(option) === valorActual">
+          {{ optionLabel(option) }}
+        </option>
+      }
+    </select>
+  </div>
+
   @if (enError) {
     <small class="campo__mensaje-error" [id]="idError" role="alert">{{ mensajeError }}</small>
   }

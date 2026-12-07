@@ -1,0 +1,68 @@
+<div class="container-fluid py-3">
+  <app-page-header [titulo]="titulo" [descripcion]="descripcion" />
+
+  <form
+    class="reporte"
+    [formGroup]="formulario"
+    (ngSubmit)="descargar()"
+    novalidate
+    [attr.aria-busy]="descargando()"
+  >
+    <fieldset class="reporte__campos" [disabled]="descargando()">
+      <legend class="reporte__leyenda">Parámetros de consulta</legend>
+
+      <app-input
+        id="reporte-fecha-inicial"
+        label="Fecha inicial"
+        type="date"
+        [value]="formulario.controls.fechaInicial.value"
+        [required]="true"
+        [validar]="validar()"
+        [disabled]="descargando()"
+        (valueChange)="actualizarFecha('fechaInicial', $event)"
+      />
+
+      <app-input
+        id="reporte-fecha-final"
+        label="Fecha final"
+        type="date"
+        [value]="formulario.controls.fechaFinal.value"
+        [min]="formulario.controls.fechaInicial.value || null"
+        [required]="true"
+        [validar]="validar()"
+        [disabled]="descargando()"
+        [invalidoExterno]="validar() && rangoInvalido"
+        [mensajeError]="
+          rangoInvalido ? 'Debe ser igual o posterior a la fecha inicial.' : 'Campo requerido*'
+        "
+        (valueChange)="actualizarFecha('fechaFinal', $event)"
+      />
+    </fieldset>
+
+    <div class="reporte__acciones">
+      <app-button
+        type="submit"
+        [relleno]="true"
+        [disabled]="descargando()"
+        [label]="descargando() ? 'Generando reporte…' : 'Descargar JSON'"
+      />
+    </div>
+  </form>
+
+  @if (mensaje(); as aviso) {
+    <div
+      class="alert mt-3"
+      [class.alert-success]="aviso.tipo === 'exito'"
+      [class.alert-info]="aviso.tipo === 'info'"
+      [class.alert-danger]="aviso.tipo === 'error'"
+      [attr.role]="aviso.tipo === 'error' ? 'alert' : 'status'"
+    >
+      {{ aviso.texto }}
+    </div>
+  }
+
+  <p class="reporte__nota">
+    El archivo contiene las solicitudes pendientes por asignar cuya fecha de solicitud está dentro
+    del periodo seleccionado (ambas fechas incluidas).
+  </p>
+</div>

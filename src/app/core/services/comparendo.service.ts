@@ -68,11 +68,19 @@ export interface ComparendoDetalle {
 export class ComparendoService {
   private http = inject(HttpClient);
 
+  /** Flujo ciudadano (público): GET /tercero/tipodocidentificacionrnmc (auth.dual:ciudadano, reCAPTCHA). */
   getTiposDocIdentificacionRnmc(): Observable<TipoDocIdentificacionApi[]> {
+    return this.consultarTiposDocIdentificacionRnmc('tipodocidentificacionrnmc');
+  }
+
+  /** Flujo funcionario (con sesión): GET /tercero/tipodocidentificacionrnmc2 (auth.dual:funcionario, Bearer). */
+  getTiposDocIdentificacionRnmcFuncionario(): Observable<TipoDocIdentificacionApi[]> {
+    return this.consultarTiposDocIdentificacionRnmc('tipodocidentificacionrnmc2');
+  }
+
+  private consultarTiposDocIdentificacionRnmc(ruta: string): Observable<TipoDocIdentificacionApi[]> {
     return this.http
-      .get<TiposDocIdentificacionResponse>(
-        `${environment.SAUL3_API_URL}/tercero/tipodocidentificacionrnmc`,
-      )
+      .get<TiposDocIdentificacionResponse>(`${environment.SAUL3_API_URL}/tercero/${ruta}`)
       .pipe(map((response) => (response?.success && Array.isArray(response.data) ? response.data : [])));
   }
 
@@ -85,5 +93,12 @@ export class ComparendoService {
 
   getDetalleComparendo(comparendoId: number): Observable<ResponseI> {
     return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/comparendo/detalle/${comparendoId}`);
+  }
+
+  /** Sincroniza comparendos del ciudadano desde RNMC hacia SAUL (GET /comparendo/rnmc/...). */
+  sincronizarComparendosDesdeRnmc(tipoIdentificacion: string, identificacion: string): Observable<ResponseI> {
+    const tipo = encodeURIComponent(tipoIdentificacion.trim());
+    const numero = encodeURIComponent(identificacion.trim());
+    return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/comparendo/rnmc/${tipo}/${numero}`);
   }
 }

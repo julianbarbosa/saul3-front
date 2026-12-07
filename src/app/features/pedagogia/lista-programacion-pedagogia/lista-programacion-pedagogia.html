@@ -1,0 +1,445 @@
+<section class="container py-4" aria-labelledby="lista-programacion-pedagogia-titulo">
+  <app-page-header
+    [titulo]="titulo"
+    tituloId="lista-programacion-pedagogia-titulo"
+    descripcion="Consulta las jornadas pedagógicas programadas."
+  />
+
+  @if (cargando()) {
+    <div class="text-center py-5 text-muted" role="status" aria-live="polite">
+      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+      Cargando programaciones…
+    </div>
+  } @else if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  } @else {
+    <div class="d-flex justify-content-end mb-3">
+      <app-etiqueta
+        [texto]="filas().length + (filas().length === 1 ? ' programación' : ' programaciones')"
+      />
+    </div>
+
+    <app-table
+      [columns]="columnas()"
+      [data]="filasPagina()"
+      [total]="filas().length"
+      [page]="page"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="[10, 20, 50]"
+      [mostrarBotonLimpiar]="false"
+      [mostrarBotonAplicar]="false"
+      textoRegistros="programaciones"
+      rowIdField="id"
+      (filtersChange)="onPaginacion($event)"
+      (pageChange)="onCambioPagina($event)"
+      (pageSizeChange)="onCambioTamanoPagina($event)"
+    />
+  }
+</section>
+
+<ng-template #celdaAcciones let-fila>
+  <div class="d-flex align-items-center gap-1">
+    <app-button
+      label="Agregar asistente"
+      icono="person-plus"
+      title="Agregar asistente"
+      [soloIcono]="true"
+      [compacto]="true"
+      (clicked)="abrirModalAgregarAsistente(fila)"
+    />
+    <a
+      class="btn btn-sm btn-outline-success"
+      [routerLink]="['/gestion-acceso-justicia', 'comparendo', 'pedagogia', fila.id, 'asistencia']"
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Registrar asistencia"
+      aria-label="Registrar asistencia"
+    >
+      <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+    </a>
+    <app-button
+      label="Editar la programación de la pedagogía"
+      icono="pencil-square"
+      title="Editar la programación de la pedagogía"
+      [soloIcono]="true"
+      [compacto]="true"
+      (click)="abrirEdicion(fila)"
+    />
+  </div>
+</ng-template>
+
+<ng-template #celdaAccionAgregarComparendo let-comparendo>
+  <app-button
+    [label]="agregandoAsistenteId() === comparendo.idComparendo ? 'Agregando…' : 'Agregar'"
+    icono="person-plus"
+    [title]="'Agregar a ' + comparendo.nombreInfractor"
+    [ariaLabel]="'Agregar a ' + comparendo.nombreInfractor"
+    [soloIcono]="true"
+    [compacto]="true"
+    [disabled]="agregandoAsistenteId() !== null"
+    (clicked)="agregarAsistente(comparendo)"
+  />
+</ng-template>
+
+@if (modalAgregarAsistenteAbierto()) {
+  <div
+    class="modal fade show d-block"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="agregar-asistente-pedagogia-titulo"
+    [attr.aria-busy]="cargandoComparendosDisponibles() || agregandoAsistenteId() !== null"
+  >
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="agregar-asistente-pedagogia-titulo">
+            Agregar asistente
+          </h2>
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Cerrar"
+            [disabled]="agregandoAsistenteId() !== null"
+            (click)="cerrarModalAgregarAsistente()"
+          ></button>
+        </div>
+
+        <div class="modal-body">
+          <p class="text-muted">
+            Busca comparendos disponibles por fecha, identificación o número de expediente o
+            comparendo. Puedes combinar los filtros.
+          </p>
+
+          <form
+            [formGroup]="formularioBusquedaComparendos"
+            (ngSubmit)="buscarComparendosDisponibles(1)"
+            class="row g-3 align-items-end mb-4"
+          >
+            <div class="col-md-3">
+              <app-input-text
+                id="buscar-comparendo-fecha"
+                [attr.id]="null"
+                type="date"
+                label="Fecha"
+                [value]="formularioBusquedaComparendos.controls.fecha.value"
+                (valueChange)="actualizarFechaBusquedaComparendo($event)"
+              />
+            </div>
+            <div class="col-md-3">
+              <app-input-text
+                id="buscar-comparendo-identificacion"
+                [attr.id]="null"
+                label="Identificación"
+                [value]="formularioBusquedaComparendos.controls.identificacion.value"
+                autocomplete="off"
+                (valueChange)="actualizarIdentificacionBusquedaComparendo($event)"
+              />
+            </div>
+            <div class="col-md-3">
+              <app-input-text
+                id="buscar-comparendo-numero"
+                [attr.id]="null"
+                label="Expediente o comparendo"
+                [value]="formularioBusquedaComparendos.controls.comparendo.value"
+                autocomplete="off"
+                (valueChange)="actualizarNumeroBusquedaComparendo($event)"
+              />
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+              <app-button
+                label="Buscar"
+                type="submit"
+                [relleno]="true"
+                [disabled]="cargandoComparendosDisponibles()"
+              />
+              <app-button
+                label="Limpiar"
+                variante="primario"
+                [disabled]="cargandoComparendosDisponibles()"
+                (clicked)="limpiarBusquedaComparendos()"
+              />
+            </div>
+          </form>
+
+          @if (errorComparendosDisponibles()) {
+            <div class="alert alert-danger" role="alert">{{ errorComparendosDisponibles() }}</div>
+          }
+          @if (errorAgregarAsistente()) {
+            <div class="alert alert-danger" role="alert">{{ errorAgregarAsistente() }}</div>
+          }
+
+          @if (cargandoComparendosDisponibles()) {
+            <div class="text-center py-5 text-muted" role="status" aria-live="polite">
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              Buscando comparendos disponibles…
+            </div>
+          } @else if (!errorComparendosDisponibles()) {
+            <app-table
+              [columns]="columnasComparendosDisponibles()"
+              [data]="comparendosDisponibles()"
+              [total]="totalComparendosDisponibles()"
+              [page]="paginaComparendosDisponibles"
+              [pageSize]="perPageComparendosDisponibles"
+              [pageSizeOptions]="[15, 30, 50]"
+              [mostrarBotonLimpiar]="false"
+              [mostrarBotonAplicar]="false"
+              textoRegistros="comparendos disponibles"
+              rowIdField="idComparendo"
+              (pageChange)="cambiarPaginaComparendosDisponibles($event)"
+              (pageSizeChange)="cambiarTamanoPaginaComparendosDisponibles($event)"
+            />
+          }
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="agregandoAsistenteId() !== null"
+            (click)="cerrarModalAgregarAsistente()"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    class="modal-backdrop fade show"
+    aria-hidden="true"
+    (click)="cerrarModalAgregarAsistente()"
+  ></div>
+}
+
+@if (modalEdicionAbierto()) {
+  <div
+    class="modal fade show d-block"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="editar-programacion-pedagogia-titulo"
+    [attr.aria-busy]="cargandoEdicion() || guardandoEdicion()"
+  >
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="editar-programacion-pedagogia-titulo">
+            Editar Programación de Pedagogía
+          </h2>
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Cerrar"
+            [disabled]="guardandoEdicion()"
+            (click)="cerrarEdicion()"
+          ></button>
+        </div>
+
+        @if (cargandoEdicion()) {
+          <div class="modal-body text-center py-5 text-muted" role="status" aria-live="polite">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            Cargando datos de la programación…
+          </div>
+        } @else {
+          <div class="modal-body">
+            @if (errorEdicion()) {
+              <div class="alert alert-danger" role="alert">{{ errorEdicion() }}</div>
+            }
+
+            @if (!errorEdicion() || formularioEdicion.controls.duracion.value) {
+              <form [formGroup]="formularioEdicion" (ngSubmit)="guardarEdicion()" novalidate>
+                <div class="row g-3">
+                  <div class="col-md-4">
+                    <app-select
+                      id="duracion-edicion-pedagogia"
+                      [attr.id]="null"
+                      label="Duración (minutos)"
+                      [options]="opcionesDuracion"
+                      [value]="formularioEdicion.controls.duracion.value"
+                      placeholder="Seleccione la duración"
+                      [required]="true"
+                      [validar]="formularioEdicionEnviado()"
+                      mensajeError="Seleccione la duración."
+                      (valueChange)="actualizarDuracionEdicion($event)"
+                    />
+                  </div>
+                  <div class="col-md-4">
+                    <app-select
+                      id="fecha-edicion-pedagogia"
+                      [attr.id]="null"
+                      label="Fecha"
+                      [options]="opcionesFecha()"
+                      [value]="formularioEdicion.controls.fecha.value"
+                      placeholder="Seleccione la fecha"
+                      [required]="true"
+                      [validar]="formularioEdicionEnviado()"
+                      mensajeError="Seleccione la fecha."
+                      (valueChange)="actualizarFechaEdicion($event)"
+                    />
+                  </div>
+                  <div class="col-md-4">
+                    <app-select
+                      id="hora-edicion-pedagogia"
+                      [attr.id]="null"
+                      label="Hora"
+                      [options]="horasDisponibles()"
+                      [value]="formularioEdicion.controls.hora.value"
+                      placeholder="Seleccione la hora"
+                      [required]="true"
+                      [validar]="formularioEdicionEnviado()"
+                      mensajeError="Seleccione la hora."
+                      (valueChange)="actualizarHoraEdicion($event)"
+                    />
+                  </div>
+
+                  <div class="col-md-6">
+                    <app-select
+                      id="pedagogia-edicion-seleccionada"
+                      [attr.id]="null"
+                      label="Pedagogía"
+                      [options]="opcionesPedagogia()"
+                      [value]="formularioEdicion.controls.pedagogiaId.value"
+                      placeholder="Seleccione la pedagogía"
+                      [required]="true"
+                      [validar]="formularioEdicionEnviado()"
+                      mensajeError="Seleccione la pedagogía."
+                      (valueChange)="actualizarPedagogiaEdicion($event)"
+                    />
+                  </div>
+                  <div class="col-md-6">
+                    <app-input-text
+                      id="cupo-edicion-pedagogia"
+                      [attr.id]="null"
+                      type="number"
+                      label="Cupo"
+                      [value]="
+                        formularioEdicion.controls.cupo.value === null
+                          ? ''
+                          : formularioEdicion.controls.cupo.value.toString()
+                      "
+                      min="0"
+                      max="50"
+                      step="1"
+                      [required]="true"
+                      [validar]="formularioEdicionEnviado()"
+                      [invalidoExterno]="
+                        formularioEdicionEnviado() && formularioEdicion.controls.cupo.invalid
+                      "
+                      mensajeError="Ingrese un cupo entero entre 0 y 50."
+                      (valueChange)="actualizarCupoEdicion($event)"
+                    />
+                  </div>
+
+                  <div class="col-md-6">
+                    <app-select
+                      id="capacitador-edicion-pedagogia"
+                      [attr.id]="null"
+                      label="Capacitador"
+                      [options]="opcionesCapacitador()"
+                      [value]="formularioEdicion.controls.capacitadorId.value"
+                      placeholder="Seleccione el capacitador"
+                      [required]="true"
+                      [validar]="formularioEdicionEnviado()"
+                      mensajeError="Seleccione el capacitador."
+                      (valueChange)="actualizarCapacitadorEdicion($event)"
+                    />
+                  </div>
+                  <div class="col-md-6">
+                    <app-select
+                      id="modalidad-edicion-pedagogia"
+                      [attr.id]="null"
+                      label="Modalidad"
+                      [options]="modalidades"
+                      [value]="formularioEdicion.controls.modalidad.value"
+                      placeholder="Seleccione la modalidad"
+                      [required]="true"
+                      [validar]="formularioEdicionEnviado()"
+                      mensajeError="Seleccione la modalidad."
+                      (valueChange)="actualizarModalidadEdicion($event)"
+                    />
+                  </div>
+
+                  <div class="col-12">
+                    <app-input-text
+                      id="lugar-edicion-pedagogia"
+                      [attr.id]="null"
+                      [label]="
+                        formularioEdicion.controls.modalidad.value === 'virtual'
+                          ? 'URL aula virtual'
+                          : 'Lugar de encuentro'
+                      "
+                      [value]="formularioEdicion.controls.lugar.value"
+                      [placeholder]="
+                        formularioEdicion.controls.modalidad.value === 'virtual'
+                          ? 'Ingrese el enlace de la reunión'
+                          : 'Ingrese el lugar de encuentro'
+                      "
+                      autocomplete="off"
+                      [required]="true"
+                      [validar]="formularioEdicionEnviado()"
+                      mensajeError="Ingrese la localización."
+                      (valueChange)="actualizarLugarEdicion($event)"
+                    />
+                  </div>
+                  <div class="col-12">
+                    <app-textarea
+                      id="observaciones-edicion-pedagogia"
+                      [attr.id]="null"
+                      label="Observaciones (precondiciones/herramientas)"
+                      [value]="formularioEdicion.controls.observaciones.value"
+                      placeholder="Ingrese observaciones opcionales."
+                      (valueChange)="actualizarObservacionesEdicion($event)"
+                    />
+                  </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    [disabled]="guardandoEdicion()"
+                    (click)="cerrarEdicion()"
+                  >
+                    Cancelar
+                  </button>
+                  <app-button
+                    [label]="guardandoEdicion() ? 'Guardando…' : 'Guardar cambios'"
+                    type="submit"
+                    [relleno]="true"
+                    [disabled]="guardandoEdicion()"
+                  />
+                </div>
+              </form>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show" aria-hidden="true" (click)="cerrarEdicion()"></div>
+}
+
+<app-modal-mensaje
+  [visible]="resultadoEdicion() !== null"
+  [titulo]="
+    resultadoEdicion()?.tipo === 'exito'
+      ? 'Operación exitosa'
+      : 'No fue posible completar la operación'
+  "
+  [mensaje]="resultadoEdicion()?.mensaje ?? ''"
+  [variante]="resultadoEdicion()?.tipo ?? 'info'"
+  (cerrar)="cerrarResultadoEdicion()"
+/>
+
+<app-modal-mensaje
+  [visible]="resultadoAgregarAsistente() !== null"
+  [titulo]="
+    resultadoAgregarAsistente()?.tipo === 'exito'
+      ? 'Operación exitosa'
+      : 'No fue posible completar la operación'
+  "
+  [mensaje]="resultadoAgregarAsistente()?.mensaje ?? ''"
+  [variante]="resultadoAgregarAsistente()?.tipo ?? 'info'"
+  (cerrar)="cerrarResultadoAgregarAsistente()"
+/>
