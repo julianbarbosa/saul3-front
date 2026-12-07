@@ -139,14 +139,19 @@
         "icon": "building",
         "basePath": "/visita",
         "path": "",
-        "permissions": ["registrarvisita_vis"],
+        "permissions": ["visita_listar_tareas", "visita_reporte_solicitudes"],
         "children": [
-          { "id": "cc-visitas-pendientes", "label": "Visitas Pendientes", "path": "listar-visita" },
+          {
+            "id": "cc-visitas-pendientes",
+            "label": "Visitas Pendientes",
+            "path": "listar-visita",
+            "permissions": ["visita_listar_tareas"]
+          },
           {
             "id": "cc-reporte-solicitudes",
             "label": "Reporte de solicitudes de visitas",
             "path": "reporte-solicitudes",
-            "permissions": ["registrarvisita_vis", "visita_crear_tarea"]
+            "permissions": ["visita_reporte_solicitudes"]
           }
         ]
       }
