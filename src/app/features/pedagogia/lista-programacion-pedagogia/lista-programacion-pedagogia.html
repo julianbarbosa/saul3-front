@@ -49,9 +49,8 @@
     />
     <a
       class="btn btn-sm btn-outline-success"
-      [routerLink]="['/gestion-acceso-justicia', 'comparendo', 'pedagogia', fila.id, 'asistencia']"
-      target="_blank"
-      rel="noopener noreferrer"
+      [routerLink]="['/gestion-acceso-justicia', 'comparendo', 'pedagogia', 'asistencia']"
+      [state]="{ programacionId: fila.id }"
       title="Registrar asistencia"
       aria-label="Registrar asistencia"
     >
