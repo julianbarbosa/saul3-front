@@ -79,12 +79,11 @@ export class ListaProgramacionPedagogia implements OnInit {
 
   readonly columnas = computed<ColumnaTabla[]>(() => [
     { label: 'Acciones', campo: null, width: '15%', template: this.celdaAcciones() },
-    { label: 'Id', campo: 'id', width: '5%', activateFilter: false },
     { label: 'Fecha', campo: 'fecha', width: '8%', activateFilter: false },
     { label: 'Hora', campo: 'hora', width: '7%', activateFilter: false },
     { label: 'Cupo', campo: 'cupo', width: '7%', activateFilter: false },
     { label: 'Cupo usado', campo: 'cupoUsado', width: '9%', activateFilter: false },
-    { label: 'Pedagogía', campo: 'nombre', width: '19%', activateFilter: false },
+    { label: 'Pedagogía', campo: 'nombre', width: '24%', activateFilter: false },
     { label: 'Lugar', campo: 'lugar', width: '11%', activateFilter: false },
     { label: 'Creado', campo: 'createdAt', width: '11%', activateFilter: false },
     { label: 'Usuario', campo: 'usuario', width: '8%', activateFilter: false },
@@ -162,7 +161,14 @@ export class ListaProgramacionPedagogia implements OnInit {
 
   filasPagina(): FilaProgramacion[] {
     const inicio = (this.page - 1) * this.pageSize;
-    return this.filas().slice(inicio, inicio + this.pageSize);
+    const filasOrdenadas = [...this.filas()].sort((a, b) => {
+      const idA = Number(a['id']);
+      const idB = Number(b['id']);
+      if (!Number.isFinite(idA)) return Number.isFinite(idB) ? 1 : 0;
+      if (!Number.isFinite(idB)) return -1;
+      return idB - idA;
+    });
+    return filasOrdenadas.slice(inicio, inicio + this.pageSize);
   }
 
   onPaginacion(evento: { page: number; pageSize: number }): void {

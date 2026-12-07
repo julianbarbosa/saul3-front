@@ -10,6 +10,10 @@ const routes: Routes = [
     component: Sincronizar,
   },
   {
+    path: 'pedagogia/asistencia',
+    component: RegistrarAsistenciaPedagogia,
+  },
+  {
     path: 'pedagogia/:id/asistencia',
     component: RegistrarAsistenciaPedagogia,
   },

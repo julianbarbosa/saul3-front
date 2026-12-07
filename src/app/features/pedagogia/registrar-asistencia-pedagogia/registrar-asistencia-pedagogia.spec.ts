@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NEVER, of } from 'rxjs';
@@ -10,12 +11,18 @@ describe('RegistrarAsistenciaPedagogia', () => {
   let listarAsistentesProgramacion: ReturnType<typeof vi.fn>;
   let registrarAsistenciaPedagogia: ReturnType<typeof vi.fn>;
   let imprimirAsistenciaPedagogia: ReturnType<typeof vi.fn>;
+  let routeId: string | null;
+  let estadoNavegacion: unknown;
 
   beforeEach(async () => {
+    routeId = '4388';
+    estadoNavegacion = { programacionId: 4388 };
     imprimirAsistenciaPedagogia = vi.fn().mockReturnValue(NEVER);
-    registrarAsistenciaPedagogia = vi.fn().mockReturnValue(
-      of({ success: true, message: 'Asistencia registrada correctamente.', data: [] }),
-    );
+    registrarAsistenciaPedagogia = vi
+      .fn()
+      .mockReturnValue(
+        of({ success: true, message: 'Asistencia registrada correctamente.', data: [] }),
+      );
     listarAsistentesProgramacion = vi.fn().mockReturnValue(
       of({
         success: true,
@@ -81,7 +88,17 @@ describe('RegistrarAsistenciaPedagogia', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({ id: '4388' }) } },
+          useValue: {
+            snapshot: {
+              get paramMap() {
+                return convertToParamMap(routeId === null ? {} : { id: routeId });
+              },
+            },
+          },
+        },
+        {
+          provide: Location,
+          useValue: { getState: () => estadoNavegacion },
         },
         {
           provide: PedagogiaService,
@@ -102,8 +119,15 @@ describe('RegistrarAsistenciaPedagogia', () => {
   it('consulta los asistentes del ID de la ruta y los muestra en la tabla', () => {
     const texto = fixture.nativeElement.textContent.replace(/\s+/g, ' ').trim();
     const textoDetalle = (
-      fixture.nativeElement.querySelector('[aria-labelledby="programacion-titulo"]') as HTMLElement
-    ).textContent.replace(/\s+/g, ' ').trim();
+      fixture.nativeElement.querySelector('[aria-label="Programación Pedagogía"]') as HTMLElement
+    ).textContent
+      .replace(/\s+/g, ' ')
+      .trim();
+    const valoresDetalle = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[aria-label="Programación Pedagogía"] dd',
+      ) as NodeListOf<HTMLElement>,
+    ).map((valor) => valor.textContent?.trim());
     const encabezados = Array.from(
       fixture.nativeElement.querySelectorAll(
         'thead tr:not(.fila-filtros-columnas) th',
@@ -123,9 +147,10 @@ describe('RegistrarAsistenciaPedagogia', () => {
 
     expect(listarAsistentesProgramacion).toHaveBeenCalledWith('4388');
     expect(texto).toContain('Cultura ciudadana');
-    expect(textoDetalle).toMatch(/Cupo usado\s+0/);
-    expect(textoDetalle).toContain('Pedro A Perez Muriel A');
+    expect(textoDetalle).toContain('Cupo usado0');
     expect(textoDetalle).not.toContain('ID');
+    expect(valoresDetalle).not.toContain('4388');
+    expect(valoresDetalle).not.toContain('1');
     expect(textoDetalle).not.toContain('Estado:');
     expect(texto).toContain('JOEL DAVID ORELLANOS ORTEGA');
     expect(texto).toContain('1004810625');
@@ -152,6 +177,19 @@ describe('RegistrarAsistenciaPedagogia', () => {
     expect(texto).not.toContain('ID Comparendo');
     expect(casilla?.checked).toBe(false);
     expect(casilla?.disabled).toBe(false);
+  });
+
+  it('recupera el ID desde el estado de navegación en la ruta sin parámetro visible', async () => {
+    fixture.destroy();
+    routeId = null;
+    estadoNavegacion = { programacionId: 4388 };
+
+    fixture = TestBed.createComponent(RegistrarAsistenciaPedagogia);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(listarAsistentesProgramacion).toHaveBeenLastCalledWith('4388');
+    expect(fixture.componentInstance.programacionId()).toBe(4388);
   });
 
   it('filtra los asistentes por identificación y nombre seleccionados', () => {

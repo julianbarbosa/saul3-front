@@ -88,15 +88,39 @@ describe('ListarPedagogia', () => {
 
   it('muestra los campos del catálogo de pedagogías', () => {
     const texto = (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
+    const encabezados = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('th'),
+    ).map((encabezado) => encabezado.textContent?.trim());
 
     expect(listarPedagogias).toHaveBeenCalledOnce();
     expect(texto).toContain('Pedagogía Ambiental');
     expect(texto).toContain('Estudio de comportamientos de medio ambiente.');
     expect(texto).toContain('2020-04-23 22:31:35');
+    expect(encabezados).not.toContain('Id');
     expect(fixture.nativeElement.querySelector('app-table')).not.toBeNull();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('button[title="Editar pedagogía"]'),
     ).not.toBeNull();
+  });
+
+  it('ordena por fecha de creación ascendente antes de paginar', () => {
+    const base = fixture.componentInstance.filas()[0];
+    expect(base).toBeDefined();
+    fixture.componentInstance.filas.set([
+      { ...base!, id: 1, nombre: 'Más reciente', created_at: '2022-01-01 00:00:00' },
+      { ...base!, id: 2, nombre: 'Más antigua', created_at: '2020-01-01 00:00:00' },
+      { ...base!, id: 3, nombre: 'Intermedia', created_at: '2021-01-01 00:00:00' },
+    ]);
+    fixture.componentInstance.pageSize = 2;
+
+    expect(fixture.componentInstance.filasPagina().map((fila) => fila.nombre)).toEqual([
+      'Más antigua',
+      'Intermedia',
+    ]);
+    fixture.componentInstance.onPaginacion({ page: 2, pageSize: 2 });
+    expect(fixture.componentInstance.filasPagina().map((fila) => fila.nombre)).toEqual([
+      'Más reciente',
+    ]);
   });
 
   it('edita los datos y asociaciones de comportamientos de la pedagogía seleccionada', () => {

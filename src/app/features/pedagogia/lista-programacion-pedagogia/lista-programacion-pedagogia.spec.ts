@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { RouterLink, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { PedagogiaService } from '../../../core/services/pedagogia.service';
@@ -125,15 +126,30 @@ describe('ListaProgramacionPedagogia', () => {
     );
 
     expect(listarProgramacionesPedagogia).toHaveBeenCalledOnce();
-    expect(texto).toContain('4388');
+    expect(encabezados).not.toContain('Id');
     expect(texto).toContain('10');
     expect(texto).toContain('Pedro A Perez Muriel A');
     expect(encabezados).toContain('Cupo usado');
-    expect(celdas[5]?.textContent.trim()).toBe('0');
+    expect(celdas[4]?.textContent.trim()).toBe('0');
     expect(texto).not.toContain('Duración');
     expect(texto).not.toContain('Modalidad');
     expect(texto).not.toContain('Observaciones');
     expect(fixture.nativeElement.querySelector('table')).toBeTruthy();
+  });
+
+  it('omite la columna Id y pagina las programaciones por Id descendente', () => {
+    const componente = fixture.componentInstance;
+    const filaExistente = componente.filas()[0];
+    componente.filas.set([filaExistente, { ...filaExistente, id: '4390' }]);
+    componente.pageSize = 1;
+    fixture.detectChanges();
+
+    const encabezados = Array.from(
+      fixture.nativeElement.querySelectorAll('th') as NodeListOf<HTMLTableCellElement>,
+    ).map((encabezado) => encabezado.textContent.trim());
+
+    expect(encabezados).not.toContain('Id');
+    expect(componente.filasPagina()[0]?.['id']).toBe('4390');
   });
 
   it('usa los componentes compartidos de encabezado, conteo, tabla y botones', () => {
@@ -163,13 +179,16 @@ describe('ListaProgramacionPedagogia', () => {
     ]);
   });
 
-  it('abre el registro de asistencia en una nueva pestaña con el id de la pedagogía', () => {
+  it('abre asistencia sin exponer el ID en la URL y lo pasa como estado interno', () => {
     const enlace = fixture.nativeElement.querySelector(
       'a[title="Registrar asistencia"]',
     ) as HTMLAnchorElement | null;
+    const enlaceDebug = fixture.debugElement.query(By.css('a[title="Registrar asistencia"]'));
+    const routerLink = enlaceDebug.injector.get(RouterLink);
 
-    expect(enlace?.target).toBe('_blank');
-    expect(enlace?.href).toContain('/gestion-acceso-justicia/comparendo/pedagogia/4388/asistencia');
+    expect(enlace?.href).toContain('/gestion-acceso-justicia/comparendo/pedagogia/asistencia');
+    expect(enlace?.href).not.toContain('4388');
+    expect(routerLink.state).toEqual({ programacionId: '4388' });
   });
 
   it('abre el modal, combina filtros de búsqueda y agrega el comparendo elegido', () => {

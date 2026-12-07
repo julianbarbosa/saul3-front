@@ -75,7 +75,6 @@ export class ListarPedagogia implements OnInit {
     ...(this.puedeEditar()
       ? [{ label: 'Acciones', campo: null, width: '8%', template: this.celdaAcciones() }]
       : []),
-    { label: 'Id', campo: 'id', width: '6%', activateFilter: false },
     { label: 'Tipo', campo: 'tipo', width: '12%', activateFilter: false },
     { label: 'Nombre', campo: 'nombre', width: '23%', activateFilter: false },
     { label: 'Descripción', campo: 'descripcion', width: '30%', activateFilter: false },
@@ -120,7 +119,9 @@ export class ListarPedagogia implements OnInit {
 
   filasPagina(): PedagogiaListado[] {
     const inicio = (this.page - 1) * this.pageSize;
-    return this.filas().slice(inicio, inicio + this.pageSize);
+    return [...this.filas()]
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .slice(inicio, inicio + this.pageSize);
   }
 
   filasComportamientosPagina(): ComportamientoContrario[] {

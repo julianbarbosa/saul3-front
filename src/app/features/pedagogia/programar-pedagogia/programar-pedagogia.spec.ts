@@ -59,13 +59,14 @@ describe('ProgramarPedagogia', () => {
     expect(fixture.nativeElement.textContent).toContain('Cultura ciudadana');
     expect(fixture.nativeElement.textContent).toContain('Pedro A Perez Muriel A');
     expect(
-      fixture.nativeElement.querySelector('#fecha-pedagogia option[value="2026-12-10"]'),
+      fixture.nativeElement.querySelector('app-select select option[value="2026-12-10"]'),
     ).toBeTruthy();
   });
 
   it('presenta los campos con los componentes compartidos', () => {
     const raiz = fixture.nativeElement as HTMLElement;
 
+    expect(raiz.querySelector('form')?.closest('.card')).toBeNull();
     expect(raiz.querySelector('app-page-header h1')?.textContent?.trim()).toBe(
       'Programar Pedagogía',
     );
@@ -79,8 +80,9 @@ describe('ProgramarPedagogia', () => {
 
   it('actualiza duración y fecha desde los select compartidos para generar horarios', () => {
     const raiz = fixture.nativeElement as HTMLElement;
-    const duracion = raiz.querySelector('select#duracion-pedagogia') as HTMLSelectElement;
-    const fecha = raiz.querySelector('select#fecha-pedagogia') as HTMLSelectElement;
+    const selects = raiz.querySelectorAll('app-select select');
+    const duracion = selects[0] as HTMLSelectElement;
+    const fecha = selects[1] as HTMLSelectElement;
 
     duracion.value = '60';
     duracion.dispatchEvent(new Event('change'));
