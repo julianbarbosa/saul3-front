@@ -1,0 +1,225 @@
+<div class="indicador-personal container-fluid py-3">
+  <!-- Encabezado -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-bar-chart-line-fill text-primary"></i>
+        <span>Indicadores Personales — Control a Sanciones</span>
+      </h1>
+      <p class="text-muted mb-0 small">
+        Ingrese las fechas límite para generar el indicador de sus actividades realizadas dentro del módulo de Control a Sanciones.
+      </p>
+    </div>
+    @if (revisiones(); as rev) {
+      <span class="badge rounded-pill text-bg-light border px-3 py-2">
+        <i class="bi bi-person-badge me-1 text-primary"></i>
+        {{ rev.colaborador }}
+      </span>
+    }
+  </div>
+
+  <!-- Filtros de fecha -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <form class="row g-3 align-items-end" (ngSubmit)="consultar()">
+        <div class="col-12 col-md-4">
+          <label for="fechaInicial" class="form-label fw-semibold">
+            Fecha Inicial <span class="text-danger">*</span>
+          </label>
+          <input
+            id="fechaInicial"
+            name="fechaInicial"
+            type="date"
+            class="form-control"
+            [ngModel]="fechaInicial()"
+            (ngModelChange)="fechaInicial.set($event)"
+            required
+          />
+        </div>
+
+        <div class="col-12 col-md-4">
+          <label for="fechaFinal" class="form-label fw-semibold">
+            Fecha Final <span class="text-danger">*</span>
+          </label>
+          <input
+            id="fechaFinal"
+            name="fechaFinal"
+            type="date"
+            class="form-control"
+            [class.is-invalid]="rangoInvalido()"
+            [ngModel]="fechaFinal()"
+            (ngModelChange)="fechaFinal.set($event)"
+            required
+          />
+          @if (rangoInvalido()) {
+            <div class="invalid-feedback">La fecha final debe ser mayor o igual a la fecha inicial.</div>
+          }
+        </div>
+
+        <div class="col-12 col-md-4 d-grid d-md-flex">
+          <button
+            type="submit"
+            class="btn btn-primary px-4"
+            [disabled]="!puedeConsultar()"
+          >
+            @if (cargando()) {
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              Consultando...
+            } @else {
+              <i class="bi bi-search me-1"></i>
+              Consultar
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mensaje de error -->
+  @if (error(); as msgError) {
+    <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <span>{{ msgError }}</span>
+    </div>
+  }
+
+  <!-- Estado inicial antes de consultar -->
+  @if (!consultado() && !cargando()) {
+    <div class="card border-0 bg-light text-center py-5">
+      <div class="card-body">
+        <i class="bi bi-graph-up-arrow fs-1 text-primary opacity-75"></i>
+        <p class="mt-2 mb-0 text-muted">
+          Seleccione un rango de fechas y presione <strong>Consultar</strong> para visualizar sus indicadores.
+        </p>
+      </div>
+    </div>
+  }
+
+  <!-- Resultados del dashboard -->
+  @if (consultado() && !cargando() && tieneDatos()) {
+    <!-- KPIs personales -->
+    @if (revisiones(); as rev) {
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+          <div class="card kpi-card kpi-pendiente shadow-sm h-100">
+            <div class="card-body">
+              <div class="kpi-label">Pendientes</div>
+              <div class="kpi-value">{{ rev.pendiente | number }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi-card kpi-aprobada shadow-sm h-100">
+            <div class="card-body">
+              <div class="kpi-label">Aprobadas</div>
+              <div class="kpi-value">{{ rev.aprobada | number }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi-card kpi-rechazada shadow-sm h-100">
+            <div class="card-body">
+              <div class="kpi-label">Rechazadas</div>
+              <div class="kpi-value">{{ rev.rechazado | number }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi-card kpi-cerrada shadow-sm h-100">
+            <div class="card-body">
+              <div class="kpi-label">Cerradas por Cumplimiento</div>
+              <div class="kpi-value">{{ rev.cerrarporpago | number }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gráfico 1 + Tabla resumen personal -->
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <strong>Cantidad de Aprobaciones y Rechazos (Personal)</strong>
+          <span class="badge text-bg-secondary">Total: {{ totalGestionadas() | number }}</span>
+        </div>
+        <div class="card-body">
+          <div echarts [options]="chartRevisionesOption()" class="chart-box"></div>
+        </div>
+      </div>
+    }
+
+    <!-- Fila inferior: Movimientos por Estado + Ingresos por Inspección -->
+    <div class="row g-4">
+      @if (movimientosPorEstado().length > 0) {
+        <div class="col-12 col-xl-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <strong>Cantidad de Movimientos por Estado</strong>
+              <span class="badge text-bg-secondary">Total: {{ totalMovimientosEstado() | number }}</span>
+            </div>
+            <div class="card-body">
+              <div echarts [options]="chartPorEstadoOption()" class="chart-box"></div>
+
+              <div class="table-responsive mt-3">
+                <table class="table table-sm table-striped table-bordered align-middle mb-0">
+                  <thead class="table-primary">
+                    <tr>
+                      <th>Estado</th>
+                      <th class="text-center">Cantidad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of movimientosPorEstado(); track row.estado) {
+                      <tr>
+                        <td>{{ row.estado }}</td>
+                        <td class="text-center">{{ row.cantidad | number }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (ingresosPorInspeccion().length > 0) {
+        <div class="col-12" [class.col-xl-6]="movimientosPorEstado().length > 0">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <strong>Cantidad de Ingresos por Inspección</strong>
+              <span class="badge text-bg-secondary">Total: {{ totalIngresosInspeccion() | number }}</span>
+            </div>
+            <div class="card-body">
+              <div echarts [options]="chartPorInspeccionOption()" class="chart-box chart-box-tall"></div>
+
+              <div class="table-responsive mt-3">
+                <table class="table table-sm table-striped table-bordered align-middle mb-0">
+                  <thead class="table-primary">
+                    <tr>
+                      <th>Inspección</th>
+                      <th class="text-center">Cantidad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of ingresosPorInspeccion(); track row.inspeccion) {
+                      <tr>
+                        <td>{{ row.inspeccion }}</td>
+                        <td class="text-center">{{ row.cantidad | number }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Sin datos tras consultar -->
+  @if (consultado() && !cargando() && !tieneDatos() && !error()) {
+    <div class="alert alert-info mb-0">
+      No se encontraron registros para el rango de fechas seleccionado.
+    </div>
+  }
+</div>

@@ -130,6 +130,15 @@
               "controlsanciones_movimiento_expediente_inspeccion",
               "controlsanciones_cerrar_expediente"
             ]
+          },
+          {
+            "id": "cs-indicador-personal",
+            "label": "Indicador personal",
+            "path": "indicador-personal",
+            "permissions": [
+              "controlsanciones_indicadorespersonal",
+              "controlsanciones_indicadoresadmin"
+            ]
           }
         ]
       },
