@@ -1,5 +1,5 @@
 export const environment = {
-  production: true,
+  production: false,
   TYSA_API_URL: 'https://saul.cali.gov.co/tramites-api',
   SAUL3_API_URL: 'https://saul.cali.gov.co/qa/saul3/api',
   ARCGIS_API_KEY: '.',
