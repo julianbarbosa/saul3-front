@@ -1,6 +1,5 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import type { EChartsCoreOption } from 'echarts/core';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import {
@@ -9,19 +8,26 @@ import {
   RevisionesPersonalItem,
 } from '../../../core/interfaces/indicador-personal.interface';
 import { IndicadorPersonalService } from '../../../core/services/indicador-personal.service';
+import { Button } from '../../../shared/components/button/button';
+import { Calendario } from '../../../shared/components/calendario/calendario';
+import { Etiqueta } from '../../../shared/components/etiqueta/etiqueta';
+import { PageHeader } from '../../../shared/components/header/header';
+import { ColumnaTabla, Table } from '../../../shared/components/table/table';
 
 @Component({
   selector: 'app-indicador-personal',
-  imports: [CommonModule, FormsModule, NgxEchartsDirective],
+  imports: [CommonModule, NgxEchartsDirective, PageHeader, Calendario, Button, Etiqueta, Table],
   templateUrl: './indicador-personal.html',
   styleUrl: './indicador-personal.css',
 })
 export class IndicadorPersonal {
   private readonly indicadorService = inject(IndicadorPersonalService);
 
+  /** Fechas en formato dd/mm/aaaa (formato por defecto de app-calendario). */
   readonly fechaInicial = signal<string>(this.obtenerPrimerDiaDelMes());
   readonly fechaFinal = signal<string>(this.obtenerHoy());
 
+  readonly validarCampos = signal<boolean>(false);
   readonly cargando = signal<boolean>(false);
   readonly consultado = signal<boolean>(false);
   readonly error = signal<string | null>(null);
@@ -30,15 +36,30 @@ export class IndicadorPersonal {
   readonly movimientosPorEstado = signal<MovimientoPorEstadoItem[]>([]);
   readonly ingresosPorInspeccion = signal<IngresoPorInspeccionItem[]>([]);
 
+  readonly columnasPorEstado: ColumnaTabla[] = [
+    { label: 'Estado', campo: 'estado' },
+    { label: 'Cantidad', campo: 'cantidad', className: 'text-center' },
+  ];
+
+  readonly columnasPorInspeccion: ColumnaTabla[] = [
+    { label: 'Inspección', campo: 'inspeccion' },
+    { label: 'Cantidad', campo: 'cantidad', className: 'text-center' },
+  ];
+
+  readonly fechaInicialIso = computed(() => this.aIso(this.fechaInicial()));
+  readonly fechaFinalIso = computed(() => this.aIso(this.fechaFinal()));
+
   readonly rangoInvalido = computed(() => {
-    const ini = this.fechaInicial();
-    const fin = this.fechaFinal();
+    const ini = this.fechaInicialIso();
+    const fin = this.fechaFinalIso();
     return Boolean(ini && fin && ini > fin);
   });
 
   readonly puedeConsultar = computed(() => {
-    return Boolean(this.fechaInicial() && this.fechaFinal() && !this.rangoInvalido() && !this.cargando());
+    return Boolean(this.fechaInicialIso() && this.fechaFinalIso() && !this.rangoInvalido() && !this.cargando());
   });
+
+  readonly etiquetaBotonConsultar = computed(() => (this.cargando() ? 'Consultando...' : 'Consultar'));
 
   readonly totalGestionadas = computed(() => {
     const r = this.revisiones();
@@ -162,14 +183,17 @@ export class IndicadorPersonal {
   });
 
   consultar(): void {
-    if (!this.puedeConsultar()) {
+    this.validarCampos.set(true);
+    const ini = this.fechaInicialIso();
+    const fin = this.fechaFinalIso();
+    if (!ini || !fin || this.rangoInvalido() || this.cargando()) {
       return;
     }
 
     this.cargando.set(true);
     this.error.set(null);
 
-    this.indicadorService.consultarIndicadoresPersonales(this.fechaInicial(), this.fechaFinal()).subscribe({
+    this.indicadorService.consultarIndicadoresPersonales(ini, fin).subscribe({
       next: (res) => {
         this.revisiones.set(res.revisiones);
         this.movimientosPorEstado.set(res.movimientosPorEstado);
@@ -186,19 +210,33 @@ export class IndicadorPersonal {
     });
   }
 
+  /** Convierte `dd/mm/aaaa` (o `aaaa-mm-dd`) a `aaaa-mm-dd`; devuelve null si es incompleta/inválida. */
+  private aIso(valor: string): string | null {
+    const limpio = valor.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(limpio)) {
+      return limpio;
+    }
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(limpio);
+    if (!match) {
+      return null;
+    }
+    const [, dd, mm, yyyy] = match;
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
   private obtenerHoy(): string {
-    return this.formatearFechaInput(new Date());
+    return this.formatearFechaCalendario(new Date());
   }
 
   private obtenerPrimerDiaDelMes(): string {
     const hoy = new Date();
-    return this.formatearFechaInput(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+    return this.formatearFechaCalendario(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
   }
 
-  private formatearFechaInput(fecha: Date): string {
-    const y = fecha.getFullYear();
-    const m = String(fecha.getMonth() + 1).padStart(2, '0');
-    const d = String(fecha.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+  private formatearFechaCalendario(fecha: Date): string {
+    const dd = String(fecha.getDate()).padStart(2, '0');
+    const mm = String(fecha.getMonth() + 1).padStart(2, '0');
+    const yyyy = fecha.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
   }
 }

@@ -50,15 +50,15 @@ describe('IndicadorPersonal', () => {
   });
 
   it('debe invalidar el rango cuando fechaInicial > fechaFinal', () => {
-    component.fechaInicial.set('2026-05-10');
-    component.fechaFinal.set('2026-05-01');
+    component.fechaInicial.set('10/05/2026');
+    component.fechaFinal.set('01/05/2026');
     expect(component.rangoInvalido()).toBe(true);
     expect(component.puedeConsultar()).toBe(false);
   });
 
-  it('debe consultar y calcular totales correctamente', () => {
-    component.fechaInicial.set('2026-05-01');
-    component.fechaFinal.set('2026-05-31');
+  it('debe consultar enviando fechas ISO y calcular totales correctamente', () => {
+    component.fechaInicial.set('01/05/2026');
+    component.fechaFinal.set('31/05/2026');
     component.consultar();
 
     expect(serviceSpy.consultarIndicadoresPersonales).toHaveBeenCalledWith('2026-05-01', '2026-05-31');
