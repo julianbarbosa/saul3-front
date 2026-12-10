@@ -44,6 +44,12 @@ import {
 import { MapComponent } from '../../../shared/components/map/map';
 import { Select, SelectOption } from '../../../shared/components/select/select';
 import { Textarea } from '../../../shared/components/textarea/textarea';
+import {
+  calcularEstadoPaso,
+  EstadoPaso,
+  PasoStepper,
+  StepperVertical,
+} from '../../../shared/components/stepper-vertical/stepper-vertical';
 import { SharedModule } from '../../../shared/shared-module';
 import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-calendario';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
@@ -96,13 +102,10 @@ interface CeldaRegistro {
 }
 
 /** Paso del modo Normal (KIT UI SAUL3, pág. 12): el Mapa y luego cada categoría. */
-export interface PasoFormulario {
+export interface PasoFormulario extends PasoStepper {
   id: number;
-  nombre: string;
   categoria: VisitaCategoria | null;
 }
-
-export type EstadoPaso = 'actual' | 'hecho' | 'pendiente';
 
 interface BloqueCampos {
   id: number;
@@ -124,6 +127,7 @@ interface BloqueCampos {
     MapComponent,
     ModalMensajeComponent,
     Select,
+    StepperVertical,
     Textarea,
     VisitasDuplicadas,
   ],
@@ -502,20 +506,12 @@ export class Gestion implements OnInit, OnDestroy {
   }
 
   estadoPaso(indice: number): EstadoPaso {
-    if (indice === this.pasoActual()) {
-      return 'actual';
-    }
-    return this.pasosHechos().has(indice) ? 'hecho' : 'pendiente';
+    return calcularEstadoPaso(indice, this.pasoActual(), this.pasosHechos());
   }
 
-  textoEstadoPaso(indice: number): string {
-    return { actual: 'paso actual', hecho: 'completado', pendiente: 'pendiente' }[
-      this.estadoPaso(indice)
-    ];
-  }
-
-  idCuerpoPaso(paso: PasoFormulario): string {
-    return `gestion-paso-cuerpo-${paso.id}`;
+  /** Categoría del paso que pinta el stepper; `null` para el paso del Mapa. */
+  categoriaDePaso(paso: PasoStepper): VisitaCategoria | null {
+    return this.pasos().find((item) => item.id === paso.id)?.categoria ?? null;
   }
 
   /** Abre un paso (cualquiera, en cualquier orden) y lo lleva a la vista. */
