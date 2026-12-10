@@ -620,10 +620,16 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
     if (!c) {
       return [];
     }
-    const tipoId = this.textoCampoComparendo(c.tipoidentificacioninfractor);
-    const numeroId = this.textoCampoComparendo(c.identificacioninfractor);
-    const identificacion =
-      tipoId === '—' && numeroId === '—' ? '—' : `${tipoId} ${numeroId}`.replace(/\s+/g, ' ').trim();
+    const infractor = this.formatearPersonaComparendo(
+      c.tipoidentificacioninfractor,
+      c.identificacioninfractor,
+      c.nombreInfractor,
+    );
+    const custodio = this.formatearPersonaComparendo(
+      c.tipoidentificacioncustodio,
+      c.identificacioncustodio,
+      c.nombreCustodio,
+    );
     return [
       { label: 'Expediente', value: this.textoCampoComparendo(c.expediente), type: 'text', colMd: 6 },
       {
@@ -632,9 +638,23 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
         type: 'date',
         colMd: 6,
       },
-      { label: 'Identificación ', value: identificacion, type: 'text', colMd: 6 },
-      { label: 'Nombre ', value: this.textoCampoComparendo(c.nombreInfractor), type: 'text', colMd: 6 },
+      { label: 'Infractor', value: infractor, type: 'text', colMd: 12 },
+      { label: 'Custodio', value: custodio, type: 'text', colMd: 12 },
     ];
+  }
+
+  private formatearPersonaComparendo(
+    tipo: string | null | undefined,
+    numero: string | null | undefined,
+    nombre: string | null | undefined,
+  ): string {
+    const documento = [tipo, numero]
+      .map((v) => (v ?? '').trim())
+      .filter((v) => v.length > 0)
+      .join(' ');
+    const nombreLimpio = (nombre ?? '').trim();
+    const partes = [documento, nombreLimpio].filter((v) => v.length > 0);
+    return partes.length > 0 ? partes.join(' - ') : ' — ';
   }
 
   readonly columnasMedidasCorrectivas: ColumnaTabla[] = [
