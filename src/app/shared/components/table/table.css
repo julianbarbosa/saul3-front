@@ -584,6 +584,62 @@ col.table-checkbox-col-width {
   content: none;
 }
 
+.tabla-acciones {
+  width: 1%;
+  white-space: nowrap;
+  text-align: end;
+}
+
+.tabla-acciones__grupo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+
+.tabla-accion {
+  --tabla-accion-color: #068460;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0.125rem solid var(--tabla-accion-color);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--tabla-accion-color);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tabla-accion--primario {
+  --tabla-accion-color: #0943b5;
+}
+
+.tabla-accion--peligro {
+  --tabla-accion-color: #a80521;
+}
+
+.tabla-accion:hover:not(:disabled),
+.tabla-accion:focus-visible {
+  background: var(--tabla-accion-color);
+  color: #fff;
+}
+
+.tabla-accion:focus-visible {
+  outline: 0.125rem solid #000;
+  outline-offset: 0.125rem;
+}
+
+.tabla-accion:disabled {
+  border-color: #d8dde3;
+  color: #9aa3af;
+  background: #fff;
+  cursor: not-allowed;
+}
+
 .tabla-ssj--tarjetas .tabla-ssj__tabla .table-checkbox-col {
   max-width: none;
   padding: 0.5rem 0.875rem !important;

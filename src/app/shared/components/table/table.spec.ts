@@ -17,6 +17,45 @@ describe('Table', () => {
     await fixture.whenStable();
   });
 
+  it('pinta los botones de acción de la tabla y emite el clic', () => {
+    const clic = vi.spyOn(component.accionClick, 'emit');
+    fixture.componentRef.setInput('columns', [{ label: 'Nombre', campo: 'nombre' }]);
+    fixture.componentRef.setInput('data', [{ id: 7, nombre: 'Ana', cerrada: true }]);
+    fixture.componentRef.setInput('acciones', [
+      { id: 'aprobar', icono: 'clipboard-check', etiqueta: 'Aprobar' },
+      {
+        id: 'editar',
+        icono: 'pencil',
+        etiqueta: 'Editar',
+        variante: 'primario',
+        visible: (fila: { cerrada: boolean }) => !fila.cerrada,
+      },
+      {
+        id: 'anular',
+        icono: 'x-lg',
+        etiqueta: 'Anular',
+        variante: 'peligro',
+        deshabilitado: () => true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const botones = Array.from(
+      fixture.nativeElement.querySelectorAll('.tabla-accion'),
+    ) as HTMLButtonElement[];
+    expect(botones.map((boton) => boton.getAttribute('aria-label'))).toEqual(['Aprobar', 'Anular']);
+    expect(botones[1]?.disabled).toBe(true);
+
+    botones[0]?.click();
+    expect(clic).toHaveBeenCalledWith({
+      id: 'aprobar',
+      fila: { id: 7, nombre: 'Ana', cerrada: true },
+    });
+
+    botones[1]?.click();
+    expect(clic).toHaveBeenCalledTimes(1);
+  });
+
   it('se crea', () => {
     expect(component).toBeTruthy();
   });
