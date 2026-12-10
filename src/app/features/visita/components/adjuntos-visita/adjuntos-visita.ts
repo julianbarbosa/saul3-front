@@ -1,24 +1,29 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, Input, OnChanges, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 
 import { AdjuntoVisita } from '../../../../core/interfaces/visita.interface';
 import { VisitaService } from '../../../../core/services/visita.service';
-import { Button } from '../../../../shared/components/button/button';
+import {
+  ArchivoVisible,
+  CargaArchivo,
+} from '../../../../shared/components/carga-archivo/carga-archivo';
 import { ModalMensajeComponent } from '../../../../shared/components/modal-mensaje/modal-mensaje';
 
 /** Mismas reglas del backend (AlmacenarVisitaService): PDF o imagen, máximo 5 MB (límite de SAUL2 al almacenar). */
 export const ADJUNTO_EXTENSIONES = ['pdf', 'jpg', 'jpeg', 'png'];
 export const ADJUNTO_TAMANO_MAXIMO_BYTES = 5 * 1024 * 1024;
-export const ADJUNTO_ACCEPT = '.pdf,.jpg,.jpeg,.png';
+/** Archivos que se pueden elegir de una vez en el componente de carga. */
+export const ADJUNTO_CANTIDAD_MAXIMA = 5;
 
 /**
  * Sección «Archivos Adjuntos» de la visita (como en SAUL registrarVisita):
- * lista «Adjunto {id} - {nombre}» con Descargar / Eliminar y un selector para subir otro.
- * En modo observación solo se puede descargar.
+ * cada adjunto se muestra una sola vez, en las tarjetas del componente de carga.
+ * Pulsar la tarjeta descarga; la papelera elimina. En modo observación solo se descarga.
  */
 @Component({
   selector: 'app-adjuntos-visita',
-  imports: [Button, ModalMensajeComponent],
+  imports: [CargaArchivo, ModalMensajeComponent],
   templateUrl: './adjuntos-visita.html',
   styleUrl: './adjuntos-visita.css',
 })
@@ -29,9 +34,10 @@ export class AdjuntosVisita implements OnChanges {
   /** Modo observación: no se sube ni se elimina. */
   @Input() bloqueado = false;
 
-  readonly accept = ADJUNTO_ACCEPT;
+  readonly extensiones = ADJUNTO_EXTENSIONES;
+  readonly pesoMaximo = ADJUNTO_TAMANO_MAXIMO_BYTES;
+  readonly cantidadMaxima = ADJUNTO_CANTIDAD_MAXIMA;
   readonly adjuntos = signal<AdjuntoVisita[]>([]);
-  readonly subiendo = signal(false);
   readonly mensajeError = signal('');
   readonly adjuntoPorEliminar = signal<AdjuntoVisita | null>(null);
 
@@ -47,40 +53,59 @@ export class AdjuntosVisita implements OnChanges {
   }
 
   nombre(adjunto: AdjuntoVisita): string {
-    return `Adjunto ${adjunto.idVisitaXDocumento} - ${adjunto.nombreOriginal || adjunto.archivo}`;
+    return adjunto.nombreOriginal || adjunto.archivo;
   }
 
-  onArchivoSeleccionado(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const archivo = input.files?.[0];
-    input.value = ''; // Permite volver a elegir el mismo archivo.
-    if (!archivo || this.bloqueado) {
-      return;
-    }
+  /** Las tarjetas salen de esta lista. El componente no guarda otra copia. */
+  tarjetas(): ArchivoVisible[] {
+    return this.adjuntos().map((adjunto) => ({
+      id: adjunto.idVisitaXDocumento,
+      nombre: this.nombre(adjunto),
+    }));
+  }
 
-    const error = validarAdjunto(archivo);
-    if (error) {
-      this.mensajeError.set(error);
-      return;
+  readonly abrir = (id: string | number): void => {
+    const adjunto = this.adjuntos().find((item) => item.idVisitaXDocumento === id);
+    if (adjunto) {
+      this.descargar(adjunto);
     }
+  };
 
-    this.mensajeError.set('');
-    this.subiendo.set(true);
-    this.visitaService.subirAdjunto(this.idVisita, archivo).subscribe({
-      next: (respuesta) => {
-        this.subiendo.set(false);
+  readonly pedirQuitar = (id: string | number): void => {
+    const adjunto = this.adjuntos().find((item) => item.idVisitaXDocumento === id);
+    if (adjunto) {
+      this.confirmarEliminar(adjunto);
+    }
+  };
+
+  /**
+   * Lo llama el componente de carga al pulsar «Cargar archivo».
+   * Devuelve vacío: la tarjeta visible es la que vuelve del servidor, para no repetir el archivo.
+   */
+  readonly subir = async (archivos: File[]): Promise<File[]> => {
+    if (this.bloqueado) {
+      return [];
+    }
+    for (const archivo of archivos) {
+      const error = validarAdjunto(archivo);
+      if (error) {
+        throw error;
+      }
+      try {
+        const respuesta = await firstValueFrom(this.visitaService.subirAdjunto(this.idVisita, archivo));
         if (!respuesta?.success) {
-          this.mensajeError.set(respuesta?.msg || 'No se pudo subir el archivo.');
-          return;
+          throw respuesta?.msg || 'No se pudo subir el archivo.';
         }
-        this.cargar();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.subiendo.set(false);
-        this.mensajeError.set(mensajeDeError(error, 'No se pudo subir el archivo.'));
-      },
-    });
-  }
+      } catch (error) {
+        if (typeof error === 'string') {
+          throw error;
+        }
+        throw mensajeDeError(error as HttpErrorResponse, 'No se pudo subir el archivo.');
+      }
+    }
+    this.cargar();
+    return [];
+  };
 
   descargar(adjunto: AdjuntoVisita): void {
     const descarga = this.visitaService.descargarDocumento(adjunto.archivo);
@@ -108,7 +133,7 @@ export class AdjuntosVisita implements OnChanges {
 
   mensajeEliminar(): string {
     const adjunto = this.adjuntoPorEliminar();
-    return adjunto ? `¿Desea eliminar el ${this.nombre(adjunto)}?` : '';
+    return adjunto ? `¿Desea eliminar el archivo ${this.nombre(adjunto)}?` : '';
   }
 
   cancelarEliminar(): void {

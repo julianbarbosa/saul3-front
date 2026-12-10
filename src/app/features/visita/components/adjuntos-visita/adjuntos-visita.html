@@ -1,51 +1,16 @@
-<ul class="adjuntos__lista">
-  @for (adjunto of adjuntos(); track adjunto.idVisitaXDocumento) {
-    <li class="adjuntos__fila">
-      <span class="adjuntos__nombre">{{ nombre(adjunto) }}</span>
-      <span class="adjuntos__acciones">
-        <app-button
-          label="Descargar"
-          [compacto]="true"
-          [ariaLabel]="'Descargar ' + nombre(adjunto)"
-          (clicked)="descargar(adjunto)"
-        />
-        @if (!bloqueado) {
-          <app-button
-            label="Eliminar"
-            variante="peligro"
-            [compacto]="true"
-            [ariaLabel]="'Eliminar ' + nombre(adjunto)"
-            (clicked)="confirmarEliminar(adjunto)"
-          />
-        }
-      </span>
-    </li>
-  } @empty {
-    <li class="adjuntos__vacio">No hay archivos adjuntos.</li>
-  }
-</ul>
-
-@if (!bloqueado) {
-  <div class="adjuntos__subir">
-    <!-- El input queda oculto: el botón del KIT UI abre el selector de archivos. -->
-    <input
-      #selectorArchivo
-      class="adjuntos__input"
-      type="file"
-      [accept]="accept"
-      tabindex="-1"
-      aria-hidden="true"
-      (change)="onArchivoSeleccionado($event)"
-    />
-    <app-button
-      [label]="subiendo() ? 'Subiendo archivo…' : 'Seleccionar archivo'"
-      icono="upload"
-      [disabled]="subiendo()"
-      (clicked)="selectorArchivo.click()"
-    />
-    <span class="adjuntos__ayuda">PDF, JPG o PNG (máximo 5 MB)</span>
-  </div>
-}
+<app-carga-archivo
+  id="adjuntos-visita"
+  label="Archivo"
+  [multiple]="true"
+  [extensiones]="extensiones"
+  [pesoMaximo]="pesoMaximo"
+  [cantidadMaxima]="cantidadMaxima"
+  [soloLectura]="bloqueado"
+  [existentes]="tarjetas()"
+  [alCargar]="subir"
+  [alAbrir]="abrir"
+  [alQuitarExistente]="pedirQuitar"
+/>
 
 <!-- Confirmar antes de eliminar. -->
 <app-modal-mensaje

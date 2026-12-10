@@ -224,7 +224,7 @@
 
 <ng-template #menuCategorias>
   <nav class="gestion-sidebar" aria-label="Categorías del formulario">
-    <p class="gestion-sidebar__title">Categorías</p>
+    <p>Categorías</p>
     <ul class="gestion-sidebar__list">
       <li>
         <button
@@ -348,7 +348,7 @@
       <!-- Archivos Adjuntos, como en SAUL (no aplica a las visitas anexo de LIOEP). -->
       @if (idVisita !== null && muestraAdjuntos()) {
         <section class="gestion-revision" aria-labelledby="gestion-adjuntos-titulo">
-          <h2 id="gestion-adjuntos-titulo" class="gestion-revision__titulo">Archivos Adjuntos</h2>
+          <h2 id="gestion-adjuntos-titulo" >Archivos Adjuntos</h2>
           <app-adjuntos-visita [idVisita]="idVisita" [bloqueado]="modoObservacion" />
         </section>
       }
