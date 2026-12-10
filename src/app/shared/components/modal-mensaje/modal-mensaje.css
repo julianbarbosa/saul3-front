@@ -1,3 +1,8 @@
+/*
+ * Modal de mensaje. Gana a all.css (clases govco con !important y Verdana).
+ * Letra, colores e iconos del proyecto. Los botones son app-button.
+ */
+
 :host {
   display: contents;
 }
@@ -10,8 +15,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: auto;
   outline: 0;
 }
 
@@ -23,255 +27,190 @@
 }
 
 .app-modal-mensaje .modal-container-govco {
-  position: relative;
-  display: block;
+  position: relative !important;
   z-index: 1;
   width: 100%;
-  max-width: 540px;
+  max-width: 34rem;
+  height: auto !important;
   outline: 0;
 }
 
-.modal-dialog-govco {
+.app-modal-mensaje .modal-dialog-govco {
   width: 100%;
-  position: relative;
-  pointer-events: none;
+  max-width: none !important;
   margin: 0 auto;
+  pointer-events: none;
 }
 
-.modal-content-govco {
-  box-shadow: 0 3px 6px #00000029;
-  border: none;
-  border-radius: 0.313rem;
+.app-modal-mensaje .modal-content-govco {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: auto !important;
+  padding: 2.5rem 2.5rem 2rem !important;
+  border: 0 !important;
+  border-radius: 0.75rem !important;
+  background: var(--ssj-blanco, #fff);
+  box-shadow: 0 0.5rem 1.75rem rgba(0, 0, 0, 0.14);
+  color: var(--ssj-gris-texto, #4b4b4b);
+  font-family: 'Nunito Sans', sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
   pointer-events: auto;
-  background-color: #fff;
-  background-clip: padding-box;
-  outline: 0;
 }
 
-.modal-header-govco {
-  border-bottom: none;
-  padding: 2rem 2rem 0 2rem;
-  justify-content: flex-end;
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
+.app-modal-mensaje .modal-body-govco,
+.app-modal-mensaje .modal-footer-govco {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
 }
 
-.modal-body-govco {
-  margin: 0 3.625rem auto 3.625rem;
-  padding: 0;
-  padding-top: 14px;
+.app-modal-mensaje .modal-footer-alerta,
+.app-modal-mensaje .modal-footer-contenido {
+  margin-top: 1.75rem !important;
 }
 
-.modal-title-govco {
-  font-family: 'Nunito Sans', sans-serif;
-  font-weight: 600;
-  color: #004884;
-  font-size: 2rem;
-  margin: 0 0 1rem;
-  line-height: 1.219;
-  width: 100%;
+.app-modal-mensaje .modal-footer-alerta {
+  justify-content: center !important;
 }
 
-.modal-text-govco {
-  font-family: 'Nunito Sans', sans-serif;
-  font-weight: 400;
-  width: 100%;
-  font-size: 14px;
-  color: #4b4b4b;
-  margin-bottom: 2rem;
-  padding-right: 1.25rem;
-  line-height: 1.452;
+.app-modal-mensaje .modal-footer-contenido {
+  justify-content: flex-start !important;
 }
 
-.modal-footer-govco {
-  margin: 0 4.688rem auto 4.688rem;
-  padding-bottom: 3.5rem;
-  justify-content: flex-start;
-  border-top: none;
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-items: center;
-}
-
-.modal-buttons-govco {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.modal-buttons-govco--solo {
-  justify-content: center;
-}
-
-.btn-modal-govco {
-  font-family: 'Nunito Sans', sans-serif;
-  font-weight: 600;
-  display: block;
-  border-radius: 25px;
-  background-color: #3366cc;
-  border: 2px solid #3366cc;
-  padding: 11px 48px;
-  font-size: 16px;
-  line-height: 1.15;
-  box-shadow: none;
-  min-height: 42px;
-  width: 165px;
-  max-width: 100%;
-  color: #fff;
-}
-
-.btn-modal-govco.btn-contorno {
-  border: 2px solid #3366cc;
-  background-color: transparent;
-  color: #3366cc;
-}
-
-.btn-modal-govco:hover {
-  background-color: #004884;
-  border-color: #004884;
-  color: #fff;
-}
-
-.btn-modal-govco:focus,
-.btn-modal-govco:focus-visible {
-  outline: 2px solid #000;
-  outline-offset: 2.4px;
-  background-color: #004884;
-  border-color: #004884;
-  box-shadow: none;
-  color: #fff;
-}
-
-.btn-modal-govco.btn-contorno:hover,
-.btn-modal-govco.btn-contorno:focus,
-.btn-modal-govco.btn-contorno:focus-visible {
-  color: #fff;
-}
-
-.modal-header-alerts-govco {
-  padding-top: 1.375rem;
-}
-
-.center-elements-govco {
+.app-modal-mensaje .center-elements-govco {
   text-align: center;
 }
 
-.modal-icon {
-  margin-bottom: 3px;
+.app-modal-mensaje .modal-icon {
+  margin: 0 0 0.85rem;
 }
 
-.confirmation-govco,
-.success-govco,
-.error-govco,
-.warning-govco {
-  width: 100%;
-  margin-bottom: 1.875rem;
-}
-
-.confirmation-govco,
-.modal-confirmation-icon {
-  color: #3165c9;
-}
-
-.success-govco,
-.modal-success-icon {
-  color: #069169;
-}
-
-.error-govco,
-.modal-error-icon {
-  color: #a80521;
-}
-
-.warning-govco,
-.modal-warning-icon {
-  color: #ffab00;
-}
-
-.modal-text-center-govco {
-  margin-bottom: 2rem;
-  padding-right: 0;
-  line-height: 1.143;
-}
-
-.modal-icon-govco {
+.app-modal-mensaje .modal-icon-govco {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 3.5rem;
+  font-size: 2.5rem;
   line-height: 1;
 }
 
+.app-modal-mensaje .modal-icon-govco .bi {
+  display: block;
+}
+
+.app-modal-mensaje .modal-title-govco {
+  width: 100% !important;
+  margin: 0 !important;
+  font-family: 'Nunito Sans', sans-serif !important;
+  font-size: 2rem !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+}
+
+.app-modal-mensaje .confirmation-govco,
+.app-modal-mensaje .modal-confirmation-icon {
+  color: var(--ssj-azul, #0943b5) !important;
+}
+
+.app-modal-mensaje .success-govco,
+.app-modal-mensaje .modal-success-icon {
+  color: var(--ssj-verde, #068460) !important;
+}
+
+.app-modal-mensaje .error-govco,
+.app-modal-mensaje .modal-error-icon {
+  color: var(--ssj-rojo, #a80521) !important;
+}
+
+.app-modal-mensaje .warning-govco,
+.app-modal-mensaje .modal-warning-icon {
+  color: var(--ssj-naranja, #f3561f) !important;
+}
+
+.app-modal-mensaje .modal-text-govco {
+  width: 100%;
+  margin: 0.75rem 0 0 !important;
+  padding: 0 !important;
+  color: var(--ssj-gris-texto, #4b4b4b) !important;
+  font-family: 'Nunito Sans', sans-serif !important;
+  font-size: 1rem !important;
+  font-weight: 400;
+  line-height: 1.6 !important;
+}
+
+.app-modal-mensaje .modal-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  width: 100%;
+}
+
+.app-modal-mensaje .modal-footer-contenido .modal-acciones {
+  justify-content: flex-start;
+}
+
+.app-modal-mensaje .modal-content-govco--contenido {
+  padding: 2rem 2.25rem 2rem !important;
+}
+
+.app-modal-mensaje .modal-cerrar {
+  position: absolute;
+  top: 1.15rem;
+  right: 1.15rem;
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--ssj-azul, #0943b5);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app-modal-mensaje .modal-cerrar:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+.app-modal-mensaje .modal-titulo-contenido {
+  padding-right: 2rem;
+  color: var(--ssj-azul, #0943b5) !important;
+  text-align: left;
+}
+
+.app-modal-mensaje .modal-subtitulo {
+  margin: 0.35rem 0 0;
+  color: var(--ssj-gris-texto, #4b4b4b);
+  font-family: 'Nunito Sans', sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.app-modal-mensaje .modal-texto-contenido {
+  margin-top: 1.15rem !important;
+  text-align: left;
+}
+
 @media (max-width: 480px) {
-  .modal-header-govco {
-    padding: 1rem 1rem 0 1rem;
+  .app-modal-mensaje .modal-content-govco {
+    padding: 2rem 1.25rem 1.5rem !important;
   }
 
-  .modal-body-govco {
-    margin: 0 1.5rem auto 1.5rem;
-    padding-top: 1rem;
+  .app-modal-mensaje .modal-title-govco {
+    font-size: 1.5rem !important;
   }
 
-  .modal-title-govco {
-    font-size: 1.5rem;
-    margin-bottom: 0.5rem;
-    line-height: 1.208;
+  .app-modal-mensaje .modal-acciones {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .modal-text-govco {
-    font-size: 0.75rem;
-    margin-bottom: 1.5rem;
-    padding-right: 0;
-    line-height: 1.604;
-  }
-
-  .modal-footer-govco {
-    margin: 0 1.5rem auto 1.5rem;
-    padding-bottom: 3.5rem;
-  }
-
-  .modal-buttons-govco {
+  .app-modal-mensaje .modal-acciones app-button {
     display: block;
     width: 100%;
-  }
-
-  .btn-modal-govco {
-    width: 100%;
-    margin-bottom: 1rem;
-  }
-
-  .modal-buttons-govco--solo .btn-modal-govco {
-    margin-bottom: 0;
-  }
-
-  .btn-contorno {
-    margin-bottom: 0;
-  }
-
-  .confirmation-govco,
-  .success-govco,
-  .error-govco,
-  .warning-govco {
-    margin-bottom: 1rem;
-  }
-
-  .modal-icon-govco {
-    font-size: 3rem;
-  }
-
-  .modal-header-alerts-govco {
-    padding-top: 0;
-  }
-
-  .modal-icon {
-    margin-bottom: 6px;
   }
 }
