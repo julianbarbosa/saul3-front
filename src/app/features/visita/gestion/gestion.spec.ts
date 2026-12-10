@@ -158,6 +158,15 @@ describe('Gestion', () => {
       ]);
     });
 
+    it('usa el stepper compartido con los id de sección de cada categoría', () => {
+      const raiz: HTMLElement = fixture.nativeElement;
+      expect(raiz.querySelector('app-stepper-vertical')).not.toBeNull();
+      expect(raiz.querySelector(`#${component.idSeccionCategoria(11)}.paso`)).not.toBeNull();
+      // El paso del Mapa pinta el mapa; los de categoría, sus campos.
+      expect(component.categoriaDePaso(component.pasos()[0])).toBeNull();
+      expect(component.categoriaDePaso(component.pasos()[1])?.id).toBe(11);
+    });
+
     it('el último paso no tiene Continuar', () => {
       component.abrirPaso(2);
       fixture.detectChanges();

@@ -46,6 +46,9 @@ export interface ComparendoResumen {
   fechacomparendo?: FechaLegacy | string;
   porcentajeIncremento?: number | null;
   nombreInfractor?: string;
+  identificacioncustodio?: string | null;
+  tipoidentificacioncustodio?: string | null;
+  nombreCustodio?: string | null;
   comparendoxmedidacorrectiva?: ComparendoXMedidaCorrectivaResumen[];
   medidasCorrectivas?: ComparendoXMedidaCorrectivaResumen[];
 }
