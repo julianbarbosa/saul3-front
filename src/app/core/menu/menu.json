@@ -152,6 +152,21 @@
               "permissions": ["registrarvisita_vis", "visita_crear_tarea"]
             }
           ]
+        },
+        {
+          "id": "lineas-demarcacion",
+          "label": "Líneas de Demarcación",
+          "icon": "bounding-box-circles",
+          "basePath": "/linea-demarcacion",
+          "path": "",
+          "permissions": ["registrarvisita_vis"],
+          "children": [
+            {
+              "id": "ld-radicar-solicitud",
+              "label": "Radicar Solicitud",
+              "path": "radicar-solicitud"
+            }
+          ]
         }
       ]
     }

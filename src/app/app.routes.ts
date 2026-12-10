@@ -4,6 +4,7 @@ import { Forbidden } from './features/auth/forbidden/forbidden';
 import { Login } from './features/auth/login/login';
 import { Layout } from './features/main/layout/layout';
 import { Main } from './features/main/main/main';
+import { RadicarSolicitud } from './features/linea-demarcacion/radicar-solicitud/radicar-solicitud';
 import { CrearPedagogia } from './features/pedagogia/crear-pedagogia/crear-pedagogia';
 import { ListaProgramacionPedagogia } from './features/pedagogia/lista-programacion-pedagogia/lista-programacion-pedagogia';
 import { ProgramarPedagogia } from './features/pedagogia/programar-pedagogia/programar-pedagogia';
@@ -90,6 +91,18 @@ export const routes: Routes = [
           import('./features/control-sanciones/control-sanciones-module').then(
             (m) => m.ControlSancionesModule,
           ),
+      },
+    ],
+  },
+  {
+    path: 'linea-demarcacion',
+    component: Layout,
+    canActivate: [authGuard],
+    children: [
+      {
+        path: 'radicar-solicitud',
+        component: RadicarSolicitud,
+        title: 'Solicitud de Líneas de Demarcación',
       },
     ],
   },
