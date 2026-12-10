@@ -1,0 +1,202 @@
+<section class="container py-4" aria-labelledby="listar-pedagogia-titulo">
+  <app-page-header
+    titulo="Listar Pedagogía"
+    icono="mortarboard"
+    tituloId="listar-pedagogia-titulo"
+    descripcion="Consulta y edita las pedagogías registradas."
+  />
+
+  <div class="d-flex justify-content-end mb-3">
+    <a class="btn btn-primary" [routerLink]="['/gestion-acceso-justicia', 'pedagogia', 'crear']">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+      Crear Pedagogía
+    </a>
+  </div>
+
+  @if (cargando()) {
+    <div class="text-center py-5 text-muted" role="status" aria-live="polite">
+      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+      Cargando pedagogías…
+    </div>
+  } @else if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  } @else {
+    <div class="d-flex justify-content-end mb-3">
+      <app-etiqueta
+        [texto]="filas().length + (filas().length === 1 ? ' pedagogía' : ' pedagogías')"
+      />
+    </div>
+
+    <app-table
+      [columns]="columnas()"
+      [data]="filasPagina()"
+      [total]="filas().length"
+      [page]="page"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="[10, 20, 50]"
+      [mostrarBotonLimpiar]="false"
+      [mostrarBotonAplicar]="false"
+      textoRegistros="pedagogías"
+      rowIdField="id"
+      (filtersChange)="onPaginacion($event)"
+      (pageChange)="onPaginacion({ page: $event, pageSize })"
+      (pageSizeChange)="onPaginacion({ page: 1, pageSize: $event })"
+    />
+  }
+</section>
+
+<ng-template #celdaAcciones let-pedagogia>
+  <app-button
+    label="Editar pedagogía"
+    icono="pencil-square"
+    title="Editar pedagogía"
+    [soloIcono]="true"
+    [compacto]="true"
+    (clicked)="abrirEdicion(pedagogia)"
+  />
+</ng-template>
+
+@if (modalEdicionAbierto()) {
+  <div
+    class="modal fade show d-block"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="editar-pedagogia-titulo"
+    [attr.aria-busy]="cargandoComportamientos() || guardando()"
+  >
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="editar-pedagogia-titulo">Editar Pedagogía</h2>
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Cerrar"
+            [disabled]="guardando()"
+            (click)="cerrarEdicion()"
+          ></button>
+        </div>
+
+        <div class="modal-body">
+          @if (errorEdicion()) {
+            <div class="alert alert-danger" role="alert">{{ errorEdicion() }}</div>
+          }
+
+          <form [formGroup]="formularioEdicion" (ngSubmit)="guardarEdicion()" novalidate>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <app-input-text
+                  id="editar-pedagogia-nombre"
+                  [attr.id]="null"
+                  label="Nombre"
+                  [value]="formularioEdicion.controls.nombre.value"
+                  [required]="true"
+                  [validar]="formularioEnviado()"
+                  mensajeError="Ingrese el nombre de la pedagogía."
+                  (valueChange)="actualizarNombreEdicion($event)"
+                />
+              </div>
+              <div class="col-md-6">
+                <app-select
+                  id="editar-pedagogia-tipo"
+                  [attr.id]="null"
+                  label="Tipo"
+                  [options]="tipos"
+                  [value]="formularioEdicion.controls.tipo.value"
+                  placeholder="Seleccione el tipo"
+                  [required]="true"
+                  [validar]="formularioEnviado()"
+                  mensajeError="Seleccione el tipo de pedagogía."
+                  (valueChange)="actualizarTipoEdicion($event)"
+                />
+              </div>
+              <div class="col-12">
+                <app-textarea
+                  id="editar-pedagogia-descripcion"
+                  [attr.id]="null"
+                  label="Descripción"
+                  [value]="formularioEdicion.controls.descripcion.value"
+                  [required]="true"
+                  [validar]="formularioEnviado()"
+                  mensajeError="Ingrese la descripción de la pedagogía."
+                  (valueChange)="actualizarDescripcionEdicion($event)"
+                />
+              </div>
+            </div>
+
+            <section class="mt-4" aria-labelledby="editar-pedagogia-comportamientos">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h3 id="editar-pedagogia-comportamientos" class="h6 mb-0">
+                  Comportamientos contrarios
+                </h3>
+                <app-etiqueta [texto]="'Seleccionados: ' + totalSeleccionados()" />
+              </div>
+
+              @if (cargandoComportamientos()) {
+                <div class="text-center py-4 text-muted" role="status" aria-live="polite">
+                  <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                  Cargando datos de pedagogía…
+                </div>
+              } @else if (comportamientosDisponibles()) {
+                <app-table
+                  [columns]="columnasComportamientos()"
+                  [data]="filasComportamientosPagina()"
+                  [total]="totalComportamientosFiltrados()"
+                  [page]="pageComportamientos"
+                  [pageSize]="pageSizeComportamientos"
+                  [pageSizeOptions]="[10, 20, 50]"
+                  [mostrarBotonLimpiar]="false"
+                  [mostrarBotonAplicar]="false"
+                  textoRegistros="comportamientos"
+                  rowIdField="id"
+                  (filtersChange)="onPaginacionComportamientos($event)"
+                  (pageChange)="onCambioPaginaComportamientos($event)"
+                  (pageSizeChange)="onCambioTamanoPaginaComportamientos($event)"
+                />
+              }
+            </section>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+              <button
+                type="button"
+                class="btn btn-outline-secondary"
+                [disabled]="guardando()"
+                (click)="cerrarEdicion()"
+              >
+                Cancelar
+              </button>
+              <app-button
+                [label]="guardando() ? 'Guardando…' : 'Guardar cambios'"
+                type="submit"
+                [relleno]="true"
+                [disabled]="guardando() || cargandoComportamientos()"
+              />
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show" aria-hidden="true" (click)="cerrarEdicion()"></div>
+}
+
+<app-modal-mensaje
+  [visible]="resultado() !== null"
+  [titulo]="
+    resultado()?.tipo === 'exito' ? 'Operación exitosa' : 'No fue posible completar la operación'
+  "
+  [mensaje]="resultado()?.mensaje ?? ''"
+  [variante]="resultado()?.tipo ?? 'info'"
+  (cerrar)="cerrarResultado()"
+/>
+
+<ng-template #celdaSeleccion let-comportamiento>
+  <input
+    type="checkbox"
+    class="form-check-input"
+    [checked]="estaSeleccionado(comportamiento.id)"
+    (change)="cambiarSeleccion(comportamiento, $event)"
+    [attr.aria-label]="'Seleccionar ' + comportamiento.descripcion"
+  />
+</ng-template>

@@ -1,0 +1,178 @@
+<section class="indicador-personal container-fluid py-3" aria-labelledby="indicador-personal-titulo">
+  <!-- Encabezado -->
+  <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+    <app-page-header
+      tituloId="indicador-personal-titulo"
+      titulo="Indicadores Personales Control a Sanciones"
+      descripcion="Ingrese las fechas límite para generar el indicador de sus actividades realizadas dentro del módulo de Control a Sanciones."
+    />
+  </div>
+
+  <!-- Filtros de fecha -->
+  <div class="row g-3 align-items-end mb-4">
+    <div class="col-12 col-md-4">
+      <app-calendario
+        id="fechaInicial"
+        label="Fecha Inicial"
+        [value]="fechaInicial()"
+        [required]="true"
+        [validar]="validarCampos()"
+        [readOnly]="cargando()"
+        (valueChange)="fechaInicial.set($event)"
+      />
+    </div>
+
+    <div class="col-12 col-md-4">
+      <app-calendario
+        id="fechaFinal"
+        label="Fecha Final"
+        [value]="fechaFinal()"
+        [min]="fechaInicialIso()"
+        [required]="true"
+        [validar]="validarCampos()"
+        [readOnly]="cargando()"
+        (valueChange)="fechaFinal.set($event)"
+      />
+      @if (rangoInvalido()) {
+        <div class="text-danger small mt-1">La fecha final debe ser mayor o igual a la fecha inicial.</div>
+      }
+    </div>
+
+    <div class="col-12 col-md-4 d-grid d-md-flex">
+      <app-button
+        [label]="etiquetaBotonConsultar()"
+        icono="search"
+        [disabled]="!puedeConsultar()"
+        (clicked)="consultar()"
+      />
+    </div>
+  </div>
+
+  <!-- Mensaje de error -->
+  @if (error(); as msgError) {
+    <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <span>{{ msgError }}</span>
+    </div>
+  }
+
+  <!-- Estado inicial antes de consultar -->
+  @if (!consultado() && !cargando()) {
+    <div class="card border-0 bg-light text-center py-5">
+      <div class="card-body">
+        <i class="bi bi-graph-up-arrow fs-1 text-primary opacity-75"></i>
+        <p class="mt-2 mb-0 text-muted">
+          Seleccione un rango de fechas y presione <strong>Consultar</strong> para visualizar sus indicadores.
+        </p>
+      </div>
+    </div>
+  }
+
+  <!-- Resultados del dashboard -->
+  @if (consultado() && !cargando() && tieneDatos()) {
+    <!-- KPIs personales -->
+    @if (revisiones(); as rev) {
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+          <div class="card kpi-card kpi-pendiente shadow-sm h-100">
+            <div class="card-body">
+              <div class="kpi-label">Pendientes</div>
+              <div class="kpi-value">{{ rev.pendiente | number }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi-card kpi-aprobada shadow-sm h-100">
+            <div class="card-body">
+              <div class="kpi-label">Aprobadas</div>
+              <div class="kpi-value">{{ rev.aprobada | number }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi-card kpi-rechazada shadow-sm h-100">
+            <div class="card-body">
+              <div class="kpi-label">Rechazadas</div>
+              <div class="kpi-value">{{ rev.rechazado | number }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="card kpi-card kpi-cerrada shadow-sm h-100">
+            <div class="card-body">
+              <div class="kpi-label">Cerradas por Cumplimiento</div>
+              <div class="kpi-value">{{ rev.cerrarporpago | number }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gráfico 1 -->
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <strong>Cantidad de Aprobaciones y Rechazos (Personal)</strong>
+          <app-etiqueta [texto]="'Total: ' + (totalGestionadas() | number)" variante="informativa" />
+        </div>
+        <div class="card-body">
+          <div echarts [options]="chartRevisionesOption()" class="chart-box"></div>
+        </div>
+      </div>
+    }
+
+    <!-- Fila inferior: Movimientos por Estado + Ingresos por Inspección -->
+    <div class="row g-4">
+      @if (movimientosPorEstado().length > 0) {
+        <div class="col-12 col-xl-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <strong>Cantidad de Movimientos por Estado</strong>
+              <app-etiqueta [texto]="'Total: ' + (totalMovimientosEstado() | number)" variante="informativa" />
+            </div>
+            <div class="card-body">
+              <div echarts [options]="chartPorEstadoOption()" class="chart-box"></div>
+
+              <div class="mt-3">
+                <app-table
+                  [data]="movimientosPorEstado()"
+                  [columns]="columnasPorEstado"
+                  [total]="movimientosPorEstado().length"
+                  [mostrarPaginacion]="false"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (ingresosPorInspeccion().length > 0) {
+        <div class="col-12" [class.col-xl-6]="movimientosPorEstado().length > 0">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <strong>Cantidad de Ingresos por Inspección</strong>
+              <app-etiqueta [texto]="'Total: ' + (totalIngresosInspeccion() | number)" variante="informativa" />
+            </div>
+            <div class="card-body">
+              <div echarts [options]="chartPorInspeccionOption()" class="chart-box chart-box-tall"></div>
+
+              <div class="mt-3">
+                <app-table
+                  [data]="ingresosPorInspeccion()"
+                  [columns]="columnasPorInspeccion"
+                  [total]="ingresosPorInspeccion().length"
+                  [mostrarPaginacion]="false"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Sin datos tras consultar -->
+  @if (consultado() && !cargando() && !tieneDatos() && !error()) {
+    <div class="alert alert-info mb-0">
+      No se encontraron registros para el rango de fechas seleccionado.
+    </div>
+  }
+</section>

@@ -376,7 +376,9 @@ export class VisitaLimpiaService {
     configuracion?: ConfiguracionFormulario,
   ): VisitaCampo {
     const opciones = it.parametros?.opciones;
+    const opcionesDominio = this.opcionesDominio(it.parametros?.opcionesDominio);
     return {
+      ...(opcionesDominio ? { opcionesDominio } : {}),
       id: it.idItemVisita,
       codigo: it.codigo,
       nombre: it.nombre.trim(),
@@ -394,10 +396,30 @@ export class VisitaLimpiaService {
     };
   }
 
+  /** [{id, nombre}] del API → opciones del select (valor = id como texto, etiqueta = nombre). */
+  private opcionesDominio(
+    lista: unknown,
+  ): { value: string; label: string }[] | null {
+    if (!Array.isArray(lista)) {
+      return null;
+    }
+    const opciones = lista
+      .filter(
+        (opcion): opcion is { id: number | string; nombre: string } =>
+          typeof opcion === 'object' &&
+          opcion !== null &&
+          (typeof opcion.id === 'number' || typeof opcion.id === 'string') &&
+          typeof opcion.nombre === 'string',
+      )
+      .map((opcion) => ({ value: String(opcion.id), label: opcion.nombre }));
+    return opciones.length > 0 ? opciones : null;
+  }
+
   private clonarCampo(campo: VisitaCampo, configuracion?: ConfiguracionFormulario): VisitaCampo {
     return {
       ...campo,
       opciones: campo.opciones ? [...campo.opciones] : null,
+      ...(campo.opcionesDominio ? { opcionesDominio: [...campo.opcionesDominio] } : {}),
       clase: this.resolverClase(campo.tipo, campo.soloLectura, campo.clase, configuracion),
     };
   }

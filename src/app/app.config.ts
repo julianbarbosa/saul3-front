@@ -6,6 +6,7 @@ import { permisosRefreshInterceptor } from './core/interceptors/permisos-refresh
 import { publicRecaptchaInterceptor } from './core/interceptors/public-recaptcha.interceptor';
 import { initPermisosAlArranque } from './core/initializers/permisos.initializer';
 import { provideRouter } from '@angular/router';
+import { provideEchartsCore } from 'ngx-echarts';
 
 import { routes } from './app.routes';
 import { SharedModule } from './shared/shared-module';
@@ -23,6 +24,7 @@ export const appConfig: ApplicationConfig = {
       ]),
     ),
     provideRouter(routes),
+    provideEchartsCore({ echarts: () => import('echarts') }),
     importProvidersFrom(SharedModule),
   ],
 };

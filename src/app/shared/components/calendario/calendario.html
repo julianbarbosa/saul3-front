@@ -1,0 +1,209 @@
+<div class="desplegable-govco calendar-govco">
+    <label [for]="id">{{ label }}@if (required) {<span aria-required="true">*</span>}</label>
+  <div class="container-dropdown" [class.desplegable-arrow-active]="abierto()">
+    <div class="calendario__campo">
+      <input
+        [id]="id"
+        class="btn-dropdown"
+        type="text"
+        autocomplete="off"
+        [attr.calendar-selection-format]="formato"
+        [placeholder]="placeholderVisible"
+        [value]="valorActual"
+        [disabled]="readOnly || disabled"
+        [attr.aria-required]="required || null"
+        [attr.aria-invalid]="enError || null"
+        [attr.aria-expanded]="abierto()"
+        [attr.aria-haspopup]="'dialog'"
+        [attr.aria-describedby]="enError ? idError : null"
+        (click)="alternar($event)"
+        (input)="onInput($event)"
+        (keydown)="onInputKeydown($event)"
+        (blur)="onBlur()"
+      />
+      <div class="input-group icons-dropdown" (click)="alternar($event)">
+        <i class="bi bi-calendar3 calendario__icono" aria-hidden="true"></i>
+      </div>
+    </div>
+    @if (enError) {
+      <span class="alert-desplegable-govco" [id]="idError" role="alert">{{ mensajeError }}</span>
+    }
+    @if (abierto()) {
+      <div
+        class="dropdown-options-govco show"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-labelledby]="idDialogo"
+        (mousedown)="$event.preventDefault()"
+        (keydown)="onDialogoKeydown($event)"
+      >
+        <div class="header">
+          <button
+            type="button"
+            class="prev-decade calendario__nav"
+            [class.d-none]="vista() !== 'anios'"
+            aria-label="Década anterior"
+            (click)="moverAnio(-10)"
+          >
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="prev-year calendario__nav"
+            [class.d-none]="vista() !== 'meses' || soloMes"
+            aria-label="Año anterior"
+            (click)="moverAnio(-1)"
+          >
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="prev-month calendario__nav"
+            [class.d-none]="vista() !== 'dias'"
+            aria-label="Mes anterior"
+            (click)="moverMes(-1)"
+          >
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="show-months-year"
+            [class.d-none]="soloMes"
+            aria-label="Elegir mes y año"
+            (click)="subirVista()"
+          >
+            <span class="month-year" [id]="idDialogo" aria-live="polite">{{ titulo }}</span>
+          </button>
+          <button
+            type="button"
+            class="next-month calendario__nav"
+            [class.d-none]="vista() !== 'dias'"
+            aria-label="Mes siguiente"
+            (click)="moverMes(1)"
+          >
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="next-year calendario__nav"
+            [class.d-none]="vista() !== 'meses' || soloMes"
+            aria-label="Año siguiente"
+            (click)="moverAnio(1)"
+          >
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="next-decade calendario__nav"
+            [class.d-none]="vista() !== 'anios'"
+            aria-label="Década siguiente"
+            (click)="moverAnio(10)"
+          >
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <table
+          class="dates"
+          [class.d-none]="vista() !== 'dias'"
+          role="grid"
+          [attr.aria-labelledby]="idDialogo"
+        >
+          <thead>
+            <tr>
+              @for (dia of diasCabecera; track dia.nombre) {
+                <th scope="col" [attr.abbr]="dia.nombre">{{ dia.abrev }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of filasDia; track $index) {
+              <tr>
+                @for (celda of fila; track celda.clave) {
+                  <td class="date-cell">
+                    <button
+                      type="button"
+                      class="date-button"
+                      [class.disabled]="celda.deshabilitado"
+                      [class.selected]="celda.seleccionado"
+                      [attr.data-date]="celda.clave"
+                      [attr.tabindex]="celda.enfocado ? 0 : -1"
+                      [attr.aria-selected]="celda.seleccionado || null"
+                      [attr.aria-label]="celda.etiqueta"
+                      (click)="elegirDia(celda.fecha)"
+                      (keydown)="onDiaKeydown($event, celda.fecha)"
+                    >
+                      {{ celda.numero }}
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <table
+          class="months"
+          [class.d-none]="vista() !== 'meses'"
+          role="grid"
+          [attr.aria-labelledby]="idDialogo"
+          [attr.aria-hidden]="vista() !== 'meses'"
+        >
+          <tbody>
+            @for (fila of filasMes; track $index) {
+              <tr>
+                @for (mes of fila; track mes.indice) {
+                  <td class="month-cell">
+                    <button
+                      type="button"
+                      class="month-button"
+                      [class.disabled]="mes.deshabilitado"
+                      [class.selected]="mes.seleccionado"
+                      [attr.data-date]="mes.indice + 1"
+                      [attr.tabindex]="mes.enfocado ? 0 : -1"
+                      (click)="elegirMes(mes.indice)"
+                      (keydown)="onMesKeydown($event, mes.indice)"
+                    >
+                      {{ mes.nombre }}
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <table
+          class="years"
+          [class.d-none]="vista() !== 'anios'"
+          role="grid"
+          [attr.aria-labelledby]="idDialogo"
+          [attr.aria-hidden]="vista() !== 'anios'"
+        >
+          <tbody>
+            @for (fila of filasAnio; track $index) {
+              <tr>
+                @for (anio of fila; track anio.anio) {
+                  <td class="year-cell">
+                    <button
+                      type="button"
+                      class="year-button"
+                      [class.disabled]="anio.deshabilitado"
+                      [class.selected]="anio.seleccionado"
+                      [attr.data-date]="anio.anio"
+                      [attr.tabindex]="anio.enfocado ? 0 : -1"
+                      (click)="elegirAnio(anio.anio)"
+                      (keydown)="onAnioKeydown($event, anio.anio)"
+                    >
+                      {{ anio.anio }}
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

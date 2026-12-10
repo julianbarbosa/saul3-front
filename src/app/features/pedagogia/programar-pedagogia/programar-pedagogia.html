@@ -13,196 +13,192 @@
   } @else if (errorInicial()) {
     <div class="alert alert-danger" role="alert">{{ errorInicial() }}</div>
   } @else {
-    <div class="card border shadow-sm">
-      <div class="card-body p-3 p-md-4">
-        <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
-          <div class="row g-3">
-            <div class="col-md-4">
-              <app-select
-                id="duracion-pedagogia"
-                [attr.id]="null"
-                label="Duración (minutos)"
-                [options]="opcionesDuracion"
-                [value]="formulario.controls.duracion.value"
-                placeholder="Seleccione la duración"
-                [required]="true"
-                [validar]="formularioEnviado()"
-                mensajeError="Seleccione la duración."
-                (valueChange)="actualizarDuracion($event)"
-              />
-            </div>
+    <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <app-select
+            id="duracion-pedagogia"
+            [attr.id]="null"
+            label="Duración (minutos)"
+            [options]="opcionesDuracion"
+            [value]="formulario.controls.duracion.value"
+            placeholder="Seleccione la duración"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Seleccione la duración."
+            (valueChange)="actualizarDuracion($event)"
+          />
+        </div>
 
-            <div class="col-md-4">
-              <app-select
-                id="fecha-pedagogia"
-                [attr.id]="null"
-                label="Fecha"
-                [options]="opcionesFecha()"
-                [value]="formulario.controls.fecha.value"
-                placeholder="Seleccione la fecha"
-                [required]="true"
-                [validar]="formularioEnviado()"
-                mensajeError="Seleccione la fecha."
-                (valueChange)="actualizarFecha($event)"
-              />
-            </div>
+        <div class="col-md-4">
+          <app-select
+            id="fecha-pedagogia"
+            [attr.id]="null"
+            label="Fecha"
+            [options]="opcionesFecha()"
+            [value]="formulario.controls.fecha.value"
+            placeholder="Seleccione la fecha"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Seleccione la fecha."
+            (valueChange)="actualizarFecha($event)"
+          />
+        </div>
 
-            <div class="col-md-4">
-              <app-select
-                id="hora-pedagogia"
-                [attr.id]="null"
-                label="Hora"
-                [options]="horasDisponibles()"
-                [value]="formulario.controls.hora.value"
-                placeholder="Seleccione la hora"
-                [required]="true"
-                [validar]="formularioEnviado()"
-                mensajeError="Seleccione la hora."
-                (valueChange)="actualizarHora($event)"
-              />
-              @if (horasDisponibles().length > 0) {
-                <app-etiqueta
-                  [texto]="horasDisponibles().length + ' horarios disponibles'"
-                  class="mt-2"
-                />
-              }
-            </div>
+        <div class="col-md-4">
+          <app-select
+            id="hora-pedagogia"
+            [attr.id]="null"
+            label="Hora"
+            [options]="horasDisponibles()"
+            [value]="formulario.controls.hora.value"
+            placeholder="Seleccione la hora"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Seleccione la hora."
+            (valueChange)="actualizarHora($event)"
+          />
+          @if (horasDisponibles().length > 0) {
+            <app-etiqueta
+              [texto]="horasDisponibles().length + ' horarios disponibles'"
+              class="mt-2"
+            />
+          }
+        </div>
 
-            <div class="col-md-6">
-              <app-select
-                id="pedagogia-seleccionada"
-                [attr.id]="null"
-                label="Pedagogía"
-                [options]="opcionesPedagogia()"
-                [value]="formulario.controls.pedagogiaId.value"
-                placeholder="Seleccione la pedagogía"
-                [required]="true"
-                [validar]="formularioEnviado()"
-                mensajeError="Seleccione la pedagogía."
-                (valueChange)="actualizarPedagogia($event)"
-              />
-            </div>
+        <div class="col-md-6">
+          <app-select
+            id="pedagogia-seleccionada"
+            [attr.id]="null"
+            label="Pedagogía"
+            [options]="opcionesPedagogia()"
+            [value]="formulario.controls.pedagogiaId.value"
+            placeholder="Seleccione la pedagogía"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Seleccione la pedagogía."
+            (valueChange)="actualizarPedagogia($event)"
+          />
+        </div>
 
-            <div class="col-md-6">
-              <app-input-text
-                id="cupo-pedagogia"
-                [attr.id]="null"
-                type="number"
-                label="Cupo"
-                [value]="
-                  formulario.controls.cupo.value === null
-                    ? ''
-                    : formulario.controls.cupo.value.toString()
-                "
-                min="0"
-                max="50"
-                step="1"
-                [required]="true"
-                [validar]="formularioEnviado()"
-                [invalidoExterno]="formularioEnviado() && formulario.controls.cupo.invalid"
-                mensajeError="Ingrese un cupo entero entre 0 y 50."
-                (valueChange)="actualizarCupo($event)"
-              />
-            </div>
+        <div class="col-md-6">
+          <app-input-text
+            id="cupo-pedagogia"
+            [attr.id]="null"
+            type="number"
+            label="Cupo"
+            [value]="
+              formulario.controls.cupo.value === null
+                ? ''
+                : formulario.controls.cupo.value.toString()
+            "
+            min="0"
+            max="50"
+            step="1"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            [invalidoExterno]="formularioEnviado() && formulario.controls.cupo.invalid"
+            mensajeError="Ingrese un cupo entero entre 0 y 50."
+            (valueChange)="actualizarCupo($event)"
+          />
+        </div>
 
-            <div class="col-md-6">
-              <app-select
-                id="capacitador-pedagogia"
-                [attr.id]="null"
-                label="Capacitador"
-                [options]="opcionesCapacitador()"
-                [value]="formulario.controls.capacitadorId.value"
-                placeholder="Seleccione el capacitador"
-                [required]="true"
-                [validar]="formularioEnviado()"
-                mensajeError="Seleccione el capacitador."
-                (valueChange)="actualizarCapacitador($event)"
-              />
-            </div>
+        <div class="col-md-6">
+          <app-select
+            id="capacitador-pedagogia"
+            [attr.id]="null"
+            label="Capacitador"
+            [options]="opcionesCapacitador()"
+            [value]="formulario.controls.capacitadorId.value"
+            placeholder="Seleccione el capacitador"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Seleccione el capacitador."
+            (valueChange)="actualizarCapacitador($event)"
+          />
+        </div>
 
-            <div class="col-md-6">
-              <app-select
-                id="modalidad-pedagogia"
-                [attr.id]="null"
-                label="Modalidad"
-                [options]="modalidades"
-                [value]="formulario.controls.modalidad.value"
-                placeholder="Seleccione la modalidad"
-                [required]="true"
-                [validar]="formularioEnviado()"
-                mensajeError="Seleccione la modalidad."
-                (valueChange)="actualizarModalidad($event)"
-              />
-            </div>
+        <div class="col-md-6">
+          <app-select
+            id="modalidad-pedagogia"
+            [attr.id]="null"
+            label="Modalidad"
+            [options]="modalidades"
+            [value]="formulario.controls.modalidad.value"
+            placeholder="Seleccione la modalidad"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Seleccione la modalidad."
+            (valueChange)="actualizarModalidad($event)"
+          />
+        </div>
 
-            <div class="col-12">
-              <app-input-text
-                id="lugar-pedagogia"
-                [attr.id]="null"
-                [label]="
-                  formulario.controls.modalidad.value === 'virtual'
-                    ? 'URL aula virtual'
-                    : 'Lugar de encuentro'
-                "
-                [value]="formulario.controls.lugar.value"
-                [placeholder]="
-                  formulario.controls.modalidad.value === 'virtual'
-                    ? 'Ingrese el enlace de la reunión'
-                    : 'Ingrese el lugar de encuentro'
-                "
-                autocomplete="off"
-                [required]="true"
-                [validar]="formularioEnviado()"
-                mensajeError="Ingrese la localización."
-                (valueChange)="actualizarLugarTexto($event)"
-              />
-              @if (formulario.controls.modalidad.value === 'virtual') {
-                <a
-                  class="small"
-                  href="https://meet.google.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Abrir Google Meet
-                </a>
-              }
-            </div>
-
-            <div class="col-12">
-              <app-textarea
-                id="observaciones-pedagogia"
-                [attr.id]="null"
-                label="Observaciones (precondiciones/herramientas)"
-                [value]="formulario.controls.observaciones.value"
-                placeholder="Ingrese observaciones opcionales."
-                (valueChange)="actualizarObservaciones($event)"
-              />
-            </div>
-          </div>
-
-          <footer class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
-            <a href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">
-              <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
-              Google Calendar
+        <div class="col-12">
+          <app-input-text
+            id="lugar-pedagogia"
+            [attr.id]="null"
+            [label]="
+              formulario.controls.modalidad.value === 'virtual'
+                ? 'URL aula virtual'
+                : 'Lugar de encuentro'
+            "
+            [value]="formulario.controls.lugar.value"
+            [placeholder]="
+              formulario.controls.modalidad.value === 'virtual'
+                ? 'Ingrese el enlace de la reunión'
+                : 'Ingrese el lugar de encuentro'
+            "
+            autocomplete="off"
+            [required]="true"
+            [validar]="formularioEnviado()"
+            mensajeError="Ingrese la localización."
+            (valueChange)="actualizarLugarTexto($event)"
+          />
+          @if (formulario.controls.modalidad.value === 'virtual') {
+            <a
+              class="small"
+              href="https://meet.google.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Abrir Google Meet
             </a>
-            <div class="d-flex align-items-center gap-2">
-              <app-button
-                [label]="guardando() ? 'Guardando…' : 'Crear Programación de Pedagogía'"
-                type="submit"
-                [relleno]="true"
-                [disabled]="guardando()"
-              />
-              <a
-                class="btn btn-link"
-                [routerLink]="['/gestion-acceso-justicia', 'pedagogia', 'listar']"
-              >
-                Cancelar
-              </a>
-            </div>
-          </footer>
-        </form>
+          }
+        </div>
+
+        <div class="col-12">
+          <app-textarea
+            id="observaciones-pedagogia"
+            [attr.id]="null"
+            label="Observaciones (precondiciones/herramientas)"
+            [value]="formulario.controls.observaciones.value"
+            placeholder="Ingrese observaciones opcionales."
+            (valueChange)="actualizarObservaciones($event)"
+          />
+        </div>
       </div>
-    </div>
+
+      <footer class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
+        <a href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">
+          <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
+          Google Calendar
+        </a>
+        <div class="d-flex align-items-center gap-2">
+          <app-button
+            [label]="guardando() ? 'Guardando…' : 'Crear Programación de Pedagogía'"
+            type="submit"
+            [relleno]="true"
+            [disabled]="guardando()"
+          />
+          <a
+            class="btn btn-link"
+            [routerLink]="['/gestion-acceso-justicia', 'pedagogia', 'listar']"
+          >
+            Cancelar
+          </a>
+        </div>
+      </footer>
+    </form>
   }
 </section>
 

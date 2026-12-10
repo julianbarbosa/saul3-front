@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -53,6 +53,25 @@ export interface RegistrarAsistenciaPedagogiaPayload {
   data: Array<{ idComparendo: number; check: boolean }>;
 }
 
+export interface ComparendoDisponible {
+  idComparendo: number;
+  numeroExpediente: string;
+  numeroComparendo: string;
+  identificacion: string;
+  nombreInfractor: string;
+  contacto: string | null;
+  fechaComparendo: string;
+  comportamientoContrario: string;
+}
+
+export interface FiltrosComparendosDisponibles {
+  fecha?: string;
+  identificacion?: string;
+  comparendo?: string;
+  page?: number;
+  per_page?: number;
+}
+
 export interface ComportamientoContrario {
   id: number;
   descripcion: string;
@@ -62,6 +81,16 @@ export interface CrearPedagogiaPayload {
   tipo: string;
   nombre: string;
   descripcion: string;
+  comportamientosIds: number[];
+}
+
+export interface PedagogiaListado {
+  id: number;
+  tipo: string;
+  nombre: string;
+  descripcion: string;
+  created_at: string;
+  updated_at: string | null;
   comportamientosIds: number[];
 }
 
@@ -140,9 +169,48 @@ export class PedagogiaService {
     );
   }
 
+  listarPedagogias(): Observable<ResponseI> {
+    return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/controlpolicivo/pedagogia`);
+  }
+
+  obtenerPedagogiaParaEdicion(id: number | string): Observable<ResponseI> {
+    const idPedagogia = encodeURIComponent(String(id));
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/pedagogia/${idPedagogia}`,
+    );
+  }
+
+  actualizarPedagogia(id: number | string, payload: CrearPedagogiaPayload): Observable<ResponseI> {
+    const idPedagogia = encodeURIComponent(String(id));
+    return this.http.put<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/pedagogia/${idPedagogia}`,
+      payload,
+    );
+  }
+
   listarProgramacionesPedagogia(): Observable<ResponseI> {
     return this.http.get<ResponseI>(
-      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia`,
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia/`,
+    );
+  }
+
+  listarComparendosDisponibles(
+    idProgramacion: number | string,
+    filtros: FiltrosComparendosDisponibles,
+  ): Observable<ResponseI> {
+    const id = encodeURIComponent(String(idProgramacion));
+    let params = new HttpParams()
+      .set('page', filtros.page ?? 1)
+      .set('per_page', filtros.per_page ?? 15);
+    for (const campo of ['fecha', 'identificacion', 'comparendo'] as const) {
+      const valor = filtros[campo]?.trim();
+      if (valor) {
+        params = params.set(campo, valor);
+      }
+    }
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/controlpolicivo/programacionpedagogia/${id}/comparendos-disponibles`,
+      { params },
     );
   }
 
