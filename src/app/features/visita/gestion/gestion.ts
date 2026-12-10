@@ -52,6 +52,7 @@ import {
 } from '../../../shared/components/stepper-vertical/stepper-vertical';
 import { SharedModule } from '../../../shared/shared-module';
 import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-calendario';
+import { AccionesVisita } from '../components/acciones-visita/acciones-visita';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
@@ -117,6 +118,7 @@ interface BloqueCampos {
   selector: 'app-gestion',
   imports: [
     SharedModule,
+    AccionesVisita,
     AdjuntosVisita,
     Button,
     Calendario,
@@ -409,9 +411,10 @@ export class Gestion implements OnInit, OnDestroy {
     this.mensajeError.set('');
     try {
       const formularioRaw = await firstValueFrom(this.visitaService.obtenerFormulario(idVisita));
-      const formulario = this.formatoTextoService.formatearFormulario(
+      const formulario = await this.formatoTextoService.formatearFormulario(
         this.visitaLimpiaService.limpiar(formularioRaw, configuracionVisita),
       );
+      console.log(formulario);
       this.dataForm.set(formulario);
     } catch (error) {
       // Antes, este error cortaba el método y nunca se consultaba el encabezado.
@@ -449,6 +452,19 @@ export class Gestion implements OnInit, OnDestroy {
         );
       }
     }
+  }
+
+  /** Cambiar el número de radicado de la visita. Pendiente por implementar. */
+  cambiarRadicado(): void {
+    alert('Pendiente por implementar');
+  }
+
+  anularAsignacion(): void {
+    alert('Pendiente por implementar');
+  }
+
+  anularVisita(): void {
+    alert('Pendiente por implementar');
   }
 
   /**

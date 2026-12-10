@@ -1,0 +1,85 @@
+@if (tieneAlgunPermiso()) {
+  <section class="acciones-visita" aria-labelledby="acciones-visita-titulo">
+    <h2 id="acciones-visita-titulo" class="acciones-visita__titulo">{{ tituloSeccion() }}</h2>
+
+    <div class="acciones-visita__botones">
+      <app-button
+        [label]="generandoInforme() ? 'Generando PDF…' : 'Generar PDF'"
+        [relleno]="true"
+        [disabled]="generandoInforme()"
+        (clicked)="generarPdf.emit()"
+      />
+
+      @if (
+        puedeActuar('visita_gestionar', ['pendientevisita', 'devuelto']) && esUsuarioVisitador()
+      ) {
+        <app-button
+          label="Enviar a revisión"
+          [relleno]="true"
+          [disabled]="guardando()"
+          (clicked)="enviarRevision.emit()"
+        />
+      }
+
+      @if (puedeActuar('visita_revisar', ['pendienteverificar'])) {
+        <app-button
+          label="Devolver"
+          variante="peligro"
+          [disabled]="guardando()"
+          (clicked)="devolver.emit()"
+        />
+        <app-button
+          label="Pasar a firma"
+          [relleno]="true"
+          [disabled]="guardando()"
+          (clicked)="pasarFirma.emit()"
+        />
+      }
+
+      @if (puedeActuar('visita_firmar', ['preaprobada'])) {
+        <app-button
+          label="Devolver"
+          variante="peligro"
+          [disabled]="guardando()"
+          (clicked)="devolver.emit()"
+        />
+        <app-button
+          label="Firmar"
+          variante="exito"
+          [relleno]="true"
+          [disabled]="guardando()"
+          (clicked)="firmar.emit()"
+        />
+      }
+
+      @if (puedeActuar('visita_editar_radicado', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
+        <app-button
+          label="Cambiar radicado"
+          variante="primario"
+          [disabled]="guardando()"
+          (clicked)="cambiarRadicado.emit()"
+        />
+      }
+
+      @if (puedeActuar('visita_anular_asignacion', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
+        <app-button
+          label="Anular asignación"
+          variante="primario"
+          [disabled]="guardando()"
+          (clicked)="anularAsignacion.emit()"
+        />
+      }
+
+      @if (puedeActuar('visita_anular_visita', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
+        <app-button
+          label="Anular visita"
+          variante="primario"
+          [disabled]="guardando()"
+          (clicked)="anularVisita.emit()"
+        />
+      }
+
+
+    </div>
+  </section>
+}

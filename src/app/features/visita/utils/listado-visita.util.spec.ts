@@ -10,7 +10,7 @@ import {
   formatearFechaSaul,
   opcionesVisitadores,
   urlRadicado,
-} from './listado-visita';
+} from './listado-visita.util';
 
 /** Lee los parámetros `{name, value}` tal como los recibe saul3 (mismo contrato que tenía saul2). */
 function parametrosEnviados(params: {
