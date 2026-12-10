@@ -32,6 +32,8 @@ import { ValidadorImagenService } from '../../../core/services/validador-imagen.
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.service';
 import { Button } from '../../../shared/components/button/button';
+import { Calendario } from '../../../shared/components/calendario/calendario';
+import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
 import { InputDireccion } from '../../../shared/components/composites/input-direccion/input-direccion';
@@ -43,6 +45,8 @@ import { MapComponent } from '../../../shared/components/map/map';
 import { Select, SelectOption } from '../../../shared/components/select/select';
 import { Textarea } from '../../../shared/components/textarea/textarea';
 import { SharedModule } from '../../../shared/shared-module';
+import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-calendario';
+import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
 import { calcularArea, formatearArea } from './calculadora-dimensiones';
@@ -110,12 +114,15 @@ interface BloqueCampos {
   selector: 'app-gestion',
   imports: [
     SharedModule,
+    AdjuntosVisita,
     Button,
+    Calendario,
     CampoImagen,
     FormViewer,
     InputDireccion,
     InputText,
     MapComponent,
+    ModalMensajeComponent,
     Select,
     Textarea,
     VisitasDuplicadas,
@@ -136,6 +143,11 @@ export class Gestion implements OnInit, OnDestroy {
   readonly duplicadosPorCampo = signal<ReadonlyMap<number, VisitaDuplicada[]>>(new Map());
   /** Visitas que muestra el aviso de duplicados; null = aviso cerrado. */
   readonly duplicadosAbiertos = signal<VisitaDuplicada[] | null>(null);
+  /** «Archivos Adjuntos»: SAUL la oculta en las visitas anexo de LIOEP (`control_lioep_anexo`). */
+  readonly muestraAdjuntos = computed(() => {
+    const visita = this.visitaDetalle();
+    return visita !== null && visita.tipoVisita?.codigo !== 'control_lioep_anexo';
+  });
   /** Encabezado «Registro de Visita»: se recalcula solo cuando cambia `visitaDetalle`. */
   readonly encabezado = computed<VisitaEncabezado | null>(() => {
     const visita = this.visitaDetalle();
@@ -269,8 +281,13 @@ export class Gestion implements OnInit, OnDestroy {
   readonly barrios = signal<Barrio[]>([]);
 
   idVisita: number | null = null;
-  /** Signal: así Angular (zoneless) redibuja el aviso aunque se asigne desde una respuesta HTTP. */
+  /**
+   * Error de la gestión (cargar, guardar campos e imágenes, generar PDF): se muestra en app-modal-mensaje.
+   * Signal: así Angular (zoneless) redibuja el aviso aunque se asigne desde una respuesta HTTP.
+   */
   readonly mensajeError = signal('');
+  /** Resultado exitoso de «Generar PDF»: se muestra en app-modal-mensaje. */
+  readonly mensajeExito = signal('');
   /** true mientras saul3 arma el PDF del informe (evita dobles clics). */
   readonly generandoInforme = signal(false);
   /**
@@ -458,6 +475,7 @@ export class Gestion implements OnInit, OnDestroy {
       }
       // Se libera cuando el visor ya tuvo tiempo de cargarlo.
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      this.mensajeExito.set('El PDF de la visita se generó correctamente.');
     } catch (error) {
       pestana?.close();
       console.error('No se pudo generar el PDF de la visita', error);
@@ -669,6 +687,7 @@ export class Gestion implements OnInit, OnDestroy {
   esInput(campo: VisitaCampo): boolean {
     return (
       !this.esSelect(campo) &&
+      !this.esFecha(campo) &&
       !this.esImagen(campo) &&
       !this.esTextoLargo(campo) &&
       !this.esDireccion(campo)
@@ -686,7 +705,10 @@ export class Gestion implements OnInit, OnDestroy {
       return true;
     }
     const esTexto =
-      !this.esSelect(campo) && !this.esImagen(campo) && this.tipoInput(campo) === 'text';
+      !this.esSelect(campo) &&
+      !this.esImagen(campo) &&
+      !this.esFecha(campo) &&
+      this.tipoInput(campo) === 'text';
     return esTexto && this.sinTildes(campo.codigo ?? '').includes('direccion');
   }
 
@@ -741,11 +763,9 @@ export class Gestion implements OnInit, OnDestroy {
     return campo.soloLectura || this.modoObservacion;
   }
 
-  /** Input nativo según el tipo de SAUL: `fecha` → date, `hora` → time, `numero`/`decimal` → number. */
-  tipoInput(campo: VisitaCampo): 'text' | 'date' | 'time' | 'number' {
+  /** Input nativo según el tipo de SAUL: `hora` → time, `numero`/`decimal` → number. `fecha` usa app-calendario. */
+  tipoInput(campo: VisitaCampo): 'text' | 'time' | 'number' {
     switch (campo.tipo) {
-      case 'fecha':
-        return 'date';
       case 'hora':
         return 'time';
       case 'numero':
@@ -756,11 +776,8 @@ export class Gestion implements OnInit, OnDestroy {
     }
   }
 
-  /** Valor en el formato que entiende el input nativo ("2026-10-20", "14:30"). */
+  /** Valor en el formato que entiende el input nativo de hora ("14:30"). */
   valorInput(campo: VisitaCampo): string {
-    if (campo.tipo === 'fecha') {
-      return fechaParaInput(campo.valor);
-    }
     if (campo.tipo === 'hora') {
       return horaParaInput(campo.valor);
     }
@@ -903,6 +920,28 @@ export class Gestion implements OnInit, OnDestroy {
 
   esTextoLargo(campo: VisitaCampo): boolean {
     return campo.tipo === 'texto-largo';
+  }
+
+  esFecha(campo: VisitaCampo): boolean {
+    return campo.tipo === 'fecha';
+  }
+
+  /** Valor guardado (ISO o «10/20/2026» de SAUL) → «20/10/2026» para app-calendario. */
+  valorFecha(campo: VisitaCampo): string {
+    return isoACalendario(fechaParaInput(campo.valor));
+  }
+
+  /**
+   * app-calendario avisa en cada cambio. Se guarda solo cuando hay una fecha completa
+   * o cuando se borra; mientras se escribe no se envía nada.
+   */
+  seleccionarFecha(campo: VisitaCampo, texto: string): void {
+    const iso = calendarioAIso(texto);
+    if (iso === null || iso === fechaParaInput(campo.valor)) {
+      return;
+    }
+    this.actualizarValor(campo, iso);
+    this.saveItem(campo);
   }
 
   /** Ancho en la grilla, decidido solo por el tipo de campo. */

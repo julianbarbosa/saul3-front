@@ -5,6 +5,7 @@ import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { HTTP_SKIP_LOADING } from '../interceptors/http-loading.interceptor';
 import {
+  AdjuntoVisita,
   PersonaSaulRaw,
   VisitaAccionRespuesta,
   VisitaCampo,
@@ -104,6 +105,30 @@ export class VisitaService {
       `${this.baseUrl}/visita`,
       cuerpoImagenVisita(idVisita, campo, archivo),
       { headers: SIN_OVERLAY },
+    );
+  }
+
+  /* ---------- Archivos adjuntos (saul: sección «Archivos Adjuntos») ---------- */
+
+  /** GET `/visita/{idVisita}/adjuntos`. */
+  listarAdjuntos(idVisita: number): Observable<AdjuntoVisita[]> {
+    return this.http.get<AdjuntoVisita[]>(`${this.baseUrl}/visita/${idVisita}/adjuntos`, {
+      headers: SIN_OVERLAY,
+    });
+  }
+
+  /** Mismo POST `/visita` de las imágenes; el archivo viaja como `filesAdjuntos[0]` (igual que SAUL). */
+  subirAdjunto(idVisita: number, archivo: File): Observable<VisitaGuardadoRespuesta> {
+    const body = new FormData();
+    body.append('idVisita', String(idVisita));
+    body.append('filesAdjuntos[0]', archivo, archivo.name);
+    return this.http.post<VisitaGuardadoRespuesta>(`${this.baseUrl}/visita`, body);
+  }
+
+  /** DELETE `/visita/{idVisita}/adjuntos/{idVisitaXDocumento}`. */
+  eliminarAdjunto(idVisita: number, idVisitaXDocumento: number): Observable<VisitaAccionRespuesta> {
+    return this.http.delete<VisitaAccionRespuesta>(
+      `${this.baseUrl}/visita/${idVisita}/adjuntos/${idVisitaXDocumento}`,
     );
   }
 

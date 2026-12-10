@@ -13,8 +13,9 @@ import { finalize } from 'rxjs';
 import { ReporteSolicitudesVisitaRespuesta } from '../../../core/interfaces/visita.interface';
 import { VisitaService } from '../../../core/services/visita.service';
 import { Button } from '../../../shared/components/button/button';
+import { Calendario } from '../../../shared/components/calendario/calendario';
 import { PageHeader } from '../../../shared/components/header/header';
-import { InputText } from '../../../shared/components/input-text/input-text';
+import { calendarioAIso } from '../../../shared/utils/fecha-calendario';
 
 type CampoFecha = 'fechaInicial' | 'fechaFinal';
 
@@ -36,7 +37,7 @@ function validarRango(grupo: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'app-reporte-solicitudes',
-  imports: [ReactiveFormsModule, PageHeader, InputText, Button],
+  imports: [ReactiveFormsModule, PageHeader, Calendario, Button],
   templateUrl: './reporte-solicitudes.html',
   styleUrl: './reporte-solicitudes.css',
 })
@@ -59,9 +60,13 @@ export class ReporteSolicitudes {
   /** Se pone en true al pulsar «Descargar JSON», para mostrar los errores aunque no se haya tocado nada. */
   readonly validar = signal(false);
   readonly mensaje = signal<MensajeReporte | null>(null);
+  /** Lo que muestra cada app-calendario («dd/mm/aaaa»), aunque todavía esté incompleto. */
+  readonly textoFecha = signal<Record<CampoFecha, string>>({ fechaInicial: '', fechaFinal: '' });
 
-  actualizarFecha(campo: CampoFecha, valor: string): void {
-    this.formulario.controls[campo].setValue(valor);
+  /** El formulario guarda «aaaa-mm-dd» (lo que recibe saul3); vacío mientras la fecha esté incompleta. */
+  actualizarFecha(campo: CampoFecha, texto: string): void {
+    this.textoFecha.update((textos) => ({ ...textos, [campo]: texto }));
+    this.formulario.controls[campo].setValue(calendarioAIso(texto) ?? '');
     this.formulario.controls[campo].markAsTouched();
   }
 
