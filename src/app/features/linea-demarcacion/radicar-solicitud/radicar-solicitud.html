@@ -1,0 +1,212 @@
+<div class="container-fluid py-3">
+  <app-page-header [titulo]="titulo" tituloId="solicitud-lineas-titulo" />
+
+  <form class="solicitud" [formGroup]="formulario" (ngSubmit)="crear()" novalidate>
+    <section class="solicitud__bloque" aria-labelledby="datos-solicitante-titulo">
+      <h2 id="datos-solicitante-titulo">Datos del solicitante</h2>
+      <div class="solicitud__rejilla">
+        
+        <app-select
+          id="solicitud-tipo-documento"
+          [attr.id]="null"
+          label="Tipo de Identificación"
+          placeholder="-- Seleccione --"
+          [options]="tiposDocumento"
+          [value]="formulario.controls.tipoDocumento.value"
+          [required]="true"
+          [validar]="enviado()"
+          mensajeError="El tipo de identificación es obligatorio"
+          (valueChange)="actualizar('tipoDocumento', $event)"
+        />
+        <app-input
+          id="solicitud-identificacion"
+          [attr.id]="null"
+          label="Identificación"
+          placeholder="Ingrese su identificación"
+          autocomplete="off"
+          [value]="formulario.controls.identificacion.value"
+          [required]="true"
+          [validar]="enviado()"
+          mensajeError="La identificación es obligatoria"
+          (valueChange)="actualizar('identificacion', $event)"
+        />
+
+
+        <app-input
+          id="solicitud-nombre"
+          [attr.id]="null"
+          label="Nombres"
+          placeholder="Ingrese los nombres"
+          autocomplete="off"
+          [value]="formulario.controls.nombre.value"
+          [required]="true"
+          [validar]="enviado()"
+          mensajeError="El nombre es obligatorio"
+          (valueChange)="actualizar('nombre', $event)"
+        />
+
+        <app-input
+          id="solicitud-apellido"
+          [attr.id]="null"
+          label="Apellidos"
+          placeholder="Ingrese los apellidos"
+          autocomplete="off"
+          [value]="formulario.controls.apellido.value"
+          [required]="true"
+          [validar]="enviado()"
+          mensajeError="El apellido es obligatorio"
+          (valueChange)="actualizar('apellido', $event)"
+        />
+
+        <app-input
+          id="solicitud-correo"
+          [attr.id]="null"
+          type="email"
+          label="Correo electrónico"
+          placeholder="Ingrese el correo electrónico (Opcional)"
+          autocomplete="email"
+          [value]="formulario.controls.correo.value"
+          [validar]="enviado()"
+          [invalidoExterno]="correoInvalido"
+          mensajeError="Ingrese un correo electrónico válido."
+          (valueChange)="actualizar('correo', $event)"
+          (blurred)="marcarCorreo()"
+        />
+
+        <app-input
+          id="solicitud-telefono"
+          [attr.id]="null"
+          label="Teléfono"
+          placeholder="Ingrese el teléfono"
+          autocomplete="tel"
+          [value]="formulario.controls.telefono.value"
+          (valueChange)="actualizar('telefono', $event)"
+        />
+
+        <app-input
+          class="solicitud__ancho"
+          id="solicitud-direccion"
+          [attr.id]="null"
+          label="Dirección"
+          placeholder="Ingrese la dirección."
+          autocomplete="street-address"
+          [value]="formulario.controls.direccionSolicitante.value"
+          (valueChange)="actualizar('direccionSolicitante', $event)"
+        />
+      </div>
+    </section>
+
+    <section class="solicitud__bloque" aria-labelledby="informacion-predio-titulo">
+      <h2 id="informacion-predio-titulo">Información del predio</h2>
+      <div class="solicitud__rejilla">
+        <fieldset class="solicitud__zona">
+          <legend>Seleccione la Zona del Predio:</legend>
+          <label class="form-check" for="solicitud-zona-rural">
+            <input
+              class="form-check-input"
+              id="solicitud-zona-rural"
+              type="radio"
+              name="zona"
+              value="rural"
+              [checked]="formulario.controls.zona.value === 'rural'"
+              (change)="cambiarZona('rural')"
+            />
+            <span class="form-check-label">Rural</span>
+          </label>
+          <label class="form-check" for="solicitud-zona-urbana">
+            <input
+              class="form-check-input"
+              id="solicitud-zona-urbana"
+              type="radio"
+              name="zona"
+              value="urbana"
+              [checked]="formulario.controls.zona.value === 'urbana'"
+              (change)="cambiarZona('urbana')"
+            />
+            <span class="form-check-label">Urbana</span>
+          </label>
+        </fieldset>
+
+        @if (zonaUrbana) {
+          <app-input
+            id="solicitud-direccion-predio"
+            [attr.id]="null"
+            label="Dirección"
+            placeholder="Ingrese la dirección"
+            [value]="formulario.controls.direccionPredio.value"
+            [readOnly]="true"
+          />
+          <app-input
+            id="solicitud-informacion-adicional"
+            [attr.id]="null"
+            label="Información Adicional"
+            placeholder="Ingrese la dirección"
+            [value]="formulario.controls.informacionAdicional.value"
+            [readOnly]="true"
+          />
+        } @else {
+          <app-input
+            class="solicitud__ancho"
+            id="solicitud-localizacion"
+            [attr.id]="null"
+            label="Localización del Predio"
+            placeholder="Ingrese la información adicional del Predio"
+            [value]="formulario.controls.localizacion.value"
+            (valueChange)="actualizar('localizacion', $event)"
+          />
+        }
+
+        <app-input
+          id="solicitud-npn"
+          [attr.id]="null"
+          label="Número Predial Nacional"
+          autocomplete="off"
+          [value]="formulario.controls.npn.value"
+          [required]="true"
+          [validar]="enviado()"
+          [invalidoExterno]="enviado() && formulario.controls.npn.hasError('npn')"
+          mensajeError="Ingrese el Número Predial Nacional."
+          (valueChange)="actualizar('npn', $event)"
+        />
+
+        <app-input
+          id="solicitud-numero-predial"
+          [attr.id]="null"
+          label="Número Predial"
+          autocomplete="off"
+          [value]="formulario.controls.numeroPredial.value"
+          (valueChange)="actualizar('numeroPredial', $event)"
+        />
+
+        <app-input
+          id="solicitud-matricula"
+          [attr.id]="null"
+          label="Matrícula"
+          autocomplete="off"
+          [value]="formulario.controls.matricula.value"
+          [required]="true"
+          [validar]="enviado()"
+          [invalidoExterno]="enviado() && formulario.controls.matricula.hasError('matricula')"
+          mensajeError="La matrícula es obligatoria."
+          (valueChange)="actualizar('matricula', $event)"
+        />
+
+        <app-select-barrio
+          id="solicitud-barrio"
+          [attr.id]="null"
+          label="Barrio"
+          placeholder="Seleccione un barrio"
+          [value]="formulario.controls.barrio.value"
+          [required]="true"
+          [validar]="enviado()"
+          mensajeError="Por favor seleccione un barrio."
+          (valueChange)="actualizar('barrio', $event)"
+        />
+      </div>
+    </section>
+    <div class="solicitud__acciones">
+      <app-button type="button" label="Cancelar" (clicked)="cancelar()" />
+      <app-button type="submit" [relleno]="true" label="Guardar" />
+    </div>
+  </form>
+</div>
