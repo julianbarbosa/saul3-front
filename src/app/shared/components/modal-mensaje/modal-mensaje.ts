@@ -5,19 +5,34 @@ import {
   Input,
   Output,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
-export type ModalMensajeVariante = 'info' | 'confirmacion' | 'exito' | 'error' | 'advertencia';
+import { Button } from '../button/button';
 
-/** Popup Gov.co para mensajes de operación (confirmación, éxito, error o advertencia). */
+export type ModalMensajeVariante =
+  | 'info'
+  | 'confirmacion'
+  | 'exito'
+  | 'error'
+  | 'advertencia'
+  | 'contenido';
+
+/**
+ * Modal de mensaje.
+ * Las variantes de alerta van centradas, con icono de contorno.
+ * `contenido` va alineado a la izquierda, con cierre, título y subtítulo.
+ */
 @Component({
   selector: 'app-modal-mensaje',
-  imports: [],
+  imports: [NgTemplateOutlet, Button],
   templateUrl: './modal-mensaje.html',
   styleUrl: './modal-mensaje.css',
 })
 export class ModalMensajeComponent {
   @Input() visible = false;
   @Input() titulo = 'Mensaje';
+  /** Solo se muestra en la variante `contenido`. */
+  @Input() subtitulo = '';
   @Input() mensaje = '';
   /** `info` se trata como `confirmacion` (retrocompatibilidad). */
   @Input() variante: ModalMensajeVariante = 'info';
@@ -30,12 +45,16 @@ export class ModalMensajeComponent {
 
   readonly idTitulo = `modal-mensaje-titulo-${Math.random().toString(36).slice(2, 9)}`;
 
-  varianteEfectiva(): Exclude<ModalMensajeVariante, 'info'> {
-    return this.variante === 'info' ? 'confirmacion' : this.variante;
+  esContenido(): boolean {
+    return this.variante === 'contenido';
+  }
+
+  varianteEfectiva(): Exclude<ModalMensajeVariante, 'info' | 'contenido'> {
+    return this.variante === 'info' || this.variante === 'contenido' ? 'confirmacion' : this.variante;
   }
 
   claseTitulo(): string {
-    const map: Record<Exclude<ModalMensajeVariante, 'info'>, string> = {
+    const map: Record<Exclude<ModalMensajeVariante, 'info' | 'contenido'>, string> = {
       confirmacion: 'confirmation-govco',
       exito: 'success-govco',
       error: 'error-govco',
@@ -45,7 +64,7 @@ export class ModalMensajeComponent {
   }
 
   claseIcono(): string {
-    const map: Record<Exclude<ModalMensajeVariante, 'info'>, string> = {
+    const map: Record<Exclude<ModalMensajeVariante, 'info' | 'contenido'>, string> = {
       confirmacion: 'modal-confirmation-icon',
       exito: 'modal-success-icon',
       error: 'modal-error-icon',
@@ -55,11 +74,11 @@ export class ModalMensajeComponent {
   }
 
   iconoBootstrap(): string {
-    const map: Record<Exclude<ModalMensajeVariante, 'info'>, string> = {
-      confirmacion: 'bi-question-circle-fill',
-      exito: 'bi-check-circle-fill',
-      error: 'bi-x-circle-fill',
-      advertencia: 'bi-exclamation-triangle-fill',
+    const map: Record<Exclude<ModalMensajeVariante, 'info' | 'contenido'>, string> = {
+      confirmacion: 'bi-info-circle',
+      exito: 'bi-check-circle',
+      error: 'bi-x-circle',
+      advertencia: 'bi-exclamation-circle',
     };
     return map[this.varianteEfectiva()];
   }
