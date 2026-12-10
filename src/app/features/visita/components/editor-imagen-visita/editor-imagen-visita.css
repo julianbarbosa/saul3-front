@@ -157,12 +157,6 @@
   border-radius: 8px;
 }
 
-.editor-imagen-visita__error {
-  margin: 0;
-  color: var(--ssj-rojo, #a80521);
-  font-size: 0.875rem;
-}
-
 .editor-imagen-visita__acciones {
   display: flex;
   flex-wrap: wrap;

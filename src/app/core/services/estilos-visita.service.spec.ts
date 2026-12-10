@@ -7,6 +7,7 @@ import {
   EstilosVisitaService,
   TITULOS_SSJ,
   TONOS_ESTADO,
+  estadoVisitaCorto,
   tonoEstadoVisita,
 } from './estilos-visita.service';
 
@@ -106,6 +107,21 @@ describe('EstilosVisitaService', () => {
     [null, 'neutro'],
   ])('el estado «%s» usa el tono %s (VIS_TABL)', (estado, tono) => {
     expect(tonoEstadoVisita(estado)).toBe(tono);
+  });
+
+  it.each([
+    ['Pendiente por visita', 'Por visitar'],
+    ['pendientevisita', 'Por visitar'],
+    ['pendienteprogramar', 'Por programar'],
+    ['Pendiente por asignar', 'Por asignar'],
+    ['pendienteverificar', 'Por verificar'],
+    ['preaprobada', 'Preaprobada'],
+    ['Emitido', 'Emitido'],
+    ['ANULADO', 'Anulado'],
+    ['otro estado', 'Otro estado'],
+    [null, ''],
+  ])('el estado «%s» se muestra resumido como «%s»', (estado, corto) => {
+    expect(estadoVisitaCorto(estado)).toBe(corto);
   });
 
   it('todas las etiquetas de estado cumplen contraste AA (4.5:1)', () => {

@@ -66,6 +66,7 @@ const visitaApi = {
   },
   urlDocumento: (nombre: string) => `http://saul.local/upload/documentos/${nombre}`,
   descargarDocumento: () => of(new Blob(['img'], { type: 'image/png' })),
+  listarAdjuntos: () => of([]),
 };
 
 describe('Gestion', () => {
@@ -155,6 +156,15 @@ describe('Gestion', () => {
         'hecho',
         'pendiente',
       ]);
+    });
+
+    it('usa el stepper compartido con los id de sección de cada categoría', () => {
+      const raiz: HTMLElement = fixture.nativeElement;
+      expect(raiz.querySelector('app-stepper-vertical')).not.toBeNull();
+      expect(raiz.querySelector(`#${component.idSeccionCategoria(11)}.paso`)).not.toBeNull();
+      // El paso del Mapa pinta el mapa; los de categoría, sus campos.
+      expect(component.categoriaDePaso(component.pasos()[0])).toBeNull();
+      expect(component.categoriaDePaso(component.pasos()[1])?.id).toBe(11);
     });
 
     it('el último paso no tiene Continuar', () => {
@@ -268,7 +278,7 @@ describe('Gestion', () => {
     expect(raiz.querySelector('.gestion-encabezado h1')?.textContent?.trim()).toBe(
       'Registro de Visita',
     );
-    expect(raiz.querySelector('.gestion-error')?.textContent).toContain(
+    expect(raiz.querySelector('app-modal-mensaje .modal-text-govco')?.textContent).toContain(
       'No se pudo cargar el formulario',
     );
     otro.destroy();
@@ -297,9 +307,56 @@ describe('Gestion', () => {
       'No se pudo consultar la información de la visita. Intente recargar la página.',
     );
     expect(component.encabezado()).toBeNull();
-    expect(fixture.nativeElement.querySelector('.gestion-error')?.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('app-modal-mensaje .modal-text-govco')?.textContent).toContain(
       'No se pudo consultar la información de la visita',
     );
+  });
+
+  it('si Generar PDF funciona, avisa en el modal de éxito', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pdf');
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    (visitaApi as Record<string, unknown>)['generarInforme'] = () =>
+      of(new Blob(['%PDF'], { type: 'application/pdf' }));
+
+    await component.generarInforme();
+    fixture.detectChanges();
+
+    expect(clic).toHaveBeenCalled();
+    expect(component.mensajeExito()).toBe('El PDF de la visita se generó correctamente.');
+    expect(fixture.nativeElement.querySelector('app-modal-mensaje .modal-text-govco')?.textContent).toContain(
+      'se generó correctamente',
+    );
+  });
+
+  it('si falla Generar PDF, el error se muestra en el modal', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    (visitaApi as Record<string, unknown>)['generarInforme'] = () =>
+      throwError(() => new Error('500'));
+
+    await component.generarInforme();
+    fixture.detectChanges();
+
+    const modal: HTMLElement | null = fixture.nativeElement.querySelector(
+      'app-modal-mensaje .modal-text-govco',
+    );
+    expect(modal?.textContent).toContain('No fue posible generar el PDF de la visita');
+    expect(component.generandoInforme()).toBe(false);
+  });
+
+  it('muestra la sección «Archivos Adjuntos» de la visita', () => {
+    fixture.detectChanges();
+    const seccion = fixture.nativeElement.querySelector('app-adjuntos-visita');
+    expect(seccion).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Archivos Adjuntos');
+  });
+
+  it('no muestra «Archivos Adjuntos» en una visita anexo de LIOEP (como SAUL)', () => {
+    component.visitaDetalle.update((visita) =>
+      visita ? { ...visita, tipoVisita: { codigo: 'control_lioep_anexo' } } : visita,
+    );
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-adjuntos-visita')).toBeNull();
   });
 
   it('muestra el encabezado «Registro de Visita» con los datos de GET /visita/{id}', () => {
@@ -583,6 +640,17 @@ describe('Gestion', () => {
     expect(raiz.querySelector('app-visitas-duplicadas')).not.toBeNull();
   });
 
+  it('el calendario guarda solo cuando la fecha está completa', () => {
+    const campo = { ...campoTexto(22, 'v_fecha', 'Fecha', ''), tipo: 'fecha' };
+    component.dataForm.set([categoriaRegistro([campo])]);
+
+    component.seleccionarFecha(campo, '20/10/20');
+    expect(visitaApi.enviados).toEqual([]);
+
+    component.seleccionarFecha(campo, '20/10/2026');
+    expect(visitaApi.enviados).toEqual([{ codigo: 'v_fecha', valor: '10/20/2026' }]);
+  });
+
   it('envía la fecha con el formato de America/Bogota', () => {
     const campo = { ...campoTexto(21, 'v_fecha', 'Fecha', '2026-10-20'), tipo: 'fecha' };
     component.dataForm.set([categoriaRegistro([campo])]);
@@ -610,7 +678,7 @@ describe('Gestion', () => {
     expect(input.readOnly).toBe(true);
   });
 
-  it('usa inputs nativos de fecha, hora y número con el valor que guarda SAUL', () => {
+  it('usa app-calendario para la fecha e inputs nativos de hora y número con el valor que guarda SAUL', () => {
     const fecha = { ...campoTexto(31, 'v_fecha', 'Fecha', '10/20/2026'), tipo: 'fecha' };
     const hora = { ...campoTexto(32, 'v_hora', 'Hora', '1/1/1970, 2:30:00 PM'), tipo: 'hora' };
     const numero = { ...campoTexto(33, 'v_num', 'Número', '1.00'), tipo: 'numero' };
@@ -622,8 +690,8 @@ describe('Gestion', () => {
     const inputFecha = raiz.querySelector('#campo-31') as HTMLInputElement;
     const inputHora = raiz.querySelector('#campo-32') as HTMLInputElement;
     const inputNumero = raiz.querySelector('#campo-33') as HTMLInputElement;
-    expect(inputFecha.type).toBe('date');
-    expect(inputFecha.value).toBe('2026-10-20');
+    expect(inputFecha.closest('app-calendario')).not.toBeNull();
+    expect(inputFecha.value).toBe('20/10/2026');
     expect(inputHora.type).toBe('time');
     expect(inputHora.value).toBe('14:30');
     expect(inputNumero.type).toBe('number');

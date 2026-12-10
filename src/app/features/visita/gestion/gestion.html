@@ -1,7 +1,3 @@
-@if (mensajeError()) {
-  <p class="gestion-error" role="alert">{{ mensajeError() }}</p>
-}
-
 @if (encabezado(); as visita) {
   <section class="gestion-encabezado" aria-labelledby="gestion-encabezado-titulo">
     <h1 id="gestion-encabezado-titulo" class="gestion-encabezado__titulo">Registro de Visita</h1>
@@ -90,6 +86,17 @@
       (editar)="editarImagen(campo)"
       (edicionGuardada)="onImagenEditada(campo, $event)"
       (edicionCancelada)="cerrarEditor()"
+    />
+  } @else if (esFecha(campo)) {
+    <app-calendario
+      [id]="'campo-' + campo.id"
+      [label]="etiqueta"
+      [class.calendario-sin-etiqueta]="!!ocultarEtiqueta"
+      [value]="valorFecha(campo)"
+      [readOnly]="soloLectura(campo)"
+      [required]="esRequerido(campo)"
+      [validar]="validarCampo(campo)"
+      (valueChange)="seleccionarFecha(campo, $event)"
     />
   } @else if (esTextoLargo(campo)) {
     <app-textarea
@@ -257,55 +264,26 @@
         <!-- Pasos numerados (KIT UI SAUL3, pág. 12): un paso por categoría, solo uno abierto. -->
         <section class="gestion-pasos" aria-labelledby="gestion-pasos-titulo">
           <h2 id="gestion-pasos-titulo" class="gestion-pasos__titulo">Categorías</h2>
-          <ol class="pasos">
-            @for (paso of pasos(); track paso.id; let i = $index, ultimo = $last) {
-              @let estado = estadoPaso(i);
-              <li
-                class="paso"
-                [class.paso--actual]="estado === 'actual'"
-                [class.paso--hecho]="estado === 'hecho'"
-                [class.paso--pendiente]="estado === 'pendiente'"
-                [id]="idSeccionCategoria(paso.id)"
-              >
-                <h3 class="paso__titulo">
-                  <button
-                    type="button"
-                    class="paso__encabezado"
-                    [attr.aria-expanded]="estado === 'actual'"
-                    [attr.aria-controls]="idCuerpoPaso(paso)"
-                    [attr.aria-current]="estado === 'actual' ? 'step' : null"
-                    (click)="abrirPaso(i)"
-                  >
-                    <span class="paso__numero" aria-hidden="true">{{ i + 1 }}</span>
-                    <span class="paso__nombre">{{ paso.nombre }}</span>
-                    <span class="visually-hidden">, {{ textoEstadoPaso(i) }}</span>
-                  </button>
-                </h3>
-                <!-- [hidden] y no @if: los campos, sus valores y el mapa se conservan al cambiar de paso. -->
-                <div class="paso__cuerpo" [id]="idCuerpoPaso(paso)" [hidden]="estado !== 'actual'">
-                  <div class="paso__tarjeta">
-                    @if (paso.categoria; as categoria) {
-                      <ng-container
-                        [ngTemplateOutlet]="camposCategoria"
-                        [ngTemplateOutletContext]="{ categoria: categoria, layout: 'normal' }"
-                      />
-                    } @else {
-                      <ng-container [ngTemplateOutlet]="contenidoMapa" />
-                    }
-                    @if (!ultimo) {
-                      <div class="paso__acciones">
-                        <app-button
-                          label="Continuar"
-                          [relleno]="true"
-                          (clicked)="continuarPaso(i)"
-                        />
-                      </div>
-                    }
-                  </div>
-                </div>
-              </li>
-            }
-          </ol>
+          <!-- El id de cada paso es «gestion-categoria-{id}», el mismo de idSeccionCategoria (scroll). -->
+          <app-stepper-vertical
+            prefijoId="gestion-categoria"
+            [pasos]="pasos()"
+            [pasoActual]="pasoActual()"
+            [pasosHechos]="pasosHechos()"
+            (abrir)="abrirPaso($event)"
+            (continuar)="continuarPaso($event)"
+          >
+            <ng-template let-paso>
+              @if (categoriaDePaso(paso); as categoria) {
+                <ng-container
+                  [ngTemplateOutlet]="camposCategoria"
+                  [ngTemplateOutletContext]="{ categoria: categoria, layout: 'normal' }"
+                />
+              } @else {
+                <ng-container [ngTemplateOutlet]="contenidoMapa" />
+              }
+            </ng-template>
+          </app-stepper-vertical>
         </section>
       }
 
@@ -367,6 +345,14 @@
         </section>
       }
 
+      <!-- Archivos Adjuntos, como en SAUL (no aplica a las visitas anexo de LIOEP). -->
+      @if (idVisita !== null && muestraAdjuntos()) {
+        <section class="gestion-revision" aria-labelledby="gestion-adjuntos-titulo">
+          <h2 id="gestion-adjuntos-titulo" class="gestion-revision__titulo">Archivos Adjuntos</h2>
+          <app-adjuntos-visita [idVisita]="idVisita" [bloqueado]="modoObservacion" />
+        </section>
+      }
+
       <!-- Barra de acciones al final del formulario, como «Revisión de la Visita» en SAUL. -->
       <section class="gestion-revision" aria-labelledby="gestion-revision-titulo">
         <h2 id="gestion-revision-titulo" class="gestion-revision__titulo">Revisión de la Visita</h2>
@@ -382,6 +368,24 @@
     </div>
   </div>
 }
+
+<!-- Resultado exitoso de «Generar PDF». -->
+<app-modal-mensaje
+  [visible]="mensajeExito() !== ''"
+  titulo="Operación exitosa"
+  [mensaje]="mensajeExito()"
+  variante="exito"
+  (cerrar)="mensajeExito.set('')"
+/>
+
+<!-- Errores de la gestión: cargar la visita, guardar campos e imágenes, generar el PDF. -->
+<app-modal-mensaje
+  [visible]="mensajeError() !== ''"
+  titulo="No fue posible completar la operación"
+  [mensaje]="mensajeError()"
+  variante="error"
+  (cerrar)="mensajeError.set('')"
+/>
 
 @if (duplicadosAbiertos(); as duplicados) {
   <app-visitas-duplicadas [visitas]="duplicados" (continuar)="cerrarDuplicados()" />

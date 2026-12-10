@@ -134,8 +134,14 @@
             @if (showCheckboxes) {
               <col class="table-checkbox-col-width" style="width: 10rem" />
             }
+            @if (tieneAcciones && accionesAlInicio) {
+              <col class="tabla-acciones" />
+            }
             @for (column of columns; track $index) {
               <col [style.width]="getColumnWidth(column)" />
+            }
+            @if (tieneAcciones && !accionesAlInicio) {
+              <col class="tabla-acciones" />
             }
           </colgroup>
           <thead>
@@ -143,6 +149,9 @@
               <tr class="fila-filtros-columnas">
                 @if (showCheckboxes) {
                   <th class="table-checkbox-col"></th>
+                }
+                @if (tieneAcciones && accionesAlInicio) {
+                  <th class="tabla-acciones"></th>
                 }
                 @for (column of columns; track $index) {
                   <th
@@ -165,6 +174,9 @@
                     }
                   </th>
                 }
+                @if (tieneAcciones && !accionesAlInicio) {
+                  <th class="tabla-acciones"></th>
+                }
               </tr>
             }
             <tr>
@@ -178,6 +190,9 @@
                     aria-label="Seleccionar todos en esta página"
                   />
                 </th>
+              }
+              @if (tieneAcciones && accionesAlInicio) {
+                <th class="tabla-acciones" scope="col">{{ tituloAcciones }}</th>
               }
               @for (column of columns; track $index) {
                 <th
@@ -252,6 +267,9 @@
                   </span>
                 </th>
               }
+              @if (tieneAcciones && !accionesAlInicio) {
+                <th class="tabla-acciones" scope="col">{{ tituloAcciones }}</th>
+              }
             </tr>
           </thead>
           <tbody>
@@ -275,6 +293,9 @@
                       />
                     </td>
                   }
+                  @if (tieneAcciones && accionesAlInicio) {
+                    <ng-container *ngTemplateOutlet="celdaAccionesTabla; context: { $implicit: row }" />
+                  }
                   @for (column of columns; track $index) {
                     <td
                       [style.width]="getColumnWidth(column)"
@@ -290,6 +311,9 @@
                         {{ formatCell(row, column.campo ?? null) }}
                       }
                     </td>
+                  }
+                  @if (tieneAcciones && !accionesAlInicio) {
+                    <ng-container *ngTemplateOutlet="celdaAccionesTabla; context: { $implicit: row }" />
                   }
                 </tr>
               }
@@ -441,4 +465,26 @@
       }
     }
   </div>
+</ng-template>
+
+<ng-template #celdaAccionesTabla let-fila>
+  <td class="tabla-acciones" [attr.data-label]="tituloAcciones">
+    <div class="tabla-acciones__grupo">
+      @for (accion of accionesDeFila(fila); track accion.id) {
+        <button
+          type="button"
+          class="tabla-accion"
+          [class.tabla-accion--exito]="(accion.variante ?? 'exito') === 'exito'"
+          [class.tabla-accion--primario]="accion.variante === 'primario'"
+          [class.tabla-accion--peligro]="accion.variante === 'peligro'"
+          [disabled]="accionDeshabilitada(accion, fila)"
+          [attr.title]="etiquetaAccion(accion, fila)"
+          [attr.aria-label]="etiquetaAccion(accion, fila)"
+          (click)="onAccion(accion, fila)"
+        >
+          <i [class]="'bi bi-' + accion.icono" aria-hidden="true"></i>
+        </button>
+      }
+    </div>
+  </td>
 </ng-template>

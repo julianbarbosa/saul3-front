@@ -58,6 +58,36 @@ describe('VisitaService', () => {
     peticion.flush({ success: true });
   });
 
+  it('listarAdjuntos hace GET a /visita/{id}/adjuntos', async () => {
+    const respuesta = firstValueFrom(servicio.listarAdjuntos(7279));
+
+    const peticion = http.expectOne(`${base}/visita/7279/adjuntos`);
+    expect(peticion.request.method).toBe('GET');
+    peticion.flush([{ idVisitaXDocumento: 542, nombreOriginal: 'frente.jpg', archivo: 'a1.jpg' }]);
+
+    expect((await respuesta)[0].idVisitaXDocumento).toBe(542);
+  });
+
+  it('subirAdjunto usa el mismo POST /visita con filesAdjuntos[0], como SAUL', () => {
+    const archivo = new File(['%PDF'], 'acta.pdf', { type: 'application/pdf' });
+    servicio.subirAdjunto(7279, archivo).subscribe();
+
+    const peticion = http.expectOne(`${base}/visita`);
+    const cuerpo = peticion.request.body as FormData;
+    expect(peticion.request.method).toBe('POST');
+    expect(cuerpo.get('idVisita')).toBe('7279');
+    expect((cuerpo.get('filesAdjuntos[0]') as File).name).toBe('acta.pdf');
+    peticion.flush({ success: true });
+  });
+
+  it('eliminarAdjunto hace DELETE a /visita/{id}/adjuntos/{idVisitaXDocumento}', () => {
+    servicio.eliminarAdjunto(7279, 542).subscribe();
+
+    const peticion = http.expectOne(`${base}/visita/7279/adjuntos/542`);
+    expect(peticion.request.method).toBe('DELETE');
+    peticion.flush({ success: true });
+  });
+
   it('generarInforme hace GET a /visita/informe/{id} y devuelve el PDF como Blob', async () => {
     const respuesta = firstValueFrom(servicio.generarInforme(7279));
 

@@ -202,6 +202,14 @@ export interface VisitaAccionRespuesta {
   msg?: string;
 }
 
+/** GET `/visita/{idVisita}/adjuntos`: un archivo de la sección «Archivos Adjuntos». */
+export interface AdjuntoVisita {
+  idVisitaXDocumento: number;
+  nombreOriginal: string | null;
+  /** Nombre físico: se descarga con GET `/visita/documento/{archivo}`. */
+  archivo: string;
+}
+
 /** POST `/visita/validar-direccion`: visita en proceso con la misma dirección o el mismo NPN. */
 export interface VisitaDuplicada {
   idVisita: number;

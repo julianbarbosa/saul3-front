@@ -4,6 +4,16 @@
   @if (error()) {
     <div class="alert alert-danger" role="alert">{{ error() }}</div>
   }
+  @if (aviso(); as mensaje) {
+    <div
+      class="alert"
+      role="status"
+      [class.alert-success]="mensaje.tipo === 'success'"
+      [class.alert-danger]="mensaje.tipo === 'danger'"
+    >
+      {{ mensaje.texto }}
+    </div>
+  }
 
   <p class="leyenda-alertas">
     <span class="leyenda-alertas__marca leyenda-alertas__marca--alta" aria-hidden="true"></span>
@@ -24,31 +34,15 @@
       [sortBy]="orderBy"
       [sortDir]="orderDir"
       [rowClass]="claseFila"
+      [acciones]="acciones"
+      [mostrarBotonLimpiar]="false"
+      [mostrarBotonAplicar]="false"
+      (accionClick)="alAccionar($event)"
       (sortChange)="onSortChange($event)"
       textoRegistros="visitas"
       (filtersChange)="onFiltersChange($event)"
     />
   </div>
-
-  <ng-template #celdaAcciones let-fila>
-    <button
-      type="button"
-      [class]="estilos.claseBoton({ pequeno: true }) + ' btn-acciones'"
-      (click)="abrirAcciones(fila)"
-      [attr.aria-label]="'Acciones de la visita ' + fila.idvisita"
-    >
-      Acciones
-      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path
-          d="M3 6l5 5 5-5"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-        />
-      </svg>
-    </button>
-  </ng-template>
 
   <ng-template #celdaRadicado let-fila>
     <!-- Un solo bloque: en tarjetas, la respuesta queda junto a su radicado. -->
@@ -69,17 +63,14 @@
 
   <ng-template #celdaEstado let-fila>
     @if (fila.nombreEstado) {
+      <!-- Texto corto en la etiqueta; el nombre completo queda como ayuda (title). -->
       <app-etiqueta
         class="tarea-estado"
-        [texto]="fila.nombreEstado"
+        [texto]="estilos.textoEtiquetaEstado(fila.nombreEstado)"
         [variante]="estilos.varianteEtiquetaEstado(fila.nombreEstado)"
+        [attr.title]="fila.nombreEstado"
       />
     }
   </ng-template>
 
-  <app-acciones-visita
-    [visita]="visitaSeleccionada()"
-    (cerrar)="visitaSeleccionada.set(null)"
-    (actualizado)="cargar()"
-  />
-</div>
+</div>
