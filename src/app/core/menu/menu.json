@@ -163,7 +163,23 @@
             "permissions": ["visita_reporte_solicitudes"]
           }
         ]
+      },
+      {
+        "id": "lineas-demarcacion",
+        "label": "Líneas de Demarcación",
+        "icon": "bounding-box-circles",
+        "basePath": "/linea-demarcacion",
+        "path": "",
+        "permissions": ["registrarvisita_vis"],
+        "children": [
+          {
+            "id": "ld-radicar-solicitud",
+            "label": "Radicar Solicitud",
+            "path": "radicar-solicitud"
+          }
+        ]
       }
+
     ]
   }
 }
