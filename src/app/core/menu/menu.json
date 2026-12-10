@@ -170,7 +170,7 @@
         "icon": "bounding-box-circles",
         "basePath": "/linea-demarcacion",
         "path": "",
-        "permissions": ["registrarvisita_vis"],
+        "permissions": ["radicarsolicitudes_lineasdemarcacion"],
         "children": [
           {
             "id": "ld-radicar-solicitud",
