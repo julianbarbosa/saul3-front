@@ -2,7 +2,7 @@
   min-width: 0;
 }
 
-/* Estados largos («Pendiente por visita») sin cortar a 150px del KIT. */
+/* Los estados van resumidos («Por visitar»); si llega uno largo no conocido, no se corta a 150px del KIT. */
 :host ::ng-deep .tarea-estado .etiqueta-govco {
   width: auto;
   max-width: 100%;

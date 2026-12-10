@@ -19,7 +19,15 @@ describe('Tarea', () => {
         {
           provide: VisitaService,
           useValue: {
-            listarTareas: () => of({ success: true, data: [], totalItems: 0 }),
+            listarTareas: () =>
+              of({
+                success: true,
+                data: [
+                  { idvisita: 3948, idsolicitud: 1, nombreEstado: 'Pendiente por visita' },
+                  { idvisita: 3949, idsolicitud: 2, nombreEstado: 'pendienteprogramar' },
+                ],
+                totalItems: 2,
+              }),
           },
         },
       ],
@@ -32,5 +40,20 @@ describe('Tarea', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('muestra el estado resumido en app-etiqueta y el nombre completo como ayuda', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const etiquetas: HTMLElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('app-etiqueta.tarea-estado'),
+    );
+    expect(etiquetas.map((etiqueta) => etiqueta.textContent?.trim())).toEqual([
+      'Por visitar',
+      'Por programar',
+    ]);
+    expect(etiquetas[0].getAttribute('title')).toBe('Pendiente por visita');
   });
 });

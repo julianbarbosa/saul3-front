@@ -69,10 +69,12 @@
 
   <ng-template #celdaEstado let-fila>
     @if (fila.nombreEstado) {
+      <!-- Texto corto en la etiqueta; el nombre completo queda como ayuda (title). -->
       <app-etiqueta
         class="tarea-estado"
-        [texto]="fila.nombreEstado"
+        [texto]="estilos.textoEtiquetaEstado(fila.nombreEstado)"
         [variante]="estilos.varianteEtiquetaEstado(fila.nombreEstado)"
+        [attr.title]="fila.nombreEstado"
       />
     }
   </ng-template>
@@ -82,4 +84,4 @@
     (cerrar)="visitaSeleccionada.set(null)"
     (actualizado)="cargar()"
   />
-</div>
+</div>

@@ -11,22 +11,20 @@
     <fieldset class="reporte__campos" [disabled]="descargando()">
       <legend class="reporte__leyenda">Parámetros de consulta</legend>
 
-      <app-input
+      <app-calendario
         id="reporte-fecha-inicial"
         label="Fecha inicial"
-        type="date"
-        [value]="formulario.controls.fechaInicial.value"
+        [value]="textoFecha().fechaInicial"
         [required]="true"
         [validar]="validar()"
         [disabled]="descargando()"
         (valueChange)="actualizarFecha('fechaInicial', $event)"
       />
 
-      <app-input
+      <app-calendario
         id="reporte-fecha-final"
         label="Fecha final"
-        type="date"
-        [value]="formulario.controls.fechaFinal.value"
+        [value]="textoFecha().fechaFinal"
         [min]="formulario.controls.fechaInicial.value || null"
         [required]="true"
         [validar]="validar()"

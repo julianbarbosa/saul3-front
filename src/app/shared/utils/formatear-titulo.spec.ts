@@ -18,6 +18,7 @@ describe('formatearTitulo', () => {
     ['subsidio v.i.p. de vivienda', 'Subsidio V.I.P. de Vivienda'],
     ['proyecto VIP', 'Proyecto VIP'],
     ['ALTURA DE PISO (MTS)', 'Altura de Piso (mts)'],
+    ['VERIFICACIÓN DE PARAMENTOS (mL)', 'Verificación de Paramentos (ml)'],
     ['No. PARQUEADEROS PRIVADOS', 'No. Parqueaderos Privados'],
   ])('%j → %j', (entrada, esperado) => {
     expect(formatearTitulo(entrada)).toBe(esperado);
