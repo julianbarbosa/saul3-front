@@ -1,13 +1,6 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Component,
-  OnInit,
-  TemplateRef,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ResponseI } from '../../../core/interfaces/response.interface';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
@@ -60,6 +53,7 @@ type Registro = Record<string, unknown>;
 })
 export class RegistrarAsistenciaPedagogia implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
   private readonly pedagogiaService = inject(PedagogiaService);
 
   readonly programacion = signal<DetalleProgramacion | null>(null);
@@ -72,9 +66,9 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
       { label: 'Pedagogía', value: d.nombrePedagogia, type: 'text', colMd: 12 },
       { label: 'Descripción', value: d.descripcionPedagogia, type: 'text', colMd: 12 },
       { label: 'Lugar', value: d.lugar, type: 'text', colMd: 6 },
-      { label: 'Fecha', value: d.fecha+ ' '+d.hora, type: 'text', colMd: 6 },
+      { label: 'Fecha', value: d.fecha + ' ' + d.hora, type: 'text', colMd: 6 },
       { label: 'Modalidad', value: d.modalidad, type: 'text', colMd: 6 },
-      { label: 'Duración', value: d.duracion+' minutos', type: 'text', colMd: 6 },
+      { label: 'Duración', value: d.duracion + ' minutos', type: 'text', colMd: 6 },
       { label: 'Cupo', value: d.cupo, type: 'text', colMd: 6 },
       { label: 'Cupo usado', value: d.cupoUsado, type: 'text', colMd: 6 },
     ];
@@ -130,14 +124,19 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
       width: '18%',
       activateFilter: false,
     },
-    { label: 'Fecha de Inscripción', campo: 'fechaInscripcion', width: '12%', activateFilter: false },
+    {
+      label: 'Fecha de Inscripción',
+      campo: 'fechaInscripcion',
+      width: '12%',
+      activateFilter: false,
+    },
   ]);
 
   page = 1;
   pageSize = 10;
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
+    const id = this.route.snapshot.paramMap.get('id') ?? this.idDesdeEstadoNavegacion();
     if (!id || !/^\d+$/.test(id)) {
       this.error.set('El identificador de la programación no es válido.');
       return;
@@ -145,6 +144,19 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
 
     this.programacionId.set(Number(id));
     this.cargarAsistentes(id);
+  }
+
+  private idDesdeEstadoNavegacion(): string | null {
+    const estado = this.location.getState();
+    if (typeof estado !== 'object' || estado === null || !('programacionId' in estado)) {
+      return null;
+    }
+
+    const id = (estado as Record<string, unknown>)['programacionId'];
+    if (typeof id === 'string') {
+      return id;
+    }
+    return typeof id === 'number' && Number.isSafeInteger(id) ? String(id) : null;
   }
 
   filasPagina(): AsistentePedagogia[] {
@@ -156,11 +168,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
     return this.filasFiltradas().length;
   }
 
-  onPaginacion(evento: {
-    filter: Record<string, string>;
-    page: number;
-    pageSize: number;
-  }): void {
+  onPaginacion(evento: { filter: Record<string, string>; page: number; pageSize: number }): void {
     this.filtrosActivos.set({
       identificacion: evento.filter['identificacion'] ?? '',
       nombreInfractor: evento.filter['nombreInfractor'] ?? '',
@@ -184,8 +192,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
     const nombre = filtros.nombreInfractor.trim();
 
     return this.asistentes().filter((asistente) => {
-      const coincideIdentificacion =
-        !identificacion || asistente.identificacion === identificacion;
+      const coincideIdentificacion = !identificacion || asistente.identificacion === identificacion;
       const coincideNombre = !nombre || asistente.nombreInfractor === nombre;
       return coincideIdentificacion && coincideNombre;
     });
@@ -199,16 +206,16 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
       ...new Set(asistentes.map((a) => a.nombreInfractor).filter((v) => v.trim() !== '')),
     ].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
 
-    this.opcionesIdentificacion.set(
-      identificaciones.map((value) => ({ label: value, value })),
-    );
+    this.opcionesIdentificacion.set(identificaciones.map((value) => ({ label: value, value })));
     this.opcionesNombreInfractor.set(nombres.map((value) => ({ label: value, value })));
   }
 
   imprimirAsistencia(): void {
     const idProgramacion = this.programacionId();
     if (!idProgramacion) {
-      this.errorImpresion.set('No se pudo identificar la programación para imprimir la asistencia.');
+      this.errorImpresion.set(
+        'No se pudo identificar la programación para imprimir la asistencia.',
+      );
       return;
     }
 
@@ -327,9 +334,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
         }
         this.resultadoOperacion.set({
           tipo: 'error',
-          mensaje:
-            mensaje ??
-            'No fue posible registrar la asistencia. Intente nuevamente.',
+          mensaje: mensaje ?? 'No fue posible registrar la asistencia. Intente nuevamente.',
         });
         console.error('Error al registrar asistencia de pedagogía:', err);
       },
@@ -394,10 +399,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
     const root = this.aRegistro(respuesta.data);
     const nested = root ? this.aRegistro(root['data']) : null;
     const contenedor = nested ?? root;
-    const lista =
-      Array.isArray(respuesta.data)
-        ? respuesta.data
-        : this.obtenerLista(contenedor);
+    const lista = Array.isArray(respuesta.data) ? respuesta.data : this.obtenerLista(contenedor);
 
     if (!lista) {
       return {
@@ -451,9 +453,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
 
       asistentes.push({
         id: this.texto(this.obtener(registro, 'id', 'idInscripcion', 'id_inscripcion') ?? indice),
-        idInscripcion: this.texto(
-          this.obtener(registro, 'id', 'idInscripcion', 'id_inscripcion'),
-        ),
+        idInscripcion: this.texto(this.obtener(registro, 'id', 'idInscripcion', 'id_inscripcion')),
         asistio: this.esAsistenciaMarcada(this.obtener(registro, 'asistio', 'asistencia')),
         numeroExpedienteComparendo: this.texto(
           this.obtener(
@@ -490,9 +490,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
             this.obtener(registro, 'nombreInfractor', 'nombre_infractor', 'infractor'),
         ),
         contacto: this.texto(this.obtener(registro, 'contacto', 'telefono', 'celular')),
-        fechaComparendo: this.texto(
-          this.obtener(registro, 'fechaComparendo', 'fecha_comparendo'),
-        ),
+        fechaComparendo: this.texto(this.obtener(registro, 'fechaComparendo', 'fecha_comparendo')),
         fechaPedagogia: this.texto(this.obtener(registro, 'fechaPedagogia', 'fecha_pedagogia')),
         comportamientoContrario: this.texto(
           this.obtener(
@@ -554,9 +552,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
   }
 
   private aRegistro(valor: unknown): Registro | null {
-    return valor && typeof valor === 'object' && !Array.isArray(valor)
-      ? (valor as Registro)
-      : null;
+    return valor && typeof valor === 'object' && !Array.isArray(valor) ? (valor as Registro) : null;
   }
 
   private texto(valor: unknown): string {

@@ -6,6 +6,7 @@ import { Layout } from './features/main/layout/layout';
 import { Main } from './features/main/main/main';
 import { RadicarSolicitud } from './features/linea-demarcacion/radicar-solicitud/radicar-solicitud';
 import { CrearPedagogia } from './features/pedagogia/crear-pedagogia/crear-pedagogia';
+import { ListarPedagogia } from './features/pedagogia/listar-pedagogia/listar-pedagogia';
 import { ListaProgramacionPedagogia } from './features/pedagogia/lista-programacion-pedagogia/lista-programacion-pedagogia';
 import { ProgramarPedagogia } from './features/pedagogia/programar-pedagogia/programar-pedagogia';
 
@@ -38,8 +39,13 @@ export const routes: Routes = [
           import('./features/comparendo/comparendo-module').then((m) => m.ComparendoModule),
       },
       {
-        path: 'pedagogia/listar',
+        path: 'pedagogia/calendario',
         component: ListaProgramacionPedagogia,
+        title: 'Calendario de Programaciones',
+      },
+      {
+        path: 'pedagogia/listar',
+        component: ListarPedagogia,
         title: 'Listar Pedagogía',
       },
       {
@@ -52,7 +58,7 @@ export const routes: Routes = [
         component: ProgramarPedagogia,
         title: 'Programar Pedagogía',
       },
-      
+
       {
         path: '',
         redirectTo: 'comparendo/sincronizar',
@@ -75,9 +81,8 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadChildren: () =>
-          import('./features/visita/visita-module').then((m) => m.VisitaModule),
-      }
+        loadChildren: () => import('./features/visita/visita-module').then((m) => m.VisitaModule),
+      },
     ],
   },
   {
@@ -114,9 +119,7 @@ export const routes: Routes = [
       {
         path: '',
         loadChildren: () =>
-          import('./features/firma-digital/firma-digital-module').then(
-            (m) => m.FirmaDigitalModule,
-          ),
+          import('./features/firma-digital/firma-digital-module').then((m) => m.FirmaDigitalModule),
       },
     ],
   },

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { RouterLink, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { PedagogiaService } from '../../../core/services/pedagogia.service';
@@ -11,6 +12,8 @@ describe('ListaProgramacionPedagogia', () => {
   let datosInicialesProgramacionPedagogia: ReturnType<typeof vi.fn>;
   let obtenerDetalleProgramacionPedagogia: ReturnType<typeof vi.fn>;
   let actualizarProgramacionPedagogia: ReturnType<typeof vi.fn>;
+  let listarComparendosDisponibles: ReturnType<typeof vi.fn>;
+  let inscribirPedagogia: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     listarProgramacionesPedagogia = vi.fn().mockReturnValue(
@@ -65,6 +68,28 @@ describe('ListaProgramacionPedagogia', () => {
     actualizarProgramacionPedagogia = vi
       .fn()
       .mockReturnValue(of({ success: true, message: 'Programación actualizada.' }));
+    listarComparendosDisponibles = vi.fn().mockReturnValue(
+      of({
+        success: true,
+        msg: 'Comparendos consultados exitosamente.',
+        data: [
+          {
+            idComparendo: 12345,
+            numeroExpediente: '760010001',
+            numeroComparendo: '123456789',
+            identificacion: '1144056789',
+            nombreInfractor: 'Juan Carlos Pérez',
+            contacto: null,
+            fechaComparendo: '2026-12-05 09:30:00',
+            comportamientoContrario: 'Comportamiento contrario a la convivencia',
+          },
+        ],
+        pagination: { totalItems: 1, currentPage: 1, perPage: 15, totalPages: 1 },
+      }),
+    );
+    inscribirPedagogia = vi
+      .fn()
+      .mockReturnValue(of({ success: true, msg: 'Asistente agregado correctamente.' }));
 
     await TestBed.configureTestingModule({
       imports: [ListaProgramacionPedagogia],
@@ -77,6 +102,8 @@ describe('ListaProgramacionPedagogia', () => {
             datosInicialesProgramacionPedagogia,
             obtenerDetalleProgramacionPedagogia,
             actualizarProgramacionPedagogia,
+            listarComparendosDisponibles,
+            inscribirPedagogia,
           },
         },
       ],
@@ -99,22 +126,37 @@ describe('ListaProgramacionPedagogia', () => {
     );
 
     expect(listarProgramacionesPedagogia).toHaveBeenCalledOnce();
-    expect(texto).toContain('4388');
+    expect(encabezados).not.toContain('Id');
     expect(texto).toContain('10');
     expect(texto).toContain('Pedro A Perez Muriel A');
     expect(encabezados).toContain('Cupo usado');
-    expect(celdas[5]?.textContent.trim()).toBe('0');
+    expect(celdas[4]?.textContent.trim()).toBe('0');
     expect(texto).not.toContain('Duración');
     expect(texto).not.toContain('Modalidad');
     expect(texto).not.toContain('Observaciones');
     expect(fixture.nativeElement.querySelector('table')).toBeTruthy();
   });
 
+  it('omite la columna Id y pagina las programaciones por Id descendente', () => {
+    const componente = fixture.componentInstance;
+    const filaExistente = componente.filas()[0];
+    componente.filas.set([filaExistente, { ...filaExistente, id: '4390' }]);
+    componente.pageSize = 1;
+    fixture.detectChanges();
+
+    const encabezados = Array.from(
+      fixture.nativeElement.querySelectorAll('th') as NodeListOf<HTMLTableCellElement>,
+    ).map((encabezado) => encabezado.textContent.trim());
+
+    expect(encabezados).not.toContain('Id');
+    expect(componente.filasPagina()[0]?.['id']).toBe('4390');
+  });
+
   it('usa los componentes compartidos de encabezado, conteo, tabla y botones', () => {
     const raiz = fixture.nativeElement as HTMLElement;
 
     expect(raiz.querySelector('app-page-header h1')?.textContent?.trim()).toBe(
-      'Programaciones de Pedagogía',
+      'Calendario de Programaciones',
     );
     expect(raiz.querySelector('app-etiqueta')?.textContent).toContain('1 programación');
     expect(raiz.querySelector('app-table')).not.toBeNull();
@@ -137,13 +179,90 @@ describe('ListaProgramacionPedagogia', () => {
     ]);
   });
 
-  it('abre el registro de asistencia en una nueva pestaña con el id de la pedagogía', () => {
+  it('abre asistencia sin exponer el ID en la URL y lo pasa como estado interno', () => {
     const enlace = fixture.nativeElement.querySelector(
       'a[title="Registrar asistencia"]',
     ) as HTMLAnchorElement | null;
+    const enlaceDebug = fixture.debugElement.query(By.css('a[title="Registrar asistencia"]'));
+    const routerLink = enlaceDebug.injector.get(RouterLink);
 
-    expect(enlace?.target).toBe('_blank');
-    expect(enlace?.href).toContain('/gestion-acceso-justicia/comparendo/pedagogia/4388/asistencia');
+    expect(enlace?.href).toContain('/gestion-acceso-justicia/comparendo/pedagogia/asistencia');
+    expect(enlace?.href).not.toContain('4388');
+    expect(routerLink.state).toEqual({ programacionId: '4388' });
+  });
+
+  it('abre el modal, combina filtros de búsqueda y agrega el comparendo elegido', () => {
+    const botonAgregar = fixture.nativeElement.querySelector(
+      'button[title="Agregar asistente"]',
+    ) as HTMLButtonElement;
+    botonAgregar.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.modalAgregarAsistenteAbierto()).toBe(true);
+    expect(listarComparendosDisponibles).toHaveBeenCalledWith(4388, {
+      page: 1,
+      per_page: 15,
+    });
+
+    fixture.componentInstance.formularioBusquedaComparendos.setValue({
+      fecha: '2026-12-05',
+      identificacion: '1144056789',
+      comparendo: '',
+    });
+    fixture.componentInstance.buscarComparendosDisponibles(1);
+    fixture.detectChanges();
+
+    expect(listarComparendosDisponibles).toHaveBeenLastCalledWith(4388, {
+      page: 1,
+      per_page: 15,
+      fecha: '2026-12-05',
+      identificacion: '1144056789',
+    });
+    expect(fixture.nativeElement.textContent).toContain('Juan Carlos Pérez');
+    expect(fixture.nativeElement.textContent).toContain('760010001');
+
+    const agregarResultado = fixture.nativeElement.querySelector(
+      'button[title="Agregar a Juan Carlos Pérez"]',
+    ) as HTMLButtonElement;
+    agregarResultado.click();
+
+    expect(inscribirPedagogia).toHaveBeenCalledWith('1144056789', 12345, 4388, undefined);
+    expect(fixture.componentInstance.modalAgregarAsistenteAbierto()).toBe(false);
+    expect(fixture.componentInstance.resultadoAgregarAsistente()?.tipo).toBe('exito');
+    expect(listarProgramacionesPedagogia).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra comparendos aunque la API no devuelva el nombre del infractor', () => {
+    listarComparendosDisponibles.mockReturnValueOnce(
+      of({
+        success: true,
+        msg: 'Comparendos consultados exitosamente.',
+        data: [
+          {
+            idComparendo: 172887,
+            numeroExpediente: '76-001-6-2020-61295',
+            numeroComparendo: '002',
+            identificacion: '94448558',
+            nombreInfractor: '',
+            contacto: null,
+            fechaComparendo: '2020-08-02 03:24:17',
+            comportamientoContrario:
+              'Num. 2 Incumplir, desacatar, desconocer e impedir la función o la orden de policía',
+          },
+        ],
+        pagination: { totalItems: 1, currentPage: 1, perPage: 15, totalPages: 1 },
+      }),
+    );
+
+    const botonAgregar = fixture.nativeElement.querySelector(
+      'button[title="Agregar asistente"]',
+    ) as HTMLButtonElement;
+    botonAgregar.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.errorComparendosDisponibles()).toBe('');
+    expect(fixture.nativeElement.textContent).toContain('76-001-6-2020-61295');
+    expect(fixture.nativeElement.textContent).toContain('Sin nombre registrado');
   });
 
   it('carga los datos al abrir la edición y actualiza la programación con PUT', () => {

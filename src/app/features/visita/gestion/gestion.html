@@ -1,7 +1,3 @@
-@if (mensajeError()) {
-  <p class="gestion-error" role="alert">{{ mensajeError() }}</p>
-}
-
 @if (encabezado(); as visita) {
   <section class="gestion-encabezado" aria-labelledby="gestion-encabezado-titulo">
     <h1 id="gestion-encabezado-titulo" class="gestion-encabezado__titulo">Registro de Visita</h1>
@@ -91,6 +87,17 @@
       (edicionGuardada)="onImagenEditada(campo, $event)"
       (edicionCancelada)="cerrarEditor()"
     />
+  } @else if (esFecha(campo)) {
+    <app-calendario
+      [id]="'campo-' + campo.id"
+      [label]="etiqueta"
+      [class.calendario-sin-etiqueta]="!!ocultarEtiqueta"
+      [value]="valorFecha(campo)"
+      [readOnly]="soloLectura(campo)"
+      [required]="esRequerido(campo)"
+      [validar]="validarCampo(campo)"
+      (valueChange)="seleccionarFecha(campo, $event)"
+    />
   } @else if (esTextoLargo(campo)) {
     <app-textarea
       [id]="'campo-' + campo.id"
@@ -110,10 +117,13 @@
       [ocultarEtiqueta]="!!ocultarEtiqueta"
       [type]="tipoInput(campo)"
       [step]="tipoInput(campo) === 'number' ? '0.01' : null"
+      [placeholder]="placeholderCampo(campo)"
       [value]="valorInput(campo)"
-      [readOnly]="soloLectura(campo)"
+      [readOnly]="soloLectura(campo) || esAreaCalculada(campo)"
       [required]="esRequerido(campo)"
       [validar]="validarCampo(campo)"
+      [invalidoExterno]="!!errorDimension(campo)"
+      [mensajeError]="mensajeCampo(campo)"
       (valueChange)="actualizarValor(campo, $event)"
       (changed)="alCambiarInput(campo, $event)"
       (blurred)="alSalirInput(campo)"
@@ -364,6 +374,14 @@
         </section>
       }
 
+      <!-- Archivos Adjuntos, como en SAUL (no aplica a las visitas anexo de LIOEP). -->
+      @if (idVisita !== null && muestraAdjuntos()) {
+        <section class="gestion-revision" aria-labelledby="gestion-adjuntos-titulo">
+          <h2 id="gestion-adjuntos-titulo" class="gestion-revision__titulo">Archivos Adjuntos</h2>
+          <app-adjuntos-visita [idVisita]="idVisita" [bloqueado]="modoObservacion" />
+        </section>
+      }
+
       <!-- Barra de acciones al final del formulario, como «Revisión de la Visita» en SAUL. -->
       <section class="gestion-revision" aria-labelledby="gestion-revision-titulo">
         <h2 id="gestion-revision-titulo" class="gestion-revision__titulo">Revisión de la Visita</h2>
@@ -379,6 +397,24 @@
     </div>
   </div>
 }
+
+<!-- Resultado exitoso de «Generar PDF». -->
+<app-modal-mensaje
+  [visible]="mensajeExito() !== ''"
+  titulo="Operación exitosa"
+  [mensaje]="mensajeExito()"
+  variante="exito"
+  (cerrar)="mensajeExito.set('')"
+/>
+
+<!-- Errores de la gestión: cargar la visita, guardar campos e imágenes, generar el PDF. -->
+<app-modal-mensaje
+  [visible]="mensajeError() !== ''"
+  titulo="No fue posible completar la operación"
+  [mensaje]="mensajeError()"
+  variante="error"
+  (cerrar)="mensajeError.set('')"
+/>
 
 @if (duplicadosAbiertos(); as duplicados) {
   <app-visitas-duplicadas [visitas]="duplicados" (continuar)="cerrarDuplicados()" />

@@ -65,6 +65,11 @@ export interface ItemVisitaCampoRaw {
     dominio?: string;
     label?: string;
     opciones?: string[];
+    /**
+     * Opciones de la tabla `dominio` para listas con `dominio` (infracciones urbanísticas…).
+     * Se muestra el nombre y se guarda el id, como en SAUL.
+     */
+    opcionesDominio?: { id: number; nombre: string }[];
     /** Marca opcional de obligatoriedad (true | 1 | '1' | 'true'). Prevalece sobre la lista local. */
     requerido?: boolean | number | string;
   } | null;
@@ -97,6 +102,8 @@ export interface VisitaCampo {
   label: string | null;
   dominio: string | null;
   opciones: string[] | null;
+  /** Lista de `dominio`: valor guardado = id, texto visible = nombre. */
+  opcionesDominio?: { value: string; label: string }[] | null;
   descripcion: string | null;
   soloLectura: boolean;
   /** Obligatorio según el API (`parametros.requerido`). La lista local se aplica en la pantalla. */
@@ -193,6 +200,14 @@ export interface VisitaAccionRespuesta {
   success: boolean;
   message?: string;
   msg?: string;
+}
+
+/** GET `/visita/{idVisita}/adjuntos`: un archivo de la sección «Archivos Adjuntos». */
+export interface AdjuntoVisita {
+  idVisitaXDocumento: number;
+  nombreOriginal: string | null;
+  /** Nombre físico: se descarga con GET `/visita/documento/{archivo}`. */
+  archivo: string;
 }
 
 /** POST `/visita/validar-direccion`: visita en proceso con la misma dirección o el mismo NPN. */

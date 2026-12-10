@@ -32,16 +32,24 @@ import { ValidadorImagenService } from '../../../core/services/validador-imagen.
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.service';
 import { Button } from '../../../shared/components/button/button';
+import { Calendario } from '../../../shared/components/calendario/calendario';
+import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
 import { InputDireccion } from '../../../shared/components/composites/input-direccion/input-direccion';
-import { InputText } from '../../../shared/components/input-text/input-text';
+import {
+  InputText,
+  MENSAJE_CAMPO_REQUERIDO,
+} from '../../../shared/components/input-text/input-text';
 import { MapComponent } from '../../../shared/components/map/map';
-import { Select } from '../../../shared/components/select/select';
+import { Select, SelectOption } from '../../../shared/components/select/select';
 import { Textarea } from '../../../shared/components/textarea/textarea';
 import { SharedModule } from '../../../shared/shared-module';
+import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-calendario';
+import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
+import { calcularArea, formatearArea } from './calculadora-dimensiones';
 import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
 
@@ -67,6 +75,14 @@ const NOMBRES_CAMPO_BARRIO: ReadonlySet<string> = new Set([
 ]);
 const NOMBRES_CAMPO_CODIGO_BARRIO: ReadonlySet<string> = new Set(['codigo barrio']);
 const NOMBRES_CAMPO_COMUNA: ReadonlySet<string> = new Set(['comuna']);
+
+/**
+ * Columnas de «Datos Presuntas Infracciones» (Control Preventivo). Se reconocen por el código
+ * del campo (infraccion1_areas…) o por el encabezado de la columna («Dimensiones», «Área (m2)»),
+ * sin tildes ni mayúsculas. Solo se emparejan dentro de la misma fila de la tabla.
+ */
+const CLAVE_COLUMNA_DIMENSIONES = 'dimension';
+const CLAVE_COLUMNA_AREA = 'area';
 
 interface ParRegistro {
   imagen: VisitaCampo;
@@ -98,12 +114,15 @@ interface BloqueCampos {
   selector: 'app-gestion',
   imports: [
     SharedModule,
+    AdjuntosVisita,
     Button,
+    Calendario,
     CampoImagen,
     FormViewer,
     InputDireccion,
     InputText,
     MapComponent,
+    ModalMensajeComponent,
     Select,
     Textarea,
     VisitasDuplicadas,
@@ -124,6 +143,11 @@ export class Gestion implements OnInit, OnDestroy {
   readonly duplicadosPorCampo = signal<ReadonlyMap<number, VisitaDuplicada[]>>(new Map());
   /** Visitas que muestra el aviso de duplicados; null = aviso cerrado. */
   readonly duplicadosAbiertos = signal<VisitaDuplicada[] | null>(null);
+  /** «Archivos Adjuntos»: SAUL la oculta en las visitas anexo de LIOEP (`control_lioep_anexo`). */
+  readonly muestraAdjuntos = computed(() => {
+    const visita = this.visitaDetalle();
+    return visita !== null && visita.tipoVisita?.codigo !== 'control_lioep_anexo';
+  });
   /** Encabezado «Registro de Visita»: se recalcula solo cuando cambia `visitaDetalle`. */
   readonly encabezado = computed<VisitaEncabezado | null>(() => {
     const visita = this.visitaDetalle();
@@ -257,8 +281,13 @@ export class Gestion implements OnInit, OnDestroy {
   readonly barrios = signal<Barrio[]>([]);
 
   idVisita: number | null = null;
-  /** Signal: así Angular (zoneless) redibuja el aviso aunque se asigne desde una respuesta HTTP. */
+  /**
+   * Error de la gestión (cargar, guardar campos e imágenes, generar PDF): se muestra en app-modal-mensaje.
+   * Signal: así Angular (zoneless) redibuja el aviso aunque se asigne desde una respuesta HTTP.
+   */
   readonly mensajeError = signal('');
+  /** Resultado exitoso de «Generar PDF»: se muestra en app-modal-mensaje. */
+  readonly mensajeExito = signal('');
   /** true mientras saul3 arma el PDF del informe (evita dobles clics). */
   readonly generandoInforme = signal(false);
   /**
@@ -266,6 +295,15 @@ export class Gestion implements OnInit, OnDestroy {
    * Se activa con `/visita/gestionar?accion=observar`.
    */
   modoObservacion = false;
+
+  /** Error de la calculadora por id del campo «Dimensiones». */
+  readonly erroresDimension = signal<ReadonlyMap<number, string>>(new Map());
+  /** Campo «Dimensiones» (id) → campo «Área» de la misma fila. Se arma una vez por formulario. */
+  private readonly areaPorDimension = computed(() => this.emparejarDimensionArea(this.dataForm()));
+  /** Ids de los campos «Área» que se llenan con la calculadora (no se editan a mano). */
+  private readonly areasCalculadas = computed(
+    () => new Set([...this.areaPorDimension().values()].map((area) => area.id)),
+  );
 
   private readonly versionCampo = new Map<string, number>();
   private readonly archivosPendientes = new Map<string, { file: File; vistaPrevia: string }>();
@@ -437,6 +475,7 @@ export class Gestion implements OnInit, OnDestroy {
       }
       // Se libera cuando el visor ya tuvo tiempo de cargarlo.
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      this.mensajeExito.set('El PDF de la visita se generó correctamente.');
     } catch (error) {
       pestana?.close();
       console.error('No se pudo generar el PDF de la visita', error);
@@ -648,6 +687,7 @@ export class Gestion implements OnInit, OnDestroy {
   esInput(campo: VisitaCampo): boolean {
     return (
       !this.esSelect(campo) &&
+      !this.esFecha(campo) &&
       !this.esImagen(campo) &&
       !this.esTextoLargo(campo) &&
       !this.esDireccion(campo)
@@ -665,7 +705,10 @@ export class Gestion implements OnInit, OnDestroy {
       return true;
     }
     const esTexto =
-      !this.esSelect(campo) && !this.esImagen(campo) && this.tipoInput(campo) === 'text';
+      !this.esSelect(campo) &&
+      !this.esImagen(campo) &&
+      !this.esFecha(campo) &&
+      this.tipoInput(campo) === 'text';
     return esTexto && this.sinTildes(campo.codigo ?? '').includes('direccion');
   }
 
@@ -720,11 +763,9 @@ export class Gestion implements OnInit, OnDestroy {
     return campo.soloLectura || this.modoObservacion;
   }
 
-  /** Input nativo según el tipo de SAUL: `fecha` → date, `hora` → time, `numero`/`decimal` → number. */
-  tipoInput(campo: VisitaCampo): 'text' | 'date' | 'time' | 'number' {
+  /** Input nativo según el tipo de SAUL: `hora` → time, `numero`/`decimal` → number. `fecha` usa app-calendario. */
+  tipoInput(campo: VisitaCampo): 'text' | 'time' | 'number' {
     switch (campo.tipo) {
-      case 'fecha':
-        return 'date';
       case 'hora':
         return 'time';
       case 'numero':
@@ -735,11 +776,8 @@ export class Gestion implements OnInit, OnDestroy {
     }
   }
 
-  /** Valor en el formato que entiende el input nativo ("2026-10-20", "14:30"). */
+  /** Valor en el formato que entiende el input nativo de hora ("14:30"). */
   valorInput(campo: VisitaCampo): string {
-    if (campo.tipo === 'fecha') {
-      return fechaParaInput(campo.valor);
-    }
     if (campo.tipo === 'hora') {
       return horaParaInput(campo.valor);
     }
@@ -760,6 +798,120 @@ export class Gestion implements OnInit, OnDestroy {
       return;
     }
     this.saveItem(campo);
+    if (this.esDimensionCalculable(campo)) {
+      this.calcularAreaDesde(campo);
+    }
+  }
+
+  /** Campo «Dimensiones» que tiene un «Área» en su misma fila. */
+  esDimensionCalculable(campo: VisitaCampo): boolean {
+    return this.areaPorDimension().has(campo.id);
+  }
+
+  /** Campo «Área» que se llena con la calculadora. */
+  esAreaCalculada(campo: VisitaCampo): boolean {
+    return this.areasCalculadas().has(campo.id);
+  }
+
+  errorDimension(campo: VisitaCampo): string {
+    return this.erroresDimension().get(campo.id) ?? '';
+  }
+
+  /** Mensaje bajo el input: el de la calculadora o el de campo requerido. */
+  mensajeCampo(campo: VisitaCampo): string {
+    return this.errorDimension(campo) || MENSAJE_CAMPO_REQUERIDO;
+  }
+
+  placeholderCampo(campo: VisitaCampo): string {
+    return this.esDimensionCalculable(campo) ? 'Ej: (11,00 x 59,70) - 2' : '';
+  }
+
+  /**
+   * Calcula el área a partir del texto de «Dimensiones» y la guarda en el «Área» de la fila.
+   * Si las dimensiones tienen un error, se avisa en el campo y el área queda como estaba.
+   */
+  private calcularAreaDesde(dimension: VisitaCampo): void {
+    const area = this.areaPorDimension().get(dimension.id);
+    if (!area || this.soloLectura(area)) {
+      return;
+    }
+
+    const resultado = calcularArea(this.valorCampo(dimension));
+    if (resultado.estado === 'error') {
+      this.marcarErrorDimension(dimension.id, resultado.mensaje);
+      return;
+    }
+    this.marcarErrorDimension(dimension.id, '');
+
+    const nuevaArea =
+      resultado.estado === 'vacio'
+        ? ''
+        : formatearArea(resultado.area, this.tipoInput(area) === 'number');
+    if (this.valorCampo(area) === nuevaArea) {
+      return;
+    }
+    this.actualizarValor(area, nuevaArea);
+    this.saveItem(area);
+  }
+
+  private marcarErrorDimension(idCampo: number, mensaje: string): void {
+    if ((this.erroresDimension().get(idCampo) ?? '') === mensaje) {
+      return;
+    }
+    this.erroresDimension.update((errores) => {
+      const copia = new Map(errores);
+      if (mensaje) {
+        copia.set(idCampo, mensaje);
+      } else {
+        copia.delete(idCampo);
+      }
+      return copia;
+    });
+  }
+
+  /** Recorre las tablas del formulario y une, fila por fila, «Dimensiones» con «Área». */
+  private emparejarDimensionArea(categorias: VisitaCategoria[]): Map<number, VisitaCampo> {
+    const pares = new Map<number, VisitaCampo>();
+    for (const categoria of categorias) {
+      const tablas = new Set<VisitaTabla>();
+      if (categoria.tabla) {
+        tablas.add(categoria.tabla);
+      }
+      for (const bloque of categoria.bloques ?? []) {
+        if (bloque.tabla) {
+          tablas.add(bloque.tabla);
+        }
+      }
+
+      for (const tabla of tablas) {
+        for (const fila of tabla.filas) {
+          const indiceDimension = fila.celdas.findIndex(
+            (celda, i) =>
+              celda !== null && this.esColumna(celda, tabla, i, CLAVE_COLUMNA_DIMENSIONES),
+          );
+          if (indiceDimension === -1) {
+            continue;
+          }
+          const area = fila.celdas.find(
+            (celda, i) =>
+              celda !== null &&
+              i !== indiceDimension &&
+              this.esColumna(celda, tabla, i, CLAVE_COLUMNA_AREA),
+          );
+          const dimension = fila.celdas[indiceDimension];
+          if (dimension && area) {
+            pares.set(dimension.id, area);
+          }
+        }
+      }
+    }
+    return pares;
+  }
+
+  private esColumna(campo: VisitaCampo, tabla: VisitaTabla, indice: number, clave: string): boolean {
+    return [campo.codigo ?? '', this.etiquetaColumna(tabla, indice)].some((texto) =>
+      this.sinTildes(texto).replace(/[_\s]+/g, ' ').includes(clave),
+    );
   }
 
   esImagen(campo: VisitaCampo): boolean {
@@ -768,6 +920,28 @@ export class Gestion implements OnInit, OnDestroy {
 
   esTextoLargo(campo: VisitaCampo): boolean {
     return campo.tipo === 'texto-largo';
+  }
+
+  esFecha(campo: VisitaCampo): boolean {
+    return campo.tipo === 'fecha';
+  }
+
+  /** Valor guardado (ISO o «10/20/2026» de SAUL) → «20/10/2026» para app-calendario. */
+  valorFecha(campo: VisitaCampo): string {
+    return isoACalendario(fechaParaInput(campo.valor));
+  }
+
+  /**
+   * app-calendario avisa en cada cambio. Se guarda solo cuando hay una fecha completa
+   * o cuando se borra; mientras se escribe no se envía nada.
+   */
+  seleccionarFecha(campo: VisitaCampo, texto: string): void {
+    const iso = calendarioAIso(texto);
+    if (iso === null || iso === fechaParaInput(campo.valor)) {
+      return;
+    }
+    this.actualizarValor(campo, iso);
+    this.saveItem(campo);
   }
 
   /** Ancho en la grilla, decidido solo por el tipo de campo. */
@@ -1190,7 +1364,16 @@ export class Gestion implements OnInit, OnDestroy {
     return String(campo.valor);
   }
 
-  opcionesSelect(campo: VisitaCampo): string[] {
+  opcionesSelect(campo: VisitaCampo): SelectOption[] {
+    if (campo.opcionesDominio && campo.opcionesDominio.length > 0) {
+      // Como SAUL: se ve el nombre del dominio y se guarda su id. Un valor guardado que no está en
+      // la lista (dato viejo o de prueba) se conserva para no perderlo al editar; «0» es «sin dato».
+      const valor = this.valorCampo(campo);
+      const existe = campo.opcionesDominio.some((opcion) => opcion.value === valor);
+      return valor && valor !== '0' && !existe
+        ? [{ value: valor, label: valor }, ...campo.opcionesDominio]
+        : campo.opcionesDominio;
+    }
     if (campo.opciones && campo.opciones.length > 0) {
       return campo.opciones;
     }

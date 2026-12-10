@@ -96,10 +96,11 @@ describe('CrearPedagogia', () => {
   it('usa los controles compartidos y conserva la asociación de sus etiquetas', () => {
     const raiz = fixture.nativeElement as HTMLElement;
 
+    expect(raiz.querySelector('form')?.closest('.card')).toBeNull();
     expect(raiz.querySelector('app-page-header')).not.toBeNull();
     expect(raiz.querySelector('app-input-text input#pedagogia-nombre')).not.toBeNull();
     expect(raiz.querySelector('app-textarea textarea#pedagogia-descripcion')).not.toBeNull();
-    expect(raiz.querySelector('app-select select#pedagogia-tipo')).not.toBeNull();
+    expect(raiz.querySelector('app-select button#pedagogia-tipo')).not.toBeNull();
     expect(raiz.querySelector('app-button button[type="submit"]')).not.toBeNull();
     expect(raiz.querySelector('app-etiqueta')).not.toBeNull();
     expect(raiz.querySelector('label[for="pedagogia-nombre"]')?.getAttribute('for')).toBe(
@@ -136,7 +137,7 @@ describe('CrearPedagogia', () => {
     const raiz = fixture.nativeElement as HTMLElement;
     const nombre = raiz.querySelector('input#pedagogia-nombre') as HTMLInputElement;
     const descripcion = raiz.querySelector('textarea#pedagogia-descripcion') as HTMLTextAreaElement;
-    const tipo = raiz.querySelector('select#pedagogia-tipo') as HTMLSelectElement;
+    const tipo = raiz.querySelector('app-select select') as HTMLSelectElement;
 
     nombre.value = 'Pedagogía sobre convivencia';
     nombre.dispatchEvent(new Event('input'));

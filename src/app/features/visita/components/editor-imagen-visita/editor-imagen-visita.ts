@@ -27,10 +27,11 @@ import {
 
 import { COLORES_SSJ } from '../../../../core/services/estilos-visita.service';
 import { Button } from '../../../../shared/components/button/button';
+import { ModalMensajeComponent } from '../../../../shared/components/modal-mensaje/modal-mensaje';
 
 const ANCHO_MAXIMO_LIENZO = 900;
-/** Lado máximo de la imagen exportada: mantiene el archivo por debajo del tope de 10 MB. */
-const LADO_MAXIMO_EXPORTACION = 4096;
+/** Lado máximo de la imagen exportada: mantiene el archivo por debajo del tope de 5 MB. */
+const LADO_MAXIMO_EXPORTACION = 2560;
 const CALIDAD_JPEG = 0.9;
 const GROSOR_TRAZO = 3;
 
@@ -58,7 +59,7 @@ const COLOR_VALIDO = /^#[0-9a-f]{6}$/i;
  */
 @Component({
   selector: 'app-editor-imagen-visita',
-  imports: [Button],
+  imports: [Button, ModalMensajeComponent],
   templateUrl: './editor-imagen-visita.html',
   styleUrl: './editor-imagen-visita.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

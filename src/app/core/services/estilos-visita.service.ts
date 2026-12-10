@@ -137,6 +137,40 @@ export function tonoEstadoVisita(estado: string | null | undefined): TonoEstado 
   return 'neutro';
 }
 
+/**
+ * Nombre corto de cada estado de visita para la etiqueta de la tabla.
+ * La clave es el código o el nombre de SAUL sin espacios, tildes ni mayúsculas
+ * («Pendiente por visita» y «pendientevisita» → «pendienteporvisita» / «pendientevisita»).
+ */
+const ESTADO_CORTO: Readonly<Record<string, string>> = {
+  pendienteporasignar: 'Por asignar',
+  pendienteasignar: 'Por asignar',
+  pendienteprogramar: 'Por programar',
+  pendienteporprogramar: 'Por programar',
+  pendientevisita: 'Por visitar',
+  pendienteporvisita: 'Por visitar',
+  pendienteverificar: 'Por verificar',
+  pendienteporverificar: 'Por verificar',
+  preaprobada: 'Preaprobada',
+  aprobada: 'Aprobada',
+  emitido: 'Emitido',
+  devuelto: 'Devuelto',
+  devuelta: 'Devuelta',
+  cerrado: 'Cerrado',
+  anulado: 'Anulado',
+  anulada: 'Anulada',
+};
+
+/**
+ * Texto corto del estado para `app-etiqueta`: «Pendiente por visita» → «Por visitar».
+ * Si el estado no está en la lista, se muestra tal como llega (con la primera letra en mayúscula).
+ */
+export function estadoVisitaCorto(estado: string | null | undefined): string {
+  const original = (estado ?? '').trim();
+  const corto = ESTADO_CORTO[normalizar(original).replace(/ /g, '')];
+  return corto ?? original.charAt(0).toLocaleUpperCase('es') + original.slice(1);
+}
+
 /** Clase que el servicio pone en `<body>` mientras se está en una pantalla de Visitas. */
 export const CLASE_VISITAS = 'ssj-visitas';
 
@@ -279,6 +313,11 @@ export class EstilosVisitaService {
   /** Clases de la etiqueta de un estado de visita. Ej.: `<span [class]="estilos.claseEstado(fila.nombreEstado)">`. */
   claseEstado(estado: string | null | undefined): string {
     return `ssj-estado ssj-estado--${tonoEstadoVisita(estado)}`;
+  }
+
+  /** Texto corto de `app-etiqueta` para el estado de visita (ver `estadoVisitaCorto`). */
+  textoEtiquetaEstado(estado: string | null | undefined): string {
+    return estadoVisitaCorto(estado);
   }
 
   /** Variante Gov.co de `app-etiqueta` según el nombre de estado de visita. */

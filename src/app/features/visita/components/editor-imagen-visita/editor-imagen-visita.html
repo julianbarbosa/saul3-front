@@ -73,9 +73,13 @@
     </div>
   </div>
 
-  @if (error(); as mensaje) {
-    <p class="editor-imagen-visita__error" role="alert">{{ mensaje }}</p>
-  }
+  <app-modal-mensaje
+    [visible]="error() !== null"
+    titulo="No fue posible completar la operación"
+    [mensaje]="error() ?? ''"
+    variante="error"
+    (cerrar)="error.set(null)"
+  />
 
   <!-- El canvas debe existir siempre en el DOM: fabric se monta sobre él. -->
   <div #contenedor class="editor-imagen-visita__lienzo" [attr.aria-busy]="cargando()">
