@@ -27,7 +27,7 @@ import {
   TIPOS_SOLICITUD_PENDIENTES,
   urlRadicado,
   VisitaFilaVista,
-} from '../listado/listado-visita';
+} from '../utils/listado-visita.util';
 
 /** Roles de SAUL que habilitan cada acción (los mismos que valida el backend). */
 const ROL_ANULAR_VISITA = 'controlconstrucciones_anularvisita';
@@ -38,6 +38,14 @@ const ROL_EDITAR_RADICADO = ROL_ANULAR_VISITA;
 
 function esVisitaEmitida(visita: VisitaFilaVista): boolean {
   return visita.nombreEstado === 'Emitido' || (visita.codigoEstado ?? '').toLowerCase() === 'emitido';
+}
+
+/** En pendientes no se filtra por visitas ya emitidas. */
+function opcionesEstadoSinEmitido(opciones: OpcionFiltro[]): OpcionFiltro[] {
+  return opciones.filter((o) => {
+    const valor = String(o.value).toLowerCase();
+    return valor !== 'emitido' && o.label.toLowerCase() !== 'emitido';
+  });
 }
 
 function puedeGestionarVisita(visita: VisitaFilaVista): boolean {
@@ -180,7 +188,7 @@ export class Tarea implements OnInit {
       sortable: true,
       template: this.celdaEstado(),
       tipoFiltro: 'seleccion',
-      options: this.estados(),
+      options: opcionesEstadoSinEmitido(this.estados()),
     },
     {
       label: 'Visitador',
