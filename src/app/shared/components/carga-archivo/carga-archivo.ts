@@ -50,8 +50,16 @@ export class CargaArchivo {
   @Input() existentes: ArchivoVisible[] = [];
   @Input() alAbrir: ((id: string | number) => void) | null = null;
   @Input() alQuitarExistente: ((id: string | number) => Promise<void> | void) | null = null;
+  /**
+   * `true` (por defecto): el error se muestra en texto rojo debajo del campo.
+   * `false`: no se pinta aquí; quien usa el componente lo muestra (p. ej. en app-modal-mensaje)
+   * escuchando `errorArchivo`.
+   */
+  @Input() errorEnLinea = true;
 
   @Output() archivosChange = new EventEmitter<File[]>();
+  /** Mensaje de cada error de validación o de carga (peso, formato, cantidad, falla al subir). */
+  @Output() errorArchivo = new EventEmitter<string>();
 
   private readonly selector = viewChild<ElementRef<HTMLInputElement>>('selector');
 
@@ -105,7 +113,13 @@ export class CargaArchivo {
   }
 
   muestraDetalle(): boolean {
-    return this.error() || this.adjuntosLocales().length > 0 || this.existentes.length > 0;
+    return (
+      this.errorVisibleEnLinea() || this.adjuntosLocales().length > 0 || this.existentes.length > 0
+    );
+  }
+
+  errorVisibleEnLinea(): boolean {
+    return this.error() && this.errorEnLinea;
   }
 
   textoTamano = textoTamano;
@@ -222,6 +236,7 @@ export class CargaArchivo {
     this.seleccionados.set([]);
     this.error.set(true);
     this.mensaje.set(texto);
+    this.errorArchivo.emit(texto);
   }
 }
 

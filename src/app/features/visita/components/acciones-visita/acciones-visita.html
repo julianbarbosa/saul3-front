@@ -1,8 +1,53 @@
 @if (tieneAlgunPermiso()) {
-  <section class="acciones-visita" aria-labelledby="acciones-visita-titulo">
-    <h2 id="acciones-visita-titulo" class="acciones-visita__titulo">{{ tituloSeccion() }}</h2>
+  <section class="acciones-visita" [attr.aria-label]="tituloSeccion()">
+    <!-- Arriba, el recuadro con las acciones administrativas: app-button de solo ícono. -->
+    @if (tieneAccionesAdministrativas()) {
+      <div class="acciones-visita__tarjeta" role="group" aria-labelledby="acciones-visita-titulo">
+        <h2 id="acciones-visita-titulo" class="acciones-visita__titulo">Acciones de la visita</h2>
+        <div class="acciones-visita__iconos">
+          @if (puedeActuar('visita_editar_radicado', estadosAdministrativos)) {
+            <app-button
+              label="Cambiar radicado"
+              title="Cambiar radicado"
+              icono="pencil-square"
+              [soloIcono]="true"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="cambiarRadicado.emit()"
+            />
+          }
 
-    <div class="acciones-visita__botones">
+          @if (puedeActuar('visita_anular_asignacion', estadosAdministrativos)) {
+            <app-button
+              label="Anular asignación"
+              title="Anular asignación"
+              icono="person-x"
+              variante="advertencia"
+              [soloIcono]="true"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="anularAsignacion.emit()"
+            />
+          }
+
+          @if (puedeActuar('visita_anular_visita', estadosAdministrativos)) {
+            <app-button
+              label="Anular visita"
+              title="Anular visita"
+              icono="x-circle"
+              variante="peligro"
+              [soloIcono]="true"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="anularVisita.emit()"
+            />
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Debajo y fuera del recuadro, a la derecha: informe y cambios de estado de la visita. -->
+    <div class="acciones-visita__flujo" role="group" aria-label="Informe y estado de la visita">
       <app-button
         [label]="generandoInforme() ? 'Generando PDF…' : 'Generar PDF'"
         [relleno]="true"
@@ -51,35 +96,6 @@
           (clicked)="firmar.emit()"
         />
       }
-
-      @if (puedeActuar('visita_editar_radicado', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
-        <app-button
-          label="Cambiar radicado"
-          variante="primario"
-          [disabled]="guardando()"
-          (clicked)="cambiarRadicado.emit()"
-        />
-      }
-
-      @if (puedeActuar('visita_anular_asignacion', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
-        <app-button
-          label="Anular asignación"
-          variante="primario"
-          [disabled]="guardando()"
-          (clicked)="anularAsignacion.emit()"
-        />
-      }
-
-      @if (puedeActuar('visita_anular_visita', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
-        <app-button
-          label="Anular visita"
-          variante="primario"
-          [disabled]="guardando()"
-          (clicked)="anularVisita.emit()"
-        />
-      }
-
-
     </div>
   </section>
 }

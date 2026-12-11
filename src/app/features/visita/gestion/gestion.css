@@ -421,8 +421,9 @@
   gap: 1rem;
   margin: 2.5rem 0 3rem;
   padding: 1.25rem 1.5rem;
-  border: 1px solid var(--ssj-gris-borde, #d9d9d9);
-  border-radius: 0.5rem;
+  /* Tarjeta de información Gov.co: línea clara. */
+  border: 1px solid #e5eefb;
+  border-radius: 0.625rem;
 }
 
 .gestion-revision__titulo {
@@ -450,8 +451,9 @@
   display: block;
 }
 
+/* Sin ancho máximo: la línea de avance ocupa todo el ancho disponible, como el resto de la pantalla. */
 .gestion-pasos {
-  max-width: 60rem;
+  min-width: 0;
 }
 
 /* Tamaño y color del h2: EstilosVisitaService. */
@@ -459,7 +461,7 @@
   margin: 0 0 1.25rem;
 }
 
-/* Los pasos (círculos, línea, tarjeta) están en shared/components/stepper-vertical. */
+/* Los pasos (círculos, línea, tarjeta) están en shared/components/linea-de-avance. */
 .gestion-pasos .gestion-categoria__fields {
   max-width: none;
 }

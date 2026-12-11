@@ -1,0 +1,28 @@
+<!-- Dos columnas si hay espacio; en pantallas angostas, una debajo de la otra. -->
+<div class="respuesta-visita__campos">
+  <app-textarea
+    id="comentario-interno-visita"
+    label="Comentarios internos del proceso"
+    [value]="comentarioInterno()"
+    [readOnly]="bloqueado()"
+    (valueChange)="comentarioInterno.set($event)"
+  />
+
+  @if (muestraRespuesta()) {
+    <app-textarea
+      id="respuesta-solicitante-visita"
+      label="Respuesta a solicitante"
+      [value]="respuesta()"
+      [readOnly]="bloqueado()"
+      (valueChange)="guardarRespuesta($event)"
+    />
+  }
+</div>
+
+<app-modal-mensaje
+  [visible]="mensajeError() !== ''"
+  titulo="No fue posible completar la operación"
+  [mensaje]="mensajeError()"
+  variante="error"
+  (cerrar)="mensajeError.set('')"
+/>

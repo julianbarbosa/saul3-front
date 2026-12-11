@@ -31,6 +31,8 @@ export interface VisitaDetalle {
   longitud?: string | null;
   latitud?: string | null;
   observaciones?: string | null;
+  /** «Respuesta a solicitante» (columna `visita.respuesta`). */
+  respuesta?: string | null;
   nombreTitular?: string | null;
   direccionQueja?: string | null;
   fechaProgramacion?: FechaSaulRaw | null;

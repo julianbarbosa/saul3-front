@@ -1,0 +1,6 @@
+/* Cada cuadro necesita al menos 20rem; si no caben dos, se apilan. */
+.respuesta-visita__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem 1.5rem;
+}

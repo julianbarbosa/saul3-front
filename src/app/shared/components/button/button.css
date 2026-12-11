@@ -1,6 +1,6 @@
 /*
  * Botón píldora — estados: Default · Hover · Focus · Disabled.
- * Variantes: primario (azul), éxito (verde), peligro (rojo).
+ * Variantes: primario (azul), éxito (verde), advertencia (naranja), peligro (rojo).
  * Alineado con guía KIT SAUL3 / referencia visual del diseño.
  */
 
@@ -47,6 +47,12 @@ app-button:has(.ssj-boton--bloque) {
 /* Variantes de color */
 .ssj-boton--exito {
   --ssj-boton-color: #068460;
+  --ssj-boton-anillo-focus: #000000;
+}
+
+/* Naranja oscuro: se distingue bien sobre blanco (el amarillo de Gov.co no). */
+.ssj-boton--advertencia {
+  --ssj-boton-color: #c2410c;
   --ssj-boton-anillo-focus: #000000;
 }
 
