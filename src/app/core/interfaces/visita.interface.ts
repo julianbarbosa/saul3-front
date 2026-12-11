@@ -17,6 +17,7 @@ export interface FechaSaulRaw {
  */
 export interface VisitaDetalle {
   idVisita: number;
+  idVisitador?: number | null;
   idTipoVisita?: number | null;
   /** 1 = formulario dinámico. */
   esDinamica?: number | null;

@@ -1,0 +1,117 @@
+<div class="carga-archivo">
+  @if (!soloLectura) {
+  <div class="carga-archivo__fila">
+    <div class="carga-archivo__campo">
+      <label class="carga-archivo__etiqueta" [for]="id" [class.carga-archivo__etiqueta--error]="error()">
+        {{ label }}@if (required) {<span aria-hidden="true">*</span>}
+      </label>
+
+      <div class="carga-archivo__linea">
+        <div class="carga-archivo__control">
+          <input
+            #selector
+            class="carga-archivo__input"
+            type="file"
+            [id]="id"
+            [multiple]="multiple"
+            [disabled]="!puedeElegir()"
+            [attr.accept]="accept"
+            [attr.data-error]="error()"
+            [attr.aria-invalid]="error()"
+            [attr.aria-describedby]="error() ? id + '-error' : id + '-ayuda'"
+            (change)="alElegir($event)"
+          />
+          <label class="carga-archivo__caja" [for]="id">
+            <span class="carga-archivo__elegir">Seleccionar archivo</span>
+            <span
+              class="carga-archivo__nombre"
+              [class.carga-archivo__nombre--elegido]="seleccionados().length > 0"
+              >{{ nombreSeleccion() }}</span
+            >
+          </label>
+        </div>
+
+        <div class="carga-archivo__accion">
+          <div class="carga-archivo__espera" [class.carga-archivo__espera--visible]="cargando()">
+            <span class="carga-archivo__spinner" role="status">
+              <span class="visually-hidden">Cargando...</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            class="carga-archivo__boton"
+            [disabled]="botonDeshabilitado()"
+            (click)="cargar()"
+          >
+            Cargar archivo
+          </button>
+        </div>
+      </div>
+
+      <span class="carga-archivo__ayuda" [id]="id + '-ayuda'">
+        <span>{{ textoFormatos }}</span>
+        <span>{{ textoPeso }}</span>
+      </span>
+    </div>
+  </div>
+  }
+
+  @if (muestraDetalle()) {
+    <div class="carga-archivo__detalle">
+      @if (error()) {
+        <span class="carga-archivo__alerta" role="alert" [id]="id + '-error'">{{ mensaje() }}</span>
+      }
+      <div class="carga-archivo__lista">
+        @for (archivo of existentes; track archivo.id) {
+          <div class="carga-archivo__adjunto">
+            <button
+              type="button"
+              class="carga-archivo__adjunto-cuerpo carga-archivo__abrir"
+              [attr.aria-label]="'Descargar ' + archivo.nombre"
+              (click)="abrirExistente(archivo)"
+            >
+              <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+              <span class="carga-archivo__adjunto-texto">
+                <span class="carga-archivo__adjunto-nombre">{{ archivo.nombre }}</span>
+                @if (archivo.tamano != null) {
+                  <span>{{ textoTamano(archivo.tamano) }}</span>
+                }
+              </span>
+            </button>
+            @if (!soloLectura) {
+              <button
+                type="button"
+                class="carga-archivo__quitar"
+                [attr.aria-label]="'Eliminar ' + archivo.nombre"
+                [disabled]="cargando()"
+                (click)="quitarExistente(archivo)"
+              >
+                <i class="bi bi-trash" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
+        }
+        @for (archivo of adjuntosLocales(); track $index) {
+          <div class="carga-archivo__adjunto" tabindex="0">
+            <div class="carga-archivo__adjunto-cuerpo">
+              <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+              <div class="carga-archivo__adjunto-texto">
+                <span class="carga-archivo__adjunto-nombre">{{ archivo.name }}</span>
+                <span>{{ textoTamano(archivo.size) }}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="carga-archivo__quitar"
+              [attr.aria-label]="'Quitar ' + archivo.name"
+              [disabled]="cargando()"
+              (click)="quitar(archivo)"
+            >
+              <i class="bi bi-trash" aria-hidden="true"></i>
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>

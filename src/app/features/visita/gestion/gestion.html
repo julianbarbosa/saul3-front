@@ -224,7 +224,7 @@
 
 <ng-template #menuCategorias>
   <nav class="gestion-sidebar" aria-label="Categorías del formulario">
-    <p class="gestion-sidebar__title">Categorías</p>
+    <p>Categorías</p>
     <ul class="gestion-sidebar__list">
       <li>
         <button
@@ -348,23 +348,20 @@
       <!-- Archivos Adjuntos, como en SAUL (no aplica a las visitas anexo de LIOEP). -->
       @if (idVisita !== null && muestraAdjuntos()) {
         <section class="gestion-revision" aria-labelledby="gestion-adjuntos-titulo">
-          <h2 id="gestion-adjuntos-titulo" class="gestion-revision__titulo">Archivos Adjuntos</h2>
+          <h2 id="gestion-adjuntos-titulo" >Archivos Adjuntos</h2>
           <app-adjuntos-visita [idVisita]="idVisita" [bloqueado]="modoObservacion" />
         </section>
       }
 
       <!-- Barra de acciones al final del formulario, como «Revisión de la Visita» en SAUL. -->
-      <section class="gestion-revision" aria-labelledby="gestion-revision-titulo">
-        <h2 id="gestion-revision-titulo" class="gestion-revision__titulo">Revisión de la Visita</h2>
-        <div class="gestion-revision__acciones">
-          <app-button
-            [label]="generandoInforme() ? 'Generando PDF…' : 'Generar PDF'"
-            [relleno]="true"
-            [disabled]="generandoInforme()"
-            (clicked)="generarInforme()"
-          />
-        </div>
-      </section>
+      <app-acciones-visita
+        [estado]="visitaDetalle()?.estado ?? null"
+        [idVisitador]="visitaDetalle()?.idVisitador ?? null"
+        [generandoInforme]="generandoInforme()"
+        [modoObservacion]="modoObservacion"
+        (generarPdf)="generarInforme()"
+        (cambiarRadicado)="cambiarRadicado()"
+      />
     </div>
   </div>
 }

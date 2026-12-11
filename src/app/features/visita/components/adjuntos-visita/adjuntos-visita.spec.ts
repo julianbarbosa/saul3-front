@@ -40,47 +40,48 @@ describe('AdjuntosVisita', () => {
     const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="file"]');
     Object.defineProperty(input, 'files', { value: [archivo] });
     input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
   }
 
-  it('lista los adjuntos como en SAUL: «Adjunto {id} - {nombre}»', async () => {
+  it('lista cada adjunto en una tarjeta con descarga y papelera', async () => {
     await crear();
+    const raiz: HTMLElement = fixture.nativeElement;
 
     expect(servicio.listarAdjuntos).toHaveBeenCalledWith(45);
-    expect(fixture.nativeElement.textContent).toContain('Adjunto 542 - frente.jpg');
-    expect(fixture.nativeElement.textContent).toContain('Descargar');
-    expect(fixture.nativeElement.textContent).toContain('Eliminar');
+    expect(raiz.querySelectorAll('.carga-archivo__adjunto-nombre').length).toBe(1);
+    expect(raiz.textContent).toContain('frente.jpg');
+    expect(raiz.querySelector('[aria-label="Descargar frente.jpg"]')).not.toBeNull();
+    expect(raiz.querySelector('[aria-label="Eliminar frente.jpg"]')).not.toBeNull();
+    expect(raiz.textContent).not.toContain('Adjunto 542');
   });
 
-  it('sube el archivo elegido y vuelve a consultar la lista', async () => {
+  it('sube el archivo al pulsar Cargar archivo y vuelve a consultar la lista', async () => {
     await crear();
     const archivo = new File(['%PDF'], 'acta.pdf', { type: 'application/pdf' });
 
     seleccionar(archivo);
+    expect(servicio.subirAdjunto).not.toHaveBeenCalled();
+
+    const cargar = Array.from(fixture.nativeElement.querySelectorAll('button')).find((boton) =>
+      (boton as HTMLButtonElement).textContent?.includes('Cargar archivo'),
+    ) as HTMLButtonElement;
+    cargar.click();
+    await fixture.whenStable();
 
     expect(servicio.subirAdjunto).toHaveBeenCalledWith(45, archivo);
     expect(servicio.listarAdjuntos).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.querySelectorAll('.carga-archivo__adjunto').length).toBe(1);
+    expect(fixture.nativeElement.textContent).not.toContain('acta.pdf');
   });
 
-  it('no sube un formato no permitido y muestra el mensaje en el modal', async () => {
+  it('no sube un formato no permitido y lo indica en la carga de archivo', async () => {
     await crear();
 
     seleccionar(new File(['x'], 'notas.docx'));
     fixture.detectChanges();
 
     expect(servicio.subirAdjunto).not.toHaveBeenCalled();
-    const modal: HTMLElement = fixture.nativeElement.querySelector('app-modal-mensaje .modal-text-govco');
-    expect(modal.textContent).toContain('Solo se permiten archivos PDF, JPG, JPEG o PNG.');
-  });
-
-  it('el botón «Seleccionar archivo» abre el selector oculto', async () => {
-    await crear();
-    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="file"]');
-    const abrir = vi.spyOn(input, 'click');
-
-    const botones: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('app-button button'));
-    botones.find((boton) => boton.textContent?.includes('Seleccionar archivo'))?.click();
-
-    expect(abrir).toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Formato de archivo no permitido.');
   });
 
   it('pide confirmación antes de eliminar', async () => {
@@ -97,8 +98,8 @@ describe('AdjuntosVisita', () => {
     await crear(true);
 
     expect(fixture.nativeElement.querySelector('input[type="file"]')).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('Eliminar');
-    expect(fixture.nativeElement.textContent).toContain('Descargar');
+    expect(fixture.nativeElement.querySelector('.carga-archivo__quitar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Descargar frente.jpg"]')).not.toBeNull();
   });
 });
 

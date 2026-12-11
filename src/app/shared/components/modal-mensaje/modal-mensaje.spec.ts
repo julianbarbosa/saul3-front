@@ -38,13 +38,46 @@ describe('ModalMensajeComponent', () => {
     );
   });
 
+  it('usa el icono de contorno de cada alerta y no muestra cierre', () => {
+    const casos = [
+      ['advertencia', 'bi-exclamation-circle', 'warning-govco'],
+      ['error', 'bi-x-circle', 'error-govco'],
+      ['exito', 'bi-check-circle', 'success-govco'],
+      ['info', 'bi-info-circle', 'confirmation-govco'],
+    ] as const;
+
+    for (const [variante, icono, titulo] of casos) {
+      fixture.componentRef.setInput('visible', true);
+      fixture.componentRef.setInput('variante', variante);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector(`.${icono}`)).not.toBeNull();
+      expect(fixture.nativeElement.querySelector(`.${titulo}`)).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.modal-cerrar')).toBeNull();
+    }
+  });
+
+  it('en contenido muestra cierre y subtítulo, sin icono', () => {
+    fixture.componentRef.setInput('visible', true);
+    fixture.componentRef.setInput('variante', 'contenido');
+    fixture.componentRef.setInput('subtitulo', 'Subtítulo');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.modal-icon')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.modal-cerrar')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Subtítulo');
+    expect(fixture.nativeElement.textContent).toContain('Título de la alerta');
+  });
+
   it('emite cerrar al pulsar Aceptar', async () => {
     const spy = vi.fn();
     fixture.componentInstance.cerrar.subscribe(spy);
     fixture.componentRef.setInput('visible', true);
     fixture.detectChanges();
 
-    const boton = fixture.nativeElement.querySelector('.btn-modal-govco:not(.btn-contorno)') as HTMLButtonElement;
+    const boton = Array.from(fixture.nativeElement.querySelectorAll('button')).find((elemento) =>
+      (elemento as HTMLButtonElement).textContent?.includes('Aceptar'),
+    ) as HTMLButtonElement;
     boton.click();
     expect(spy).toHaveBeenCalled();
   });
