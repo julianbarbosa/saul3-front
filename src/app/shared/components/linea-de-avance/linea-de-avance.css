@@ -5,7 +5,7 @@
 :host {
   display: block;
   container-type: inline-size;
-  container-name: stepper-vertical;
+  container-name: linea-de-avance;
 }
 
 .pasos {
@@ -138,7 +138,7 @@
 }
 
 /* Celular: la tarjeta usa casi todo el ancho; la línea sigue a la izquierda. */
-@container stepper-vertical (max-width: 575.98px) {
+@container linea-de-avance (max-width: 575.98px) {
   .pasos {
     --paso-circulo: 2rem;
   }

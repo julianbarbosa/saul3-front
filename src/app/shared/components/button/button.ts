@@ -12,7 +12,7 @@ export class Button {
   @Input() disabled = false;
   /** Guía de estilos: por defecto el botón va con borde y se rellena al pasar el mouse. */
   @Input() relleno = false;
-  @Input() variante: 'primario' | 'exito' | 'peligro' = 'primario';
+  @Input() variante: 'primario' | 'exito' | 'advertencia' | 'peligro' = 'primario';
   /** «Middle button»: ocupa todo el ancho disponible. */
   @Input() bloque = false;
   @Input() icono: string | null = null;

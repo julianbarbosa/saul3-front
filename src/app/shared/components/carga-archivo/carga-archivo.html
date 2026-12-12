@@ -18,7 +18,7 @@
             [attr.accept]="accept"
             [attr.data-error]="error()"
             [attr.aria-invalid]="error()"
-            [attr.aria-describedby]="error() ? id + '-error' : id + '-ayuda'"
+            [attr.aria-describedby]="errorVisibleEnLinea() ? id + '-error' : id + '-ayuda'"
             (change)="alElegir($event)"
           />
           <label class="carga-archivo__caja" [for]="id">
@@ -58,7 +58,7 @@
 
   @if (muestraDetalle()) {
     <div class="carga-archivo__detalle">
-      @if (error()) {
+      @if (errorVisibleEnLinea()) {
         <span class="carga-archivo__alerta" role="alert" [id]="id + '-error'">{{ mensaje() }}</span>
       }
       <div class="carga-archivo__lista">

@@ -265,7 +265,7 @@
         <section class="gestion-pasos" aria-labelledby="gestion-pasos-titulo">
           <h2 id="gestion-pasos-titulo" class="gestion-pasos__titulo">Categorías</h2>
           <!-- El id de cada paso es «gestion-categoria-{id}», el mismo de idSeccionCategoria (scroll). -->
-          <app-stepper-vertical
+          <app-linea-de-avance
             prefijoId="gestion-categoria"
             [pasos]="pasos()"
             [pasoActual]="pasoActual()"
@@ -274,16 +274,27 @@
             (continuar)="continuarPaso($event)"
           >
             <ng-template let-paso>
-              @if (categoriaDePaso(paso); as categoria) {
-                <ng-container
-                  [ngTemplateOutlet]="camposCategoria"
-                  [ngTemplateOutletContext]="{ categoria: categoria, layout: 'normal' }"
-                />
-              } @else {
-                <ng-container [ngTemplateOutlet]="contenidoMapa" />
+              @switch (tipoDePaso(paso)) {
+                @case ('mapa') {
+                  <ng-container [ngTemplateOutlet]="contenidoMapa" />
+                }
+                @case ('adjuntos') {
+                  <ng-container [ngTemplateOutlet]="contenidoAdjuntos" />
+                }
+                @case ('observaciones') {
+                  <ng-container [ngTemplateOutlet]="contenidoObservaciones" />
+                }
+                @default {
+                  @if (categoriaDePaso(paso); as categoria) {
+                    <ng-container
+                      [ngTemplateOutlet]="camposCategoria"
+                      [ngTemplateOutletContext]="{ categoria: categoria, layout: 'normal' }"
+                    />
+                  }
+                }
               }
             </ng-template>
-          </app-stepper-vertical>
+          </app-linea-de-avance>
         </section>
       }
 
@@ -345,13 +356,43 @@
         </section>
       }
 
-      <!-- Archivos Adjuntos, como en SAUL (no aplica a las visitas anexo de LIOEP). -->
-      @if (idVisita !== null && muestraAdjuntos()) {
-        <section class="gestion-revision" aria-labelledby="gestion-adjuntos-titulo">
-          <h2 id="gestion-adjuntos-titulo" >Archivos Adjuntos</h2>
-          <app-adjuntos-visita [idVisita]="idVisita" [bloqueado]="modoObservacion" />
-        </section>
+      <!-- En Normal, Archivos Adjuntos y Observaciones son los últimos pasos de la línea de avance.
+           En Acordeón y Horizontal se muestran como secciones debajo del formulario. -->
+      @if (visualizacion !== 'normal') {
+        @if (muestraAdjuntos()) {
+          <section class="gestion-revision" aria-labelledby="gestion-adjuntos-titulo">
+            <h2 id="gestion-adjuntos-titulo" class="gestion-revision__titulo">Archivos Adjuntos</h2>
+            <ng-container [ngTemplateOutlet]="contenidoAdjuntos" />
+          </section>
+        }
+        @if (visitaDetalle()) {
+          <section class="gestion-revision" aria-labelledby="gestion-observaciones-titulo">
+            <h2 id="gestion-observaciones-titulo" class="gestion-revision__titulo">Observaciones</h2>
+            <ng-container [ngTemplateOutlet]="contenidoObservaciones" />
+          </section>
+        }
       }
+
+      <!-- Archivos Adjuntos, como en SAUL (no aplica a las visitas anexo de LIOEP). -->
+      <ng-template #contenidoAdjuntos>
+        @if (idVisita !== null) {
+          <app-adjuntos-visita [idVisita]="idVisita" [bloqueado]="modoObservacion" />
+        }
+      </ng-template>
+
+      <!-- Comentarios internos y respuesta a solicitante, como en SAUL. La respuesta
+           sigue la misma regla de los adjuntos: no aplica a las visitas anexo de LIOEP. -->
+      <ng-template #contenidoObservaciones>
+        @if (idVisita !== null && visitaDetalle(); as visita) {
+          <app-respuesta-visita
+            [idVisita]="idVisita"
+            [respuestaGuardada]="visita.respuesta ?? null"
+            [muestraRespuesta]="muestraAdjuntos()"
+            [bloqueado]="modoObservacion || visita.estado?.codigo === 'emitido'"
+            [(comentarioInterno)]="comentarioInterno"
+          />
+        }
+      </ng-template>
 
       <!-- Barra de acciones al final del formulario, como «Revisión de la Visita» en SAUL. -->
       <app-acciones-visita

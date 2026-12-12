@@ -74,6 +74,8 @@ describe('Gestion', () => {
   let fixture: ComponentFixture<Gestion>;
 
   beforeEach(async () => {
+    // jsdom no implementa scrollIntoView; la pantalla lo usa al abrir un paso o enfocar un campo.
+    Element.prototype.scrollIntoView = vi.fn();
     visitaApi.enviados = [];
     visitaApi.duplicadas = [];
     visitaApi.consultasDuplicadas = [];
@@ -122,9 +124,11 @@ describe('Gestion', () => {
         'Mapa',
         'Datos generales',
         'Licencia',
+        'Archivos Adjuntos',
+        'Observaciones',
       ]);
       const raiz: HTMLElement = fixture.nativeElement;
-      expect(raiz.querySelectorAll('.paso')).toHaveLength(3);
+      expect(raiz.querySelectorAll('.paso')).toHaveLength(5);
       expect(raiz.querySelector('.gestion-sidebar')).toBeNull();
       const abiertos = [...raiz.querySelectorAll<HTMLElement>('.paso__cuerpo')].filter(
         (cuerpo) => !cuerpo.hidden,
@@ -158,20 +162,48 @@ describe('Gestion', () => {
       ]);
     });
 
-    it('usa el stepper compartido con los id de sección de cada categoría', () => {
+    it('usa la línea de avance compartida con los id de sección de cada categoría', () => {
       const raiz: HTMLElement = fixture.nativeElement;
-      expect(raiz.querySelector('app-stepper-vertical')).not.toBeNull();
+      expect(raiz.querySelector('app-linea-de-avance')).not.toBeNull();
       expect(raiz.querySelector(`#${component.idSeccionCategoria(11)}.paso`)).not.toBeNull();
       // El paso del Mapa pinta el mapa; los de categoría, sus campos.
       expect(component.categoriaDePaso(component.pasos()[0])).toBeNull();
       expect(component.categoriaDePaso(component.pasos()[1])?.id).toBe(11);
     });
 
-    it('el último paso no tiene Continuar', () => {
-      component.abrirPaso(2);
+    it('el último paso (Observaciones) no tiene Continuar', () => {
+      const ultimoIndice = component.pasos().length - 1;
+      component.abrirPaso(ultimoIndice);
       fixture.detectChanges();
-      const ultimo = (fixture.nativeElement as HTMLElement).querySelectorAll('.paso')[2];
+      const pasos = (fixture.nativeElement as HTMLElement).querySelectorAll('.paso');
+      const ultimo = pasos[ultimoIndice];
+      expect(ultimo.querySelector('app-respuesta-visita')).not.toBeNull();
       expect(ultimo.querySelector('.paso__acciones')).toBeNull();
+    });
+
+    it('Archivos Adjuntos y Observaciones son pasos de la línea de avance', () => {
+      const raiz: HTMLElement = fixture.nativeElement;
+      const adjuntos = raiz.querySelector(`#${component.idSeccionCategoria(component.pasoAdjuntosId)}`);
+      const observaciones = raiz.querySelector(
+        `#${component.idSeccionCategoria(component.pasoObservacionesId)}`,
+      );
+      expect(adjuntos?.querySelector('app-adjuntos-visita')).not.toBeNull();
+      expect(observaciones?.querySelector('app-respuesta-visita')).not.toBeNull();
+      // Ya no se repiten como secciones aparte debajo del formulario.
+      expect(raiz.querySelector('.gestion-revision app-adjuntos-visita')).toBeNull();
+      expect(raiz.querySelector('.gestion-revision app-respuesta-visita')).toBeNull();
+    });
+
+    it('sin Archivos Adjuntos en una visita anexo de LIOEP, Observaciones sigue como paso', () => {
+      component.visitaDetalle.update((visita) =>
+        visita ? { ...visita, tipoVisita: { codigo: 'control_lioep_anexo' } } : visita,
+      );
+      expect(component.pasos().map((paso) => paso.tipo)).toEqual([
+        'mapa',
+        'categoria',
+        'categoria',
+        'observaciones',
+      ]);
     });
   });
 
@@ -1246,8 +1278,11 @@ describe('Gestion', () => {
   });
 });
 
+/** Ids de los campos de la fila, en orden. Se excluye el «Tomar foto» de las imágenes (`-camara`). */
 function idsEnOrden(fila: Element): string[] {
-  return [...fila.querySelectorAll('[id^="campo-"]')].map((elemento) => elemento.id);
+  return [...fila.querySelectorAll('[id^="campo-"]:not([id$="-camara"])')].map(
+    (elemento) => elemento.id,
+  );
 }
 
 function columna(fila: Element, id: string): HTMLElement {

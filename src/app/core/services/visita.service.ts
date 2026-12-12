@@ -133,6 +133,18 @@ export class VisitaService {
   }
 
   /**
+   * PUT `/visita/{idVisita}/respuesta-solicitante`: «Respuesta a solicitante».
+   * Se guarda al salir del cuadro (autoguardado), por eso no muestra el overlay.
+   */
+  guardarRespuestaSolicitante(idVisita: number, respuesta: string): Observable<VisitaAccionRespuesta> {
+    return this.http.put<VisitaAccionRespuesta>(
+      `${this.baseUrl}/visita/${idVisita}/respuesta-solicitante`,
+      { respuesta },
+      { headers: SIN_OVERLAY },
+    );
+  }
+
+  /**
    * GET `/visita/informe/{idVisita}`: PDF del formulario de la visita (plantilla Word en saul3).
    * Llega como Blob; si saul3 responde error, el cuerpo también es Blob con `{ success, msg }`.
    */

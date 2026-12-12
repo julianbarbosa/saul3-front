@@ -10,6 +10,8 @@
   [alCargar]="subir"
   [alAbrir]="abrir"
   [alQuitarExistente]="pedirQuitar"
+  [errorEnLinea]="false"
+  (errorArchivo)="mensajeError.set($event)"
 />
 
 <!-- Confirmar antes de eliminar. -->
@@ -24,7 +26,7 @@
   (accionSecundaria)="eliminar()"
 />
 
-<!-- Errores al consultar, subir, descargar o eliminar. -->
+<!-- Errores al elegir (peso, formato, cantidad), consultar, subir, descargar o eliminar. -->
 <app-modal-mensaje
   [visible]="mensajeError() !== ''"
   titulo="No fue posible completar la operación"

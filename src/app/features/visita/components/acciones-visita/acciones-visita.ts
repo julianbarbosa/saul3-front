@@ -63,6 +63,21 @@ export class AccionesVisita {
     return 'Acciones de la Visita';
   });
 
+  /** Estados en los que se permiten las acciones administrativas (radicado y anulaciones). */
+  readonly estadosAdministrativos: readonly string[] = [
+    'preaprobada',
+    'pendienteverificar',
+    'devuelto',
+    'pendientevisita',
+  ];
+
+  /** Hay al menos una acción administrativa para mostrar (recuadro «Acciones de la visita»). */
+  readonly tieneAccionesAdministrativas = computed(() =>
+    ['visita_editar_radicado', 'visita_anular_asignacion', 'visita_anular_visita'].some((permiso) =>
+      this.puedeActuar(permiso, this.estadosAdministrativos),
+    ),
+  );
+
   /** El visitador asignado a la visita coincide con el usuario autenticado. */
   esUsuarioVisitador(): boolean {
     const usuarioId = this.permisos.userId();

@@ -47,14 +47,15 @@ import { Textarea } from '../../../shared/components/textarea/textarea';
 import {
   calcularEstadoPaso,
   EstadoPaso,
-  PasoStepper,
-  StepperVertical,
-} from '../../../shared/components/stepper-vertical/stepper-vertical';
+  PasoLineaAvance,
+  LineaDeAvance,
+} from '../../../shared/components/linea-de-avance/linea-de-avance';
 import { SharedModule } from '../../../shared/shared-module';
 import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-calendario';
 import { AccionesVisita } from '../components/acciones-visita/acciones-visita';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
+import { RespuestaVisita } from '../components/respuesta-visita/respuesta-visita';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
 import { calcularArea, formatearArea } from './calculadora-dimensiones';
 import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
@@ -102,9 +103,16 @@ interface CeldaRegistro {
   salto: boolean;
 }
 
-/** Paso del modo Normal (KIT UI SAUL3, pág. 12): el Mapa y luego cada categoría. */
-export interface PasoFormulario extends PasoStepper {
+/** Qué pinta cada paso de la línea de avance. */
+export type TipoPaso = 'mapa' | 'categoria' | 'adjuntos' | 'observaciones';
+
+/**
+ * Paso del modo Normal (KIT UI SAUL3, pág. 12): el Mapa, cada categoría y al final
+ * Archivos Adjuntos y Observaciones.
+ */
+export interface PasoFormulario extends PasoLineaAvance {
   id: number;
+  tipo: TipoPaso;
   categoria: VisitaCategoria | null;
 }
 
@@ -128,8 +136,9 @@ interface BloqueCampos {
     InputText,
     MapComponent,
     ModalMensajeComponent,
+    RespuestaVisita,
     Select,
-    StepperVertical,
+    LineaDeAvance,
     Textarea,
     VisitasDuplicadas,
   ],
@@ -140,6 +149,9 @@ export class Gestion implements OnInit, OnDestroy {
   /** Id reservado para la categoría fija «Mapa» (no viene del API). */
   readonly categoriaMapaId = 0;
   readonly categoriaMapaNombre = 'Mapa';
+  /** Ids reservados de los pasos fijos del final (negativos: no chocan con las categorías). */
+  readonly pasoAdjuntosId = -1;
+  readonly pasoObservacionesId = -2;
 
   /** Estructura del formulario con sus valores (GET /visita/generar/{id}). */
   readonly dataForm = signal<VisitaCategoria[]>([]);
@@ -241,15 +253,38 @@ export class Gestion implements OnInit, OnDestroy {
   /** Categorías en las que ya se pidió validar: sus obligatorios vacíos se muestran en rojo. */
   readonly categoriasValidadas = signal<ReadonlySet<number>>(new Set());
 
-  /** Pasos del modo Normal: el Mapa primero y luego las categorías en su orden. */
-  readonly pasos = computed<PasoFormulario[]>(() => [
-    { id: this.categoriaMapaId, nombre: this.categoriaMapaNombre, categoria: null },
-    ...this.dataForm().map((categoria) => ({
-      id: categoria.id,
-      nombre: categoria.nombre,
-      categoria,
-    })),
-  ]);
+  /**
+   * Pasos del modo Normal: el Mapa, las categorías en su orden y al final
+   * Archivos Adjuntos (no aplica a las visitas anexo de LIOEP) y Observaciones.
+   */
+  readonly pasos = computed<PasoFormulario[]>(() => {
+    const pasos: PasoFormulario[] = [
+      { id: this.categoriaMapaId, nombre: this.categoriaMapaNombre, tipo: 'mapa', categoria: null },
+      ...this.dataForm().map((categoria) => ({
+        id: categoria.id,
+        nombre: categoria.nombre,
+        tipo: 'categoria' as const,
+        categoria,
+      })),
+    ];
+    if (this.muestraAdjuntos()) {
+      pasos.push({
+        id: this.pasoAdjuntosId,
+        nombre: 'Archivos Adjuntos',
+        tipo: 'adjuntos',
+        categoria: null,
+      });
+    }
+    if (this.visitaDetalle() !== null) {
+      pasos.push({
+        id: this.pasoObservacionesId,
+        nombre: 'Observaciones',
+        tipo: 'observaciones',
+        categoria: null,
+      });
+    }
+    return pasos;
+  });
   /** Paso abierto (índice en `pasos`). Solo uno a la vez, como en el KIT. */
   readonly pasoActual = signal(0);
   /**
@@ -301,6 +336,11 @@ export class Gestion implements OnInit, OnDestroy {
    * Se activa con `/visita/gestionar?accion=observar`.
    */
   modoObservacion = false;
+  /**
+   * «Comentarios internos del proceso». En SAUL viajan con el cambio de estado
+   * (Devolver / Pasar a firma / Firmar) y quedan en el historial; no se guardan solos.
+   */
+  readonly comentarioInterno = signal('');
 
   /** Error de la calculadora por id del campo «Dimensiones». */
   readonly erroresDimension = signal<ReadonlyMap<number, string>>(new Map());
@@ -525,9 +565,14 @@ export class Gestion implements OnInit, OnDestroy {
     return calcularEstadoPaso(indice, this.pasoActual(), this.pasosHechos());
   }
 
-  /** Categoría del paso que pinta el stepper; `null` para el paso del Mapa. */
-  categoriaDePaso(paso: PasoStepper): VisitaCategoria | null {
+  /** Categoría del paso que pinta la línea de avance; `null` en los pasos que no son categoría. */
+  categoriaDePaso(paso: PasoLineaAvance): VisitaCategoria | null {
     return this.pasos().find((item) => item.id === paso.id)?.categoria ?? null;
+  }
+
+  /** Qué pinta el paso: el mapa, una categoría, los adjuntos o las observaciones. */
+  tipoDePaso(paso: PasoLineaAvance): TipoPaso {
+    return this.pasos().find((item) => item.id === paso.id)?.tipo ?? 'categoria';
   }
 
   /** Abre un paso (cualquiera, en cualquier orden) y lo lleva a la vista. */

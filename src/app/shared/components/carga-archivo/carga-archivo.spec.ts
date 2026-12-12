@@ -48,6 +48,21 @@ describe('CargaArchivo', () => {
     expect(raiz().querySelector('.bi-file-earmark')).toBeNull();
   });
 
+  it('con errorEnLinea=false avisa el error por errorArchivo y no lo pinta en el campo', async () => {
+    fixture.componentRef.setInput('errorEnLinea', false);
+    fixture.detectChanges();
+    const errores: string[] = [];
+    component.errorArchivo.subscribe((texto) => errores.push(texto));
+
+    elegir([new File(['x'.repeat(2048)], 'grande.pdf', { type: 'application/pdf' })]);
+
+    expect(errores).toHaveLength(1);
+    expect(errores[0]).toContain('tamaño');
+    expect(raiz().querySelector('.carga-archivo__alerta')).toBeNull();
+    expect(input().getAttribute('aria-invalid')).toBe('true');
+    expect(input().getAttribute('aria-describedby')).toBe('anexo-ayuda');
+  });
+
   it('acepta un pdf dentro del peso y lo adjunta al cargar', async () => {
     fixture.detectChanges();
     const cambios: File[][] = [];
