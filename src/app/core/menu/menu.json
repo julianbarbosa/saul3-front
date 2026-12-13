@@ -10,13 +10,20 @@
         "icon": "clipboard-check",
         "path": "comparendo",
         "loadChildren": "@modules/comparendo/comparendo.module#ComparendoModule",
-        "permissions": ["actualizarcomparendo_controlpolicivo"],
+        "permissions": ["actualizarcomparendo_controlpolicivo", "objecion_listar"],
         "children": [
           {
             "id": "sincronizar-rnmc",
             "label": "Sincronizar RNMC",
             "path": "sincronizar",
-            "loadComponent": "@modules/comparendo/pages/registrar/registrar-comparendo.component#RegistrarComparendoComponent"
+            "loadComponent": "@modules/comparendo/pages/registrar/registrar-comparendo.component#RegistrarComparendoComponent",
+            "permissions": ["actualizarcomparendo_controlpolicivo"]
+          },
+          {
+            "id": "bandeja-objeciones",
+            "label": "Bandeja de Objeciones",
+            "path": "objeciones/bandeja",
+            "permissions": ["objecion_listar"]
           }
         ]
       },
