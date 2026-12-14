@@ -20,9 +20,9 @@ import {
   DireccionSeleccionada,
   OpcionCatalogo,
   VerificacionIaDireccion,
-} from '../../../../core/interfaces/nomenclatura.interface';
-import { NomenclaturaService } from '../../../../core/services/nomenclatura.service';
-import { ValidacionCampo } from '../../validacion-campo';
+} from '../../../core/interfaces/nomenclatura.interface';
+import { NomenclaturaService } from '../../../core/services/nomenclatura.service';
+import { ValidacionCampo } from '../validacion-campo';
 
 type CampoTexto = Exclude<keyof ComponentesDireccion, 'bisVia' | 'bisCruce'>;
 type CampoBis = 'bisVia' | 'bisCruce';
@@ -47,7 +47,7 @@ type PasoDireccion = 'inicio' | 'resultado' | 'formulario';
   selector: 'app-input-direccion',
   imports: [],
   templateUrl: './input-direccion.html',
-  styleUrls: ['../../campo-formulario.css', './input-direccion.css'],
+  styleUrls: ['../campo-formulario.css', './input-direccion.css'],
 })
 export class InputDireccion extends ValidacionCampo {
   private readonly nomenclatura = inject(NomenclaturaService);
