@@ -59,6 +59,8 @@ import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-cale
 import {
   AccionesVisita,
   PERMISO_VISITA_FIRMAR,
+  PERMISO_VISITA_GESTIONAR,
+  PERMISO_VISITA_REVISAR,
 } from '../components/acciones-visita/acciones-visita';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
@@ -1496,6 +1498,134 @@ export class Gestion implements OnInit, OnDestroy {
     this.edicion.set(null);
   }
 
+  /* ---------- Eliminar la imagen guardada de un campo ---------- */
+
+  /** Campo cuya imagen se pidió eliminar; mientras no sea null se muestra la confirmación. */
+  readonly imagenPorEliminar = signal<VisitaCampo | null>(null);
+  /** Código del campo cuya imagen se está eliminando en saul3. */
+  readonly eliminandoImagen = signal<string | null>(null);
+
+  /**
+   * Reglas de los botones de estado (AccionesVisita) para «Eliminar imagen»:
+   * - Pendiente por visita o Devuelto: permiso visita_gestionar y ser el visitador asignado.
+   * - Pendiente por verificar: permiso visita_revisar.
+   * - Otro estado (en firma, emitida…): nadie.
+   * Solo muestra u oculta el botón; saul3 valida lo mismo en DELETE /visita/{id}/imagen/{codigo}.
+   */
+  readonly puedeEliminarImagenes = computed(() => {
+    const visita = this.visitaDetalle();
+    const estado = (visita?.estado?.codigo ?? '').trim().toLowerCase();
+    if (estado === 'pendientevisita' || estado === 'devuelto') {
+      const usuario = this.permisos.userId();
+      return (
+        this.permisos.tiene(PERMISO_VISITA_GESTIONAR) &&
+        usuario != null &&
+        usuario === (visita?.idVisitador ?? null)
+      );
+    }
+    if (estado === 'pendienteverificar') {
+      return this.permisos.tiene(PERMISO_VISITA_REVISAR);
+    }
+    return false;
+  });
+
+  /** Pide confirmación. Mismas reglas que el botón: campo editable, con imagen y con turno. */
+  pedirEliminarImagen(campo: VisitaCampo): void {
+    if (
+      this.soloLectura(campo) ||
+      this.referenciaGuardada(campo) === null ||
+      !this.puedeEliminarImagenes()
+    ) {
+      return;
+    }
+    this.imagenPorEliminar.set(campo);
+  }
+
+  mensajeEliminarImagen(): string {
+    const campo = this.imagenPorEliminar();
+    if (!campo) {
+      return '';
+    }
+    const aviso = this.esRequerido(campo)
+      ? ' El campo es obligatorio: deberá cargar otra imagen antes de continuar.'
+      : '';
+    return `¿Desea eliminar la imagen de «${this.labelCampo(campo)}»?${aviso}`;
+  }
+
+  cancelarEliminarImagen(): void {
+    this.imagenPorEliminar.set(null);
+  }
+
+  /**
+   * Vacía el campo en saul3 (DELETE /visita/{id}/imagen/{codigo}). saul3 valida permiso,
+   * estado y visitador, que sea un campo de imagen del formulario y que tenga imagen guardada.
+   * El archivo y su registro en visitaxdocumento se conservan, igual que con la imagen editada.
+   */
+  eliminarImagen(): void {
+    const campo = this.imagenPorEliminar();
+    this.imagenPorEliminar.set(null);
+    const idVisita = this.idVisita;
+    if (
+      !campo ||
+      idVisita === null ||
+      this.soloLectura(campo) ||
+      !this.puedeEliminarImagenes() ||
+      this.eliminandoImagen() !== null
+    ) {
+      return;
+    }
+    const nombre = this.referenciaGuardada(campo);
+    if (nombre === null) {
+      return;
+    }
+
+    // Una respuesta de un guardado anterior de este campo ya no debe pisar el resultado.
+    const version = (this.versionCampo.get(campo.codigo) ?? 0) + 1;
+    this.versionCampo.set(campo.codigo, version);
+    this.eliminandoImagen.set(campo.codigo);
+    this.mensajeError.set('');
+
+    this.visitaService.eliminarImagen(idVisita, campo.codigo).subscribe({
+      next: (respuesta) => {
+        this.eliminandoImagen.set(null);
+        if (this.versionCampo.get(campo.codigo) !== version || this.idVisita !== idVisita) {
+          return;
+        }
+        if (respuesta?.success !== true) {
+          this.mensajeError.set(respuesta?.msg || 'No se pudo eliminar la imagen.');
+          return;
+        }
+        campo.valor = null;
+        this.liberarSeleccion(campo.codigo);
+        this.imagenesNoDisponibles.delete(campo.codigo);
+        this.olvidarImagenGuardada(nombre);
+        // Zoneless: el valor del campo no es signal.
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.eliminandoImagen.set(null);
+        if (this.versionCampo.get(campo.codigo) !== version) {
+          return;
+        }
+        const cuerpo = (error as { error?: { msg?: string; message?: string } })?.error;
+        this.mensajeError.set(cuerpo?.msg || cuerpo?.message || 'No se pudo eliminar la imagen.');
+      },
+    });
+  }
+
+  /** Libera la URL blob: de una imagen guardada que ya no se muestra. */
+  private olvidarImagenGuardada(nombre: string): void {
+    const url = this.imagenesGuardadas().get(nombre);
+    if (url?.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+    this.imagenesGuardadas.update((mapa) => {
+      const copia = new Map(mapa);
+      copia.delete(nombre);
+      return copia;
+    });
+  }
+
   /** Valida la imagen, la deja como pendiente (vista previa) y la guarda en saul3. */
   private async procesarArchivo(campo: VisitaCampo, archivo: File): Promise<void> {
     if (this.soloLectura(campo) || this.idVisita === null) {
@@ -1728,6 +1858,9 @@ export class Gestion implements OnInit, OnDestroy {
             this.imagenesNoDisponibles.delete(campo.codigo);
             this.liberarSeleccion(campo.codigo);
           }
+          // Zoneless: el valor del campo y el Map de pendientes no son signals; sin esto la vista
+          // queda con el nombre anterior y Angular lanza NG0100 (ExpressionChangedAfterItHasBeenChecked).
+          this.cdr.markForCheck();
         }
       },
       error: () => {

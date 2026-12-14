@@ -12,6 +12,7 @@ import {
   VisitaDuplicada,
 } from '../../../core/interfaces/visita.interface';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
+import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { Gestion, ID_VISITA_GESTION_SESION } from './gestion';
 
@@ -92,6 +93,19 @@ const visitaApi = {
   urlDocumento: (nombre: string) => `http://saul.local/upload/documentos/${nombre}`,
   descargarDocumento: () => of(new Blob(['img'], { type: 'image/png' })),
   listarAdjuntos: () => of([]),
+  imagenesEliminadas: [] as { idVisita: number; codigo: string }[],
+  /** Mensaje con el que saul3 rechaza «Eliminar imagen»; '' = la acepta. */
+  rechazaEliminarImagen: '',
+  eliminarImagen: (idVisita: number, codigo: string) => {
+    if (visitaApi.rechazaEliminarImagen) {
+      return throwError(() => ({
+        status: 422,
+        error: { success: false, msg: visitaApi.rechazaEliminarImagen },
+      }));
+    }
+    visitaApi.imagenesEliminadas.push({ idVisita, codigo });
+    return of({ success: true, msg: 'Imagen eliminada.' });
+  },
 };
 
 describe('Gestion', () => {
@@ -105,6 +119,8 @@ describe('Gestion', () => {
     visitaApi.duplicadas = [];
     visitaApi.consultasDuplicadas = [];
     visitaApi.imagenes = 0;
+    visitaApi.imagenesEliminadas = [];
+    visitaApi.rechazaEliminarImagen = '';
     visitaApi.llamadas = [];
     visitaApi.fallaDetalle = false;
     visitaApi.fallaFormulario = false;
@@ -919,6 +935,105 @@ describe('Gestion', () => {
 
     expect(component.archivoPendiente(campo.codigo)).toBeNull();
     expect(campo.valor).toBe('fachada-guardada.png');
+  });
+
+  describe('eliminar la imagen guardada (reglas de los botones de estado)', () => {
+    const campoConImagen = (soloLectura = false): VisitaCampo => ({
+      id: 31,
+      codigo: 'v13_imagen_registro1',
+      nombre: 'Imagen registro1',
+      tipo: 'imagen',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura,
+      valor: 'foto-guardada.png',
+    });
+
+    /** Usuario 7 con los permisos dados y la visita en el estado dado (visitador 7 u otro). */
+    const preparar = (estado: string, permisos: string[], idVisitador = 7): void => {
+      TestBed.inject(PermisosService)['aplicarRespuesta']({ success: true, id: 7, permisos });
+      component.visitaDetalle.set({
+        idVisita: 9,
+        idVisitador,
+        estado: { codigo: estado, nombre: estado },
+      } as VisitaDetalle);
+      component.idVisita = 9;
+    };
+
+    it('el visitador asignado, en Pendiente por visita, confirma y saul3 vacía el campo', () => {
+      preparar('pendientevisita', ['visita_gestionar']);
+      const campo = campoConImagen();
+
+      component.pedirEliminarImagen(campo);
+      expect(component.imagenPorEliminar()).toBe(campo);
+      expect(visitaApi.imagenesEliminadas).toEqual([]);
+
+      component.eliminarImagen();
+
+      expect(visitaApi.imagenesEliminadas).toEqual([{ idVisita: 9, codigo: 'v13_imagen_registro1' }]);
+      expect(campo.valor).toBeNull();
+      expect(component.imagenPorEliminar()).toBeNull();
+      expect(component.eliminandoImagen()).toBeNull();
+    });
+
+    it('el revisor puede en Pendiente por verificar', () => {
+      preparar('pendienteverificar', ['visita_revisar'], 99);
+
+      expect(component.puedeEliminarImagenes()).toBe(true);
+    });
+
+    it('nadie puede en firma ni con la visita emitida; tampoco otro usuario en gestión', () => {
+      preparar('preaprobada', ['visita_gestionar', 'visita_revisar', 'visita_firmar']);
+      expect(component.puedeEliminarImagenes()).toBe(false);
+
+      preparar('emitido', ['visita_gestionar', 'visita_revisar', 'visita_firmar']);
+      expect(component.puedeEliminarImagenes()).toBe(false);
+
+      preparar('devuelto', ['visita_gestionar'], 99);
+      expect(component.puedeEliminarImagenes()).toBe(false);
+
+      const campo = campoConImagen();
+      component.pedirEliminarImagen(campo);
+      expect(component.imagenPorEliminar()).toBeNull();
+    });
+
+    it('cancelar no envía nada', () => {
+      preparar('pendientevisita', ['visita_gestionar']);
+      const campo = campoConImagen();
+
+      component.pedirEliminarImagen(campo);
+      component.cancelarEliminarImagen();
+      component.eliminarImagen();
+
+      expect(visitaApi.imagenesEliminadas).toEqual([]);
+      expect(campo.valor).toBe('foto-guardada.png');
+    });
+
+    it('no ofrece eliminar en un campo de solo lectura ni sin imagen guardada', () => {
+      preparar('pendientevisita', ['visita_gestionar']);
+
+      component.pedirEliminarImagen(campoConImagen(true));
+      expect(component.imagenPorEliminar()).toBeNull();
+
+      component.pedirEliminarImagen({ ...campoConImagen(), valor: null });
+      expect(component.imagenPorEliminar()).toBeNull();
+    });
+
+    it('si saul3 rechaza, conserva la imagen y muestra su mensaje', () => {
+      preparar('pendientevisita', ['visita_gestionar']);
+      const campo = campoConImagen();
+      visitaApi.rechazaEliminarImagen = 'No se pueden eliminar imágenes de la visita en su estado actual.';
+
+      component.pedirEliminarImagen(campo);
+      component.eliminarImagen();
+
+      expect(campo.valor).toBe('foto-guardada.png');
+      expect(component.mensajeError()).toBe(
+        'No se pueden eliminar imágenes de la visita en su estado actual.',
+      );
+    });
   });
 
   it('agrupa cada imagen con su descripción opcional, sin mirar el código', () => {

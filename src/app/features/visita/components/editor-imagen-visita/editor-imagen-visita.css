@@ -74,6 +74,12 @@
   color: var(--ssj-blanco, #fff);
 }
 
+/* Herramienta de dibujo activa (trazo libre o lazo). */
+.editor-imagen-visita__herramienta--activa {
+  background: var(--editor-color);
+  color: var(--ssj-blanco, #fff);
+}
+
 .editor-imagen-visita__herramienta:disabled {
   --editor-color: var(--ssj-gris-borde, #737373);
   cursor: not-allowed;
@@ -142,6 +148,41 @@
   box-shadow:
     0 0 0 2px var(--ssj-blanco, #fff),
     0 0 0 4px var(--ssj-azul, #0943b5);
+}
+
+/* Ayuda de la herramienta activa: queda justo encima del lienzo. */
+.editor-imagen-visita__ayuda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--ssj-azul, #0943b5);
+  border-radius: 6px;
+  background: var(--ssj-gris-fondo, #f6f8f9);
+  color: var(--ssj-gris-texto, #4b4b4b);
+  font-size: 0.875rem;
+}
+
+.editor-imagen-visita__ayuda-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* En pantallas táctiles los botones crecen al tamaño mínimo recomendado para el dedo (44 px). */
+@media (pointer: coarse) {
+  .editor-imagen-visita__herramienta {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 1.125rem;
+  }
+
+  .editor-imagen-visita__color {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
 }
 
 /* Lienzo: centrado y sin scroll horizontal. */
