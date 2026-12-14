@@ -130,6 +130,16 @@ export class VisitaService {
   }
 
   /** DELETE `/visita/{idVisita}/adjuntos/{idVisitaXDocumento}`. */
+  /**
+   * DELETE `/visita/{idVisita}/imagen/{codigo}`: «Eliminar imagen» de un campo del formulario.
+   * saul3 valida permiso, estado de la visita y visitador asignado (mismas reglas de los botones).
+   */
+  eliminarImagen(idVisita: number, codigo: string): Observable<VisitaAccionRespuesta> {
+    return this.http.delete<VisitaAccionRespuesta>(
+      `${this.baseUrl}/visita/${idVisita}/imagen/${encodeURIComponent(codigo)}`,
+    );
+  }
+
   eliminarAdjunto(idVisita: number, idVisitaXDocumento: number): Observable<VisitaAccionRespuesta> {
     return this.http.delete<VisitaAccionRespuesta>(
       `${this.baseUrl}/visita/${idVisita}/adjuntos/${idVisitaXDocumento}`,

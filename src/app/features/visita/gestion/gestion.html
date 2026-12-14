@@ -79,6 +79,9 @@
       [bloqueado]="modoObservacion"
       [imagenEdicion]="imagenEdicion(campo.codigo)"
       [preparandoEdicion]="preparandoEdicion() === campo.codigo"
+      [tieneGuardada]="referenciaGuardada(campo) !== null"
+      [permitirEliminar]="puedeEliminarImagenes()"
+      [eliminando]="eliminandoImagen() === campo.codigo"
       (archivoChange)="onArchivoSeleccionado(campo, $event)"
       (blurred)="saveItem(campo)"
       (quitar)="limpiarSeleccion(campo)"
@@ -86,6 +89,7 @@
       (editar)="editarImagen(campo)"
       (edicionGuardada)="onImagenEditada(campo, $event)"
       (edicionCancelada)="cerrarEditor()"
+      (eliminar)="pedirEliminarImagen(campo)"
     />
   } @else if (esFecha(campo)) {
     <app-calendario
@@ -434,6 +438,18 @@
   [mensaje]="mensajeExito()"
   variante="exito"
   (cerrar)="mensajeExito.set('')"
+/>
+
+<!-- Confirmar antes de eliminar la imagen guardada de un campo. -->
+<app-modal-mensaje
+  [visible]="imagenPorEliminar() !== null"
+  titulo="Eliminar imagen"
+  [mensaje]="mensajeEliminarImagen()"
+  variante="advertencia"
+  etiquetaBoton="Cancelar"
+  etiquetaBotonSecundario="Eliminar"
+  (cerrar)="cancelarEliminarImagen()"
+  (accionSecundaria)="eliminarImagen()"
 />
 
 <!-- Errores de la gestión: cargar la visita, guardar campos e imágenes, generar el PDF. -->
