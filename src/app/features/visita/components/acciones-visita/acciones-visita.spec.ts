@@ -30,7 +30,8 @@ describe('AccionesVisita', () => {
   }
 
   function textosBotones(fixture: ComponentFixture<AccionesVisita>): string[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('button')).map((b: unknown) =>
+    // Solo los app-button: el selector de «Estado final de visita» también pinta un <button>.
+    return Array.from(fixture.nativeElement.querySelectorAll('app-button button')).map((b: unknown) =>
       ((b as HTMLButtonElement).textContent ?? '').trim(),
     );
   }
@@ -167,5 +168,101 @@ describe('AccionesVisita', () => {
     const btn = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
     btn.click();
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  function botonPorTexto(fixture: ComponentFixture<AccionesVisita>, texto: string): HTMLButtonElement {
+    return Array.from(
+      fixture.nativeElement.querySelectorAll('app-button button') as NodeListOf<HTMLButtonElement>,
+    ).find((b) => (b.textContent ?? '').trim() === texto) as HTMLButtonElement;
+  }
+
+  it('muestra «Estado final de visita» solo a quien firma', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_FIRMAR, PERMISO_VISITA_REVISAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendienteverificar' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-select')).toBeNull();
+
+    fixture.componentRef.setInput('estado', { codigo: 'preaprobada' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-select')).not.toBeNull();
+  });
+
+  it('no emite firmar sin estado final; con estado final emite su id', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_FIRMAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'preaprobada' });
+    fixture.componentRef.setInput('estadosFinales', [{ id: 7, nombre: 'Con infracción' }]);
+    const spy = vi.fn();
+    fixture.componentInstance.firmar.subscribe(spy);
+    fixture.detectChanges();
+
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.validarEstadoFinal()).toBe(true);
+
+    fixture.componentInstance.idEstadoFinal.set('7');
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).toHaveBeenCalledWith({ idEstadoFinal: 7, fechaNuevaVisita: null });
+  });
+
+  it('la fecha de la nueva visita solo aparece al marcar la casilla y es obligatoria', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_FIRMAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'preaprobada' });
+    const spy = vi.fn();
+    fixture.componentInstance.firmar.subscribe(spy);
+    fixture.detectChanges();
+    const raiz: HTMLElement = fixture.nativeElement;
+    expect(raiz.querySelector('app-calendario')).toBeNull();
+
+    const casilla = raiz.querySelector('#requiere-nueva-visita') as HTMLInputElement;
+    casilla.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-calendario')).not.toBeNull();
+
+    fixture.componentInstance.idEstadoFinal.set('7');
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.errorFechaNuevaVisita()).toBe(
+      'La fecha de la nueva visita es obligatoria.',
+    );
+
+    fixture.componentInstance.cambiarFechaNuevaVisita('01/01/2020');
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.errorFechaNuevaVisita()).toBe(
+      'La fecha no puede ser anterior a hoy.',
+    );
+
+    fixture.componentInstance.cambiarFechaNuevaVisita('31/12/2099');
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).toHaveBeenCalledWith({ idEstadoFinal: 7, fechaNuevaVisita: '2099-12-31' });
+  });
+
+  it('al desmarcar la casilla se borra la fecha', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_FIRMAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'preaprobada' });
+    fixture.detectChanges();
+    const casilla = fixture.nativeElement.querySelector('#requiere-nueva-visita') as HTMLInputElement;
+
+    casilla.click();
+    fixture.componentInstance.cambiarFechaNuevaVisita('31/12/2099');
+    casilla.click();
+
+    expect(fixture.componentInstance.requiereNuevaVisita()).toBe(false);
+    expect(fixture.componentInstance.fechaNuevaVisita()).toBe('');
+  });
+
+  it('emite enviarRevision, devolver y pasarFirma', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_REVISAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendienteverificar' });
+    const devolver = vi.fn();
+    const pasarFirma = vi.fn();
+    fixture.componentInstance.devolver.subscribe(devolver);
+    fixture.componentInstance.pasarFirma.subscribe(pasarFirma);
+    fixture.detectChanges();
+
+    botonPorTexto(fixture, 'Devolver').click();
+    botonPorTexto(fixture, 'Pasar a firma').click();
+    expect(devolver).toHaveBeenCalledTimes(1);
+    expect(pasarFirma).toHaveBeenCalledTimes(1);
   });
 });

@@ -7,12 +7,16 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { normalizarNombreCampo } from '../../../core/constants/visita-campos-obligatorios';
 import {
+  AccionEstadoVisita,
   BloquePresentacion,
+  DatosFirmaVisita,
+  EstadoFinalVisita,
   VisitaCampo,
   VisitaCategoria,
   UbicacionVisita,
@@ -24,12 +28,16 @@ import {
 import { DireccionSeleccionada } from '../../../core/interfaces/nomenclatura.interface';
 import { Barrio, CatastroService } from '../../../core/services/catastro.service';
 import { FormatoTextoService } from '../../../core/services/formato-texto.service';
+import { PermisosService } from '../../../core/services/permisos.service';
 import { ValidadorImagenService } from '../../../core/services/validador-imagen.service';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.service';
 import { Button } from '../../../shared/components/button/button';
 import { Calendario } from '../../../shared/components/calendario/calendario';
-import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
+import {
+  ModalMensajeComponent,
+  ModalMensajeVariante,
+} from '../../../shared/components/modal-mensaje/modal-mensaje';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
 import { InputDireccion } from '../../../shared/components/composites/input-direccion/input-direccion';
@@ -48,7 +56,10 @@ import {
 } from '../../../shared/components/linea-de-avance/linea-de-avance';
 import { SharedModule } from '../../../shared/shared-module';
 import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-calendario';
-import { AccionesVisita } from '../components/acciones-visita/acciones-visita';
+import {
+  AccionesVisita,
+  PERMISO_VISITA_FIRMAR,
+} from '../components/acciones-visita/acciones-visita';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { RespuestaVisita } from '../components/respuesta-visita/respuesta-visita';
@@ -64,6 +75,51 @@ const UBICACION_POR_DEFECTO: UbicacionVisita = { latitud: 3.4516, longitud: -76.
 
 /** Id de la visita en gestión: no va en la URL; solo en `history.state` y sesión del tab. */
 export const ID_VISITA_GESTION_SESION = 'ssj-visita-gestion-id';
+
+/**
+ * Confirmación antes de cada botón de estado (SAUL: «¿Confirma que finalizó el proceso?»),
+ * con el modal de mensajes de saul3 (app-modal-mensaje).
+ */
+interface ConfirmacionCambioEstado {
+  titulo: string;
+  mensaje: string;
+  /** Texto del botón que ejecuta la acción. */
+  boton: string;
+  variante: ModalMensajeVariante;
+}
+
+const CONFIRMACION_CAMBIO_ESTADO: Readonly<Record<AccionEstadoVisita, ConfirmacionCambioEstado>> = {
+  'enviar-revision': {
+    titulo: 'Enviar a revisión',
+    mensaje: '¿Confirma que desea enviar la visita a revisión?',
+    boton: 'Enviar a revisión',
+    variante: 'confirmacion',
+  },
+  'pasar-firma': {
+    titulo: 'Pasar a firma',
+    mensaje: '¿Confirma que desea pasar la visita a firma?',
+    boton: 'Pasar a firma',
+    variante: 'confirmacion',
+  },
+  devolver: {
+    titulo: 'Devolver visita',
+    mensaje: '¿Confirma que desea devolver la visita al visitador?',
+    boton: 'Devolver',
+    variante: 'advertencia',
+  },
+  firmar: {
+    titulo: 'Firmar visita',
+    mensaje: '¿Confirma que desea firmar la visita? Una vez firmada no se puede modificar.',
+    boton: 'Firmar',
+    variante: 'advertencia',
+  },
+};
+
+/** Cambio de estado que espera la confirmación del usuario. */
+interface CambioEstadoPendiente {
+  accion: AccionEstadoVisita;
+  firma: DatosFirmaVisita | null;
+}
 
 /**
  * Nombres (normalizados con `normalizarNombreCampo`) de los campos ligados al barrio.
@@ -303,6 +359,7 @@ export class Gestion implements OnInit, OnDestroy {
   private readonly catastroService = inject(CatastroService);
   private readonly validadorImagen = inject(ValidadorImagenService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly permisos = inject(PermisosService);
 
   /** Barrios de catastro para el campo «Barrio o Urbanización». */
   readonly barrios = signal<Barrio[]>([]);
@@ -327,6 +384,24 @@ export class Gestion implements OnInit, OnDestroy {
    * (Devolver / Pasar a firma / Firmar) y quedan en el historial; no se guardan solos.
    */
   readonly comentarioInterno = signal('');
+  /** true mientras saul3 cambia el estado (bloquea los botones para evitar dobles clics). */
+  readonly cambiandoEstado = signal(false);
+  /** Botón de estado pulsado que espera «Confirmar» en el modal; null = modal cerrado. */
+  readonly cambioEstadoPorConfirmar = signal<CambioEstadoPendiente | null>(null);
+  /** Textos del modal de confirmación del cambio de estado pendiente. */
+  readonly confirmacionCambioEstado = computed<ConfirmacionCambioEstado | null>(() => {
+    const pendiente = this.cambioEstadoPorConfirmar();
+    if (pendiente === null) {
+      return null;
+    }
+    const base = CONFIRMACION_CAMBIO_ESTADO[pendiente.accion];
+    const fecha = pendiente.accion === 'firmar' ? (pendiente.firma?.fechaNuevaVisita ?? null) : null;
+    return fecha
+      ? { ...base, mensaje: `${base.mensaje} Se creará una nueva visita para el ${isoACalendario(fecha)}.` }
+      : base;
+  });
+  /** Opciones de «Estado final de visita»; solo se consultan si el usuario puede firmar. */
+  readonly estadosFinales = signal<EstadoFinalVisita[]>([]);
 
   /** Error de la calculadora por id del campo «Dimensiones». */
   readonly erroresDimension = signal<ReadonlyMap<number, string>>(new Map());
@@ -468,6 +543,7 @@ export class Gestion implements OnInit, OnDestroy {
       // Si mientras tanto se abrió otra visita, esta respuesta ya no aplica.
       if (this.idVisita === idVisita) {
         this.visitaDetalle.set(visita);
+        this.cargarEstadosFinales(visita);
       }
     } catch (error) {
       console.error('No se pudo consultar la visita', error);
@@ -478,6 +554,77 @@ export class Gestion implements OnInit, OnDestroy {
         );
       }
     }
+  }
+
+  /**
+   * Botones de estado (Enviar a revisión, Pasar a firma, Devolver, Firmar): abre el modal
+   * de confirmación. El cambio se hace en `confirmarCambioEstado`.
+   */
+  cambiarEstado(accion: AccionEstadoVisita, firma: DatosFirmaVisita | null = null): void {
+    if (this.idVisita === null || this.modoObservacion || this.cambiandoEstado()) {
+      return;
+    }
+    this.cambioEstadoPorConfirmar.set({ accion, firma });
+  }
+
+  cancelarCambioEstado(): void {
+    this.cambioEstadoPorConfirmar.set(null);
+  }
+
+  /**
+   * Ejecuta el cambio confirmado. saul3 valida el estado, el usuario, el permiso y el
+   * barrio/comuna; aquí solo se muestra el resultado. Al terminar se vuelve a consultar
+   * la visita para pintar el estado nuevo.
+   */
+  async confirmarCambioEstado(): Promise<void> {
+    const pendiente = this.cambioEstadoPorConfirmar();
+    const idVisita = this.idVisita;
+    this.cambioEstadoPorConfirmar.set(null);
+    if (pendiente === null || idVisita === null || this.cambiandoEstado()) {
+      return;
+    }
+    const { accion, firma } = pendiente;
+
+    this.cambiandoEstado.set(true);
+    this.mensajeError.set('');
+    try {
+      const respuesta = await firstValueFrom(
+        this.visitaService.cambiarEstado(idVisita, accion, this.comentarioInterno().trim(), firma),
+      );
+      if (!respuesta?.success) {
+        this.mensajeError.set(
+          respuesta?.msg || respuesta?.message || 'No fue posible cambiar el estado de la visita.',
+        );
+        return;
+      }
+      this.comentarioInterno.set('');
+      this.mensajeExito.set(respuesta.msg || respuesta.message || 'El estado de la visita se actualizó.');
+      await this.consultarVisita(idVisita);
+    } catch (error) {
+      console.error('No se pudo cambiar el estado de la visita', error);
+      this.mensajeError.set(mensajeErrorCambioEstado(error));
+    } finally {
+      this.cambiandoEstado.set(false);
+    }
+  }
+
+  /** La lista de estados finales solo hace falta cuando el usuario puede firmar esta visita. */
+  private cargarEstadosFinales(visita: VisitaDetalle): void {
+    const codigo = (visita.estado?.codigo ?? '').trim().toLowerCase();
+    if (
+      codigo !== 'preaprobada' ||
+      !this.permisos.tiene(PERMISO_VISITA_FIRMAR) ||
+      this.estadosFinales().length > 0
+    ) {
+      return;
+    }
+    this.visitaService.listarEstadosFinales().subscribe({
+      next: (opciones) => this.estadosFinales.set(opciones),
+      error: (error: unknown) => {
+        console.error('No se pudo consultar el estado final de visita', error);
+        this.mensajeError.set('No se pudo cargar la lista «Estado final de visita». Recargue la página.');
+      },
+    });
   }
 
   /** Cambiar el número de radicado de la visita. Pendiente por implementar. */
@@ -1615,6 +1762,20 @@ export class Gestion implements OnInit, OnDestroy {
 }
 
 /** Mensaje de saul3 (`{ msg }`) que llega dentro del Blob de error, o uno genérico. */
+/** Mensaje de saul3 (`msg`, o `message` en los errores de validación) o uno genérico. */
+function mensajeErrorCambioEstado(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    const cuerpo = error.error as { msg?: string; message?: string } | null;
+    if (cuerpo?.msg || cuerpo?.message) {
+      return (cuerpo.msg || cuerpo.message) as string;
+    }
+    if (error.status === 403) {
+      return 'No tiene permiso para esta acción.';
+    }
+  }
+  return 'No fue posible cambiar el estado de la visita. Intente de nuevo.';
+}
+
 async function mensajeErrorInforme(error: unknown): Promise<string> {
   const generico = 'No fue posible generar el PDF de la visita. Intente nuevamente.';
   const cuerpo = (error as { error?: unknown })?.error;

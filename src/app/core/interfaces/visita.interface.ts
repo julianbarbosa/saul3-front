@@ -205,6 +205,29 @@ export interface VisitaAccionRespuesta {
   msg?: string;
 }
 
+/** Botones de estado de la gestión: cada uno es una ruta POST `/visita/{idVisita}/{accion}` de saul3. */
+export type AccionEstadoVisita = 'enviar-revision' | 'pasar-firma' | 'devolver' | 'firmar';
+
+/** Respuesta de un cambio de estado: además del mensaje, el estado en que quedó la visita. */
+export interface VisitaCambioEstadoRespuesta extends VisitaAccionRespuesta {
+  data?: { estado: { codigo: string; nombre: string } };
+}
+
+/**
+ * Datos que pide «Firmar»: el estado final y, si se marcó «¿Requiere una nueva visita?»,
+ * la fecha (aaaa-mm-dd) en que se programa. `null` = no requiere nueva visita.
+ */
+export interface DatosFirmaVisita {
+  idEstadoFinal: number;
+  fechaNuevaVisita: string | null;
+}
+
+/** Opción de «Estado final de visita» (GET `/visita/estados-finales`, registros de `dominio`). */
+export interface EstadoFinalVisita {
+  id: number;
+  nombre: string;
+}
+
 /** GET `/visita/{idVisita}/adjuntos`: un archivo de la sección «Archivos Adjuntos». */
 export interface AdjuntoVisita {
   idVisitaXDocumento: number;
