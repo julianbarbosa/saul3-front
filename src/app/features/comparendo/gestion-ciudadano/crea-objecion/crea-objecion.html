@@ -1,10 +1,20 @@
 <div class="container py-4">
-
+    <!-- Validando disponibilidad -->
+    <div *ngIf="cargando" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Validando...</span>
+        </div>
+        <p class="text-muted mt-3">
+            Estamos verificando si puede radicar su objeción.
+        </p>
+    </div>
     <!-- ───── PANTALLA 2: ÉXITO ───── -->
     <ng-container *ngIf="objecionExitosa">
         <div class="d-flex justify-content-center">
-            <div class="card border-0 shadow-sm" style="border-radius: 20px; overflow: hidden; max-width: 640px; width: 100%;">
-                <div class="card-header bg-white border-0 py-4 px-4 text-center" style="border-bottom: 1px solid #e8edf5; background: linear-gradient(145deg, #f0f7ff, #ffffff) !important;">
+            <div class="card border-0 shadow-sm"
+                style="border-radius: 20px; overflow: hidden; max-width: 640px; width: 100%;">
+                <div class="card-header bg-white border-0 py-4 px-4 text-center"
+                    style="border-bottom: 1px solid #e8edf5; background: linear-gradient(145deg, #f0f7ff, #ffffff) !important;">
                     <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
                         style="width: 80px; height: 80px; background: linear-gradient(135deg, #28a745, #20c997);">
                         <i class="bi bi-check-lg text-white" style="font-size: 2.5rem;" aria-hidden="true"></i>
@@ -14,13 +24,18 @@
                 </div>
                 <div class="card-body p-4">
                     <div class="rounded-3 p-4" style="background-color: #f8faff;">
-                        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2" style="border-color: #e0e7f0;">
-                            <span class="text-secondary">N° de Objeción:</span>
-                            <strong class="text-primary">{{ idObjecionCreada }}</strong>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2" style="border-color: #e0e7f0;">
-                            <span class="text-secondary">Comparendo:</span>
-                            <strong>{{ idComparendo }}</strong>
+                  
+                        <!-- Número de radicado Orfeo -->
+                        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2"
+                            style="border-color: #e0e7f0;">
+                            <span class="text-secondary">
+                                <i class="bi bi-file-earmark-check me-1"></i>
+                                Radicado Orfeo:
+                            </span>
+
+                            <strong class="text-success text-end">
+                                {{ numeroRadicado || 'Pendiente de asignación' }}
+                            </strong>
                         </div>
                         <div class="d-flex justify-content-between align-items-center">
                             <span class="text-secondary">Fecha de radicación:</span>
@@ -30,7 +45,8 @@
                     <div *ngIf="maxDias" class="d-flex align-items-start gap-2 p-3 mt-3 rounded-3"
                         style="background-color: #fff8e1; border-left: 4px solid #ffc107;">
                         <i class="bi bi-clock mt-1" style="color: #b95f00;" aria-hidden="true"></i>
-                        <p class="mb-0 small">La autoridad tiene <strong>{{ maxDias }} días hábiles</strong> para responder.</p>
+                        <p class="mb-0 small">La autoridad tiene <strong>{{ maxDias }} días hábiles</strong> para
+                            responder.</p>
                     </div>
                 </div>
                 <div class="card-footer bg-white border-0 py-3 px-4 d-flex justify-content-between gap-3">
@@ -85,13 +101,16 @@
             </div>
             <h1 class="fw-bold" style="font-size: 1.8rem; color: #1a2b4a;">Solicitud de Objeción</h1>
             <p class="lead text-muted" style="font-size: 1rem;">
-                Ejercicio del derecho de defensa ante el comparendo <strong>{{ idComparendo }}</strong>.
+                Ejercicio del derecho de defensa ante el expediente
+                <strong>{{ expediente }}</strong>.
             </p>
             <div class="d-flex flex-wrap gap-2 mt-3">
-                <span class="badge bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center gap-1 py-2 px-3">
+                <span
+                    class="badge bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center gap-1 py-2 px-3">
                     <i class="bi bi-hammer me-1" aria-hidden="true"></i> Base legal: Ley 1801/2016
                 </span>
-                <span class="badge bg-warning bg-opacity-10 text-warning d-inline-flex align-items-center gap-1 py-2 px-3">
+                <span
+                    class="badge bg-warning bg-opacity-10 text-warning d-inline-flex align-items-center gap-1 py-2 px-3">
                     <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> Renuncia a descuentos
                 </span>
             </div>
@@ -113,10 +132,12 @@
                             <div class="d-flex align-items-center gap-3">
                                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle"
                                     style="width: 44px; height: 44px; background: linear-gradient(135deg, #e8f0fe, #c2d4fb);">
-                                    <i class="bi bi-journal-bookmark-fill text-primary" style="font-size: 1.1rem;" aria-hidden="true"></i>
+                                    <i class="bi bi-journal-bookmark-fill text-primary" style="font-size: 1.1rem;"
+                                        aria-hidden="true"></i>
                                 </div>
                                 <div>
-                                    <h5 class="fw-bold mb-0" style="font-size: 1.25rem; color: #1a2b4a;">Formulario de objeción</h5>
+                                    <h5 class="fw-bold mb-0" style="font-size: 1.25rem; color: #1a2b4a;">Formulario de
+                                        objeción</h5>
                                     <p class="text-muted mb-0 small">Diligencie todos los campos obligatorios (*)</p>
                                 </div>
                             </div>
@@ -133,17 +154,21 @@
                         <!-- Advertencia legal -->
                         <div class="d-flex align-items-start gap-3 p-3 mb-4 rounded-3"
                             style="background-color: #fffbe6; border-left: 4px solid #ffc107;">
-                            <i class="bi bi-hammer mt-1" style="font-size: 1.1rem; color: #b95f00;" aria-hidden="true"></i>
+                            <i class="bi bi-hammer mt-1" style="font-size: 1.1rem; color: #b95f00;"
+                                aria-hidden="true"></i>
                             <div>
-                                <strong class="d-block mb-1 small" style="color: #7d4e00;">Advertencia de Trámite Legal</strong>
+                                <strong class="d-block mb-1 small" style="color: #7d4e00;">Advertencia de Trámite
+                                    Legal</strong>
                                 <p class="mb-0 small" style="color: #7d4e00;">Al radicar la objeción,
                                     <strong>renuncia al descuento de pronto pago (50%)</strong>.
-                                    Si el fallo es desfavorable, pagará el 100% más intereses.</p>
+                                    Si el fallo es desfavorable, pagará el 100% más intereses.
+                                </p>
                             </div>
                         </div>
 
                         <!-- Error de envío -->
-                        <div *ngIf="errorEnvio" class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert">
+                        <div *ngIf="errorEnvio" class="alert alert-danger d-flex align-items-center gap-2 mb-3"
+                            role="alert">
                             <i class="bi bi-exclamation-circle-fill flex-shrink-0" aria-hidden="true"></i>
                             <span>{{ mensajeErrorEnvio || 'No se pudo registrar la objeción.' }}</span>
                         </div>
@@ -163,9 +188,8 @@
                                     <label class="form-label fw-bold small text-secondary" for="phoneGov">
                                         Teléfono <span class="text-danger">*</span>
                                     </label>
-                                    <input type="tel" id="phoneGov" class="form-control"
-                                        placeholder="Ej: 3001234567" maxlength="10" inputmode="numeric"
-                                        formControlName="phoneGov"
+                                    <input type="tel" id="phoneGov" class="form-control" placeholder="Ej: 3001234567"
+                                        maxlength="10" inputmode="numeric" formControlName="phoneGov"
                                         [class.is-invalid]="form.get('phoneGov')?.invalid && form.get('phoneGov')?.touched"
                                         style="padding: 0.75rem 1rem; border-radius: 0.75rem;">
                                     <div class="invalid-feedback"
@@ -223,7 +247,8 @@
                             <!-- Adjuntar archivos -->
                             <div class="mb-4">
                                 <label class="form-label fw-bold small text-secondary">
-                                    Adjuntar pruebas <span class="text-muted fw-normal">(máx. 5 archivos, 5 MB c/u)</span>
+                                    Adjuntar pruebas <span class="text-muted fw-normal">(máx. 5 archivos, 5 MB
+                                        c/u)</span>
                                 </label>
                                 <div class="border rounded-3 p-4 text-center"
                                     style="border-color: #cbd5e1 !important; border-style: dashed !important; cursor: pointer;"
@@ -259,7 +284,8 @@
                                     [class.is-invalid]="form.get('termsGov')?.invalid && form.get('termsGov')?.touched">
                                 <label class="form-check-label small" for="termsGov">
                                     Acepto los <a href="#" class="text-decoration-none fw-semibold"
-                                        style="color: #0a58ca;">términos y condiciones</a> y certifico que la información
+                                        style="color: #0a58ca;">términos y condiciones</a> y certifico que la
+                                    información
                                     es verídica bajo juramento.
                                 </label>
                                 <div class="invalid-feedback"
@@ -270,10 +296,16 @@
 
                             <!-- Botones -->
                             <div class="d-flex flex-column flex-md-row gap-3 pt-3 border-top">
-                                <button type="submit"
+                                <button type="submit" [disabled]="enviando || cargando || !puedeObjetar"
                                     class="btn btn-primary flex-fill d-flex align-items-center justify-content-center gap-2 fw-semibold"
                                     style="padding: 0.75rem; border-radius: 0.75rem;">
-                                    <i class="bi bi-send-fill" aria-hidden="true"></i> Guardar solicitud
+
+                                    <span *ngIf="enviando" class="spinner-border spinner-border-sm"
+                                        role="status"></span>
+
+                                    <i *ngIf="!enviando" class="bi bi-send-fill"></i>
+
+                                    {{ enviando ? 'Radicando solicitud...' : 'Guardar solicitud' }}
                                 </button>
                                 <button type="button" (click)="volver()"
                                     class="btn btn-outline-secondary flex-fill d-flex align-items-center justify-content-center gap-2 fw-semibold"

@@ -268,23 +268,18 @@
               <div class="alert alert-success" role="status">{{ mensajeGestion() }}</div>
             }
             <section
-              class="card detalle-objecion-bloque mb-3"
+              class="detalle-objecion-informacion mb-4"
               aria-labelledby="informacion-objecion-titulo"
             >
-              <div class="card-header detalle-objecion-bloque__encabezado">
+              <div class="detalle-objecion-informacion__encabezado mb-3">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                  <div class="d-flex align-items-center gap-2">
-                    <span class="detalle-objecion-bloque__icono" aria-hidden="true">
-                      <i class="bi bi-clipboard-data"></i>
-                    </span>
-                    <div>
-                      <h3 class="h6 mb-0" id="informacion-objecion-titulo">
-                        Información de la objeción
-                      </h3>
-                      <p class="text-muted small mb-0">
-                        Datos de la objeción y del comparendo asociado.
-                      </p>
-                    </div>
+                  <div>
+                    <h3 class="h6 mb-1" id="informacion-objecion-titulo">
+                      Información de la objeción
+                    </h3>
+                    <p class="text-muted small mb-0">
+                      Datos de la objeción y del comparendo asociado.
+                    </p>
                   </div>
                   <span class="badge rounded-pill text-bg-primary">
                     <i class="bi bi-circle-fill me-1" aria-hidden="true"></i>
@@ -292,7 +287,7 @@
                   </span>
                 </div>
               </div>
-              <div class="card-body">
+              <div>
                 <h4 class="h6 mb-3">Datos de la objeción</h4>
                 <dl class="row detalle-objecion-datos">
                   <dt class="col-sm-3">Fecha de radicación</dt>
@@ -360,12 +355,12 @@
             </section>
 
             <section
-              class="card detalle-objecion-bloque mb-3"
+              class="detalle-objecion-seccion detalle-objecion-seccion--archivos mb-0"
               aria-labelledby="archivos-objecion-titulo"
             >
-              <div class="card-header detalle-objecion-bloque__encabezado">
+              <div class="detalle-objecion-seccion__encabezado mb-3">
                 <div class="d-flex align-items-center gap-2">
-                  <span class="detalle-objecion-bloque__icono" aria-hidden="true">
+                  <span class="detalle-objecion-seccion__icono" aria-hidden="true">
                     <i class="bi bi-paperclip"></i>
                   </span>
                   <div>
@@ -374,12 +369,9 @@
                   </div>
                 </div>
               </div>
-              <div class="card-body">
+              <div>
                 @if (objecion.archivos.length === 0) {
-                  <div class="detalle-objecion-vacio">
-                    <i class="bi bi-file-earmark-text fs-4" aria-hidden="true"></i>
-                    <span>No hay archivos adjuntos.</span>
-                  </div>
+                  <p class="text-muted mb-0">No hay archivos adjuntos.</p>
                 } @else {
                   <p class="mb-0">{{ objecion.archivos.length }} archivo(s) adjunto(s).</p>
                 }
@@ -387,12 +379,12 @@
             </section>
 
             <section
-              class="card detalle-objecion-bloque"
+              class="detalle-objecion-seccion detalle-objecion-seccion--historial"
               aria-labelledby="historial-objecion-titulo"
             >
-              <div class="card-header detalle-objecion-bloque__encabezado">
+              <div class="detalle-objecion-seccion__encabezado mb-3">
                 <div class="d-flex align-items-center gap-2">
-                  <span class="detalle-objecion-bloque__icono" aria-hidden="true">
+                  <span class="detalle-objecion-seccion__icono" aria-hidden="true">
                     <i class="bi bi-clock-history"></i>
                   </span>
                   <div>
@@ -401,7 +393,7 @@
                   </div>
                 </div>
               </div>
-              <div class="card-body">
+              <div>
                 @if (objecion.historial_estados.length === 0) {
                   <p class="text-muted mb-0">No hay cambios de estado registrados.</p>
                 } @else {

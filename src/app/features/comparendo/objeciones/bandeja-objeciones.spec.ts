@@ -253,7 +253,7 @@ describe('BandejaObjeciones', () => {
       'button[aria-label="Ver detalle de la objeción"]',
     ) as HTMLButtonElement;
 
-    expect(encabezados.slice(0, 2)).toEqual(['Acciones', 'Comparendo']);
+    expect(encabezados.slice(0, 2)).toEqual(['Acciones', 'Radicado ORFEO']);
     botonVer.click();
     fixture.detectChanges();
 
@@ -278,11 +278,18 @@ describe('BandejaObjeciones', () => {
     fixture.detectChanges();
 
     const titulos = fixture.nativeElement.querySelectorAll(
-      '.detalle-objecion-bloque h3',
+      '#informacion-objecion-titulo, #archivos-objecion-titulo, #historial-objecion-titulo',
     ) as NodeListOf<HTMLElement>;
     const bloques = Array.from(titulos).map((titulo) => titulo.textContent?.trim());
 
     expect(bloques).toEqual(['Información de la objeción', 'Archivos', 'Historial']);
+    expect(fixture.nativeElement.querySelector('.detalle-objecion-informacion.card')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.detalle-objecion-seccion--archivos.card'),
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.detalle-objecion-seccion--historial.card'),
+    ).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('No hay archivos adjuntos.');
     expect(fixture.nativeElement.textContent).toContain('No hay cambios de estado registrados.');
   });
