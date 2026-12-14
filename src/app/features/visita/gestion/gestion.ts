@@ -29,7 +29,6 @@ import { DireccionSeleccionada } from '../../../core/interfaces/nomenclatura.int
 import { Barrio, CatastroService } from '../../../core/services/catastro.service';
 import { FormatoTextoService } from '../../../core/services/formato-texto.service';
 import { PermisosService } from '../../../core/services/permisos.service';
-import { ValidadorImagenService } from '../../../core/services/validador-imagen.service';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.service';
 import { Button } from '../../../shared/components/button/button';
@@ -66,6 +65,10 @@ import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { RespuestaVisita } from '../components/respuesta-visita/respuesta-visita';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
+import {
+  ImagenesVisitaService,
+  puedeEliminarImagenesVisita,
+} from '../services/imagenes-visita.service';
 import { calcularArea, formatearArea } from './calculadora-dimensiones';
 import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
@@ -198,6 +201,7 @@ interface BloqueCampos {
   ],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
+  providers: [ImagenesVisitaService],
 })
 export class Gestion implements OnInit, OnDestroy {
   /** Id reservado para la categoría fija «Mapa» (no viene del API). */
@@ -359,9 +363,10 @@ export class Gestion implements OnInit, OnDestroy {
   private readonly formatoTextoService = inject(FormatoTextoService);
   private readonly route = inject(ActivatedRoute);
   private readonly catastroService = inject(CatastroService);
-  private readonly validadorImagen = inject(ValidadorImagenService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly permisos = inject(PermisosService);
+  /** Fotos de los campos: pendientes, vistas previas, guardadas, editor y eliminar. */
+  readonly imagenes = inject(ImagenesVisitaService);
 
   /** Barrios de catastro para el campo «Barrio o Urbanización». */
   readonly barrios = signal<Barrio[]>([]);
@@ -415,10 +420,6 @@ export class Gestion implements OnInit, OnDestroy {
   );
 
   private readonly versionCampo = new Map<string, number>();
-  private readonly archivosPendientes = new Map<string, { file: File; vistaPrevia: string }>();
-  private readonly archivoEnviado = new Map<string, File>();
-  /** Última selección por campo: si llega otra mientras se valida, la anterior se descarta. */
-  private readonly seleccionEnCurso = new Map<string, number>();
   private readonly bloquesPorCampos = new WeakMap<VisitaCampo[], BloqueCampos[]>();
   private readonly sueltosPorCategoria = new WeakMap<VisitaCategoria, VisitaCampo[]>();
   private readonly bloquesPorCategoria = new WeakMap<VisitaCategoria, BloquePresentacion[]>();
@@ -428,11 +429,6 @@ export class Gestion implements OnInit, OnDestroy {
     VisitaCampo,
     { campo: VisitaCampo; etiqueta: string; ocultarEtiqueta: boolean }
   >();
-  private readonly imagenesNoDisponibles = new Set<string>();
-    /** Imágenes guardadas descargadas con token (nombre → URL blob:). */
-  private readonly imagenesGuardadas = signal(new Map<string, string | null>());
-  private readonly descargandoImagenes = new Set<string>();
-  private readonly extensionesImagen = ['png', 'jpeg', 'jpg'];
 
   get visualizacionSeleccionada(): string {
     return this.etiquetaPorModo[this.visualizacion];
@@ -484,9 +480,7 @@ export class Gestion implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     sessionStorage.removeItem(ID_VISITA_GESTION_SESION);
-    this.cerrarEditor();
-    this.liberarSelecciones();
-    this.liberarImagenesGuardadas();
+    this.imagenes.liberarTodo();
   }
 
   /** Id recibido al navegar (state) o al recargar (sessionStorage del mismo tab). */
@@ -505,10 +499,7 @@ export class Gestion implements OnInit, OnDestroy {
     this.pasoActual.set(0);
     this.pasosHechos.set(new Set());
     this.categoriasValidadas.set(new Set());
-    this.cerrarEditor();
-    this.liberarSelecciones();
-    this.liberarImagenesGuardadas();
-    this.imagenesNoDisponibles.clear();
+    this.imagenes.liberarTodo();
     this.idVisita = idVisita;
     this.visitaDetalle.set(null);
     this.mensajeError.set('');
@@ -796,9 +787,7 @@ export class Gestion implements OnInit, OnDestroy {
 
   private tieneValor(campo: VisitaCampo): boolean {
     if (this.esImagen(campo)) {
-      return (
-        this.archivoPendiente(campo.codigo) !== null || this.referenciaGuardada(campo) !== null
-      );
+      return this.imagenes.tieneImagen(campo);
     }
     const texto = this.valorCampo(campo).trim();
     return texto.length > 0 && texto !== 'null';
@@ -1345,89 +1334,7 @@ export class Gestion implements OnInit, OnDestroy {
     return this.encabezadosVisibles(tabla).length <= 4;
   }
 
-  nombreArchivo(campo: VisitaCampo): string {
-    return (
-      this.archivoPendiente(campo.codigo)?.name ||
-      this.referenciaGuardada(campo) ||
-      'Ningún archivo seleccionado'
-    );
-  }
-
-  archivoPendiente(codigo: string): File | null {
-    return this.archivosPendientes.get(codigo)?.file ?? null;
-  }
-
-  vistaPrevia(codigo: string): string | null {
-    return this.archivosPendientes.get(codigo)?.vistaPrevia ?? null;
-  }
-
-  referenciaGuardada(campo: VisitaCampo): string | null {
-    if (typeof campo.valor !== 'string') {
-      return null;
-    }
-    const nombre = campo.valor.trim();
-    return nombre && nombre !== 'null' ? nombre : null;
-  }
-
-  urlImagenGuardada(campo: VisitaCampo): string | null {
-    const nombre = this.referenciaGuardada(campo);
-    if (!nombre) {
-      return null;
-    }
-    const descargadas = this.imagenesGuardadas();
-    if (descargadas.has(nombre)) {
-      return descargadas.get(nombre) ?? null;
-    }
-    this.descargarImagenGuardada(campo.codigo, nombre);
-    return null;
-  }
-
-  private descargarImagenGuardada(codigo: string, nombre: string): void {
-    if (this.descargandoImagenes.has(nombre)) {
-      return;
-    }
-    const descarga = this.visitaService.descargarDocumento(nombre);
-    if (!descarga) {
-      return;
-    }
-    this.descargandoImagenes.add(nombre);
-    // Fuera del pintado actual para no escribir el signal en medio de él (NG0100).
-    queueMicrotask(() => descarga.subscribe({
-      next: (blob) => {
-        if (!this.descargandoImagenes.delete(nombre)) {
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, url));
-      },
-      error: () => {
-        if (!this.descargandoImagenes.delete(nombre)) {
-          return;
-        }
-        this.marcarImagenNoDisponible(codigo);
-        const ruta = this.visitaService.urlDocumento(nombre);
-        this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, ruta));
-      },
-    }));
-  }
-
-  private liberarImagenesGuardadas(): void {
-    for (const url of this.imagenesGuardadas().values()) {
-      if (url) {
-        URL.revokeObjectURL(url);
-      }
-    }
-    this.imagenesGuardadas.set(new Map());
-    this.descargandoImagenes.clear();
-  }
-
-  imagenNoDisponible(codigo: string): boolean {
-    return this.imagenesNoDisponibles.has(codigo);
-  }
-
-  marcarImagenNoDisponible(codigo: string): void {
-    this.imagenesNoDisponibles.add(codigo);
-  }
+  /* ---------- Imágenes de los campos (estado en ImagenesVisitaService) ---------- */
 
   /** Llega desde «Seleccionar» (galería/carpetas) o «Tomar foto» (cámara del celular). */
   async onArchivoSeleccionado(campo: VisitaCampo, event: Event): Promise<void> {
@@ -1439,49 +1346,21 @@ export class Gestion implements OnInit, OnDestroy {
     }
   }
 
-  /* ---------- Edición de imágenes (editor-imagen-visita) ---------- */
-
-  /** Código del campo que se está editando y la imagen cargada en el editor. */
-  readonly edicion = signal<{ codigo: string; imagen: Blob } | null>(null);
-  /** Código del campo cuya imagen guardada se está descargando para editar. */
-  readonly preparandoEdicion = signal<string | null>(null);
-
-  imagenEdicion(codigo: string): Blob | null {
-    const edicion = this.edicion();
-    return edicion?.codigo === codigo ? edicion.imagen : null;
-  }
-
-  /**
-   * Abre el editor con la imagen del campo: la recién seleccionada o, si no hay,
-   * la guardada (se descarga como Blob). La original nunca se modifica.
-   */
+  /** Abre el editor con la foto recién elegida o con la guardada. La original no se modifica. */
   async editarImagen(campo: VisitaCampo): Promise<void> {
-    if (this.soloLectura(campo) || this.idVisita === null || this.preparandoEdicion() !== null) {
-      return;
-    }
-
-    const pendiente = this.archivoPendiente(campo.codigo);
-    if (pendiente) {
-      this.edicion.set({ codigo: campo.codigo, imagen: pendiente });
-      return;
-    }
-
-    const descarga = this.visitaService.descargarDocumento(this.referenciaGuardada(campo) ?? '');
-    if (!descarga) {
+    if (this.soloLectura(campo) || this.idVisita === null || this.imagenes.preparandoEdicion()) {
       return;
     }
     const idVisita = this.idVisita;
-    this.preparandoEdicion.set(campo.codigo);
     try {
-      const imagen = await firstValueFrom(descarga);
-      if (this.idVisita === idVisita) {
-        this.mensajeError.set('');
-        this.edicion.set({ codigo: campo.codigo, imagen });
+      await this.imagenes.abrirEditor(campo);
+      if (this.idVisita !== idVisita) {
+        this.imagenes.cerrarEditor();
+        return;
       }
+      this.mensajeError.set('');
     } catch {
       this.mensajeError.set('No se pudo cargar la imagen guardada para editarla.');
-    } finally {
-      this.preparandoEdicion.set(null);
     }
   }
 
@@ -1490,59 +1369,59 @@ export class Gestion implements OnInit, OnDestroy {
    * saul3 la registra en visitaxdocumento sin borrar la original; el campo queda con la editada.
    */
   async onImagenEditada(campo: VisitaCampo, archivo: File): Promise<void> {
-    this.cerrarEditor();
+    this.imagenes.cerrarEditor();
     await this.procesarArchivo(campo, archivo);
   }
 
-  cerrarEditor(): void {
-    this.edicion.set(null);
+  /** Valida la imagen, la deja como pendiente (vista previa) y la guarda en saul3. */
+  private async procesarArchivo(campo: VisitaCampo, archivo: File): Promise<void> {
+    if (this.soloLectura(campo) || this.idVisita === null) {
+      return;
+    }
+    const idVisita = this.idVisita;
+    const resultado = await this.imagenes.prepararSeleccion(campo, archivo);
+    if (resultado.estado === 'descartada' || this.idVisita !== idVisita) {
+      return;
+    }
+    if (resultado.estado === 'error') {
+      this.mensajeError.set(resultado.mensaje);
+      return;
+    }
+    this.mensajeError.set('');
+    // Zoneless: el estado de las fotos no es signal y esto ocurre tras un await.
+    this.cdr.markForCheck();
+    this.saveItem(campo);
   }
 
-  /* ---------- Eliminar la imagen guardada de un campo ---------- */
-
-  /** Campo cuya imagen se pidió eliminar; mientras no sea null se muestra la confirmación. */
-  readonly imagenPorEliminar = signal<VisitaCampo | null>(null);
-  /** Código del campo cuya imagen se está eliminando en saul3. */
-  readonly eliminandoImagen = signal<string | null>(null);
-
   /**
-   * Reglas de los botones de estado (AccionesVisita) para «Eliminar imagen»:
-   * - Pendiente por visita o Devuelto: permiso visita_gestionar y ser el visitador asignado.
-   * - Pendiente por verificar: permiso visita_revisar.
-   * - Otro estado (en firma, emitida…): nadie.
-   * Solo muestra u oculta el botón; saul3 valida lo mismo en DELETE /visita/{id}/imagen/{codigo}.
+   * «Eliminar imagen» con las reglas de los botones de estado (AccionesVisita). Solo muestra u
+   * oculta el botón; saul3 valida lo mismo en DELETE /visita/{id}/imagen/{codigo}.
    */
   readonly puedeEliminarImagenes = computed(() => {
     const visita = this.visitaDetalle();
-    const estado = (visita?.estado?.codigo ?? '').trim().toLowerCase();
-    if (estado === 'pendientevisita' || estado === 'devuelto') {
-      const usuario = this.permisos.userId();
-      return (
-        this.permisos.tiene(PERMISO_VISITA_GESTIONAR) &&
-        usuario != null &&
-        usuario === (visita?.idVisitador ?? null)
-      );
-    }
-    if (estado === 'pendienteverificar') {
-      return this.permisos.tiene(PERMISO_VISITA_REVISAR);
-    }
-    return false;
+    return puedeEliminarImagenesVisita({
+      estado: visita?.estado?.codigo,
+      idVisitador: visita?.idVisitador,
+      idUsuario: this.permisos.userId(),
+      puedeGestionar: this.permisos.tiene(PERMISO_VISITA_GESTIONAR),
+      puedeRevisar: this.permisos.tiene(PERMISO_VISITA_REVISAR),
+    });
   });
 
   /** Pide confirmación. Mismas reglas que el botón: campo editable, con imagen y con turno. */
   pedirEliminarImagen(campo: VisitaCampo): void {
     if (
       this.soloLectura(campo) ||
-      this.referenciaGuardada(campo) === null ||
+      this.imagenes.referenciaGuardada(campo) === null ||
       !this.puedeEliminarImagenes()
     ) {
       return;
     }
-    this.imagenPorEliminar.set(campo);
+    this.imagenes.porEliminar.set(campo);
   }
 
   mensajeEliminarImagen(): string {
-    const campo = this.imagenPorEliminar();
+    const campo = this.imagenes.porEliminar();
     if (!campo) {
       return '';
     }
@@ -1552,42 +1431,36 @@ export class Gestion implements OnInit, OnDestroy {
     return `¿Desea eliminar la imagen de «${this.labelCampo(campo)}»?${aviso}`;
   }
 
-  cancelarEliminarImagen(): void {
-    this.imagenPorEliminar.set(null);
-  }
-
   /**
    * Vacía el campo en saul3 (DELETE /visita/{id}/imagen/{codigo}). saul3 valida permiso,
    * estado y visitador, que sea un campo de imagen del formulario y que tenga imagen guardada.
    * El archivo y su registro en visitaxdocumento se conservan, igual que con la imagen editada.
    */
   eliminarImagen(): void {
-    const campo = this.imagenPorEliminar();
-    this.imagenPorEliminar.set(null);
+    const campo = this.imagenes.porEliminar();
+    this.imagenes.porEliminar.set(null);
     const idVisita = this.idVisita;
+    const nombre = campo ? this.imagenes.referenciaGuardada(campo) : null;
     if (
       !campo ||
+      nombre === null ||
       idVisita === null ||
       this.soloLectura(campo) ||
       !this.puedeEliminarImagenes() ||
-      this.eliminandoImagen() !== null
+      this.imagenes.eliminando() !== null
     ) {
-      return;
-    }
-    const nombre = this.referenciaGuardada(campo);
-    if (nombre === null) {
       return;
     }
 
     // Una respuesta de un guardado anterior de este campo ya no debe pisar el resultado.
     const version = (this.versionCampo.get(campo.codigo) ?? 0) + 1;
     this.versionCampo.set(campo.codigo, version);
-    this.eliminandoImagen.set(campo.codigo);
+    this.imagenes.eliminando.set(campo.codigo);
     this.mensajeError.set('');
 
     this.visitaService.eliminarImagen(idVisita, campo.codigo).subscribe({
       next: (respuesta) => {
-        this.eliminandoImagen.set(null);
+        this.imagenes.eliminando.set(null);
         if (this.versionCampo.get(campo.codigo) !== version || this.idVisita !== idVisita) {
           return;
         }
@@ -1595,15 +1468,12 @@ export class Gestion implements OnInit, OnDestroy {
           this.mensajeError.set(respuesta?.msg || 'No se pudo eliminar la imagen.');
           return;
         }
-        campo.valor = null;
-        this.liberarSeleccion(campo.codigo);
-        this.imagenesNoDisponibles.delete(campo.codigo);
-        this.olvidarImagenGuardada(nombre);
+        this.imagenes.confirmarEliminada(campo, nombre);
         // Zoneless: el valor del campo no es signal.
         this.cdr.markForCheck();
       },
       error: (error: unknown) => {
-        this.eliminandoImagen.set(null);
+        this.imagenes.eliminando.set(null);
         if (this.versionCampo.get(campo.codigo) !== version) {
           return;
         }
@@ -1611,83 +1481,6 @@ export class Gestion implements OnInit, OnDestroy {
         this.mensajeError.set(cuerpo?.msg || cuerpo?.message || 'No se pudo eliminar la imagen.');
       },
     });
-  }
-
-  /** Libera la URL blob: de una imagen guardada que ya no se muestra. */
-  private olvidarImagenGuardada(nombre: string): void {
-    const url = this.imagenesGuardadas().get(nombre);
-    if (url?.startsWith('blob:')) {
-      URL.revokeObjectURL(url);
-    }
-    this.imagenesGuardadas.update((mapa) => {
-      const copia = new Map(mapa);
-      copia.delete(nombre);
-      return copia;
-    });
-  }
-
-  /** Valida la imagen, la deja como pendiente (vista previa) y la guarda en saul3. */
-  private async procesarArchivo(campo: VisitaCampo, archivo: File): Promise<void> {
-    if (this.soloLectura(campo) || this.idVisita === null) {
-      return;
-    }
-
-    const idVisita = this.idVisita;
-    const seleccion = (this.seleccionEnCurso.get(campo.codigo) ?? 0) + 1;
-    this.seleccionEnCurso.set(campo.codigo, seleccion);
-
-    const error = await this.validadorImagen.validar(archivo);
-    if (this.seleccionEnCurso.get(campo.codigo) !== seleccion || this.idVisita !== idVisita) {
-      return;
-    }
-    if (error) {
-      this.mensajeError.set(error);
-      return;
-    }
-
-    this.liberarSeleccion(campo.codigo);
-    const vistaPrevia = URL.createObjectURL(archivo);
-    this.archivosPendientes.set(campo.codigo, { file: archivo, vistaPrevia });
-    this.mensajeError.set('');
-    // Zoneless: el Map no es signal y esto ocurre tras un await; se pide redibujar.
-    this.cdr.markForCheck();
-    this.saveItem(campo);
-  }
-
-  limpiarSeleccion(campo: VisitaCampo): void {
-    this.liberarSeleccion(campo.codigo);
-  }
-
-  /**
-   * Tras guardar una imagen (nueva o editada), la vista previa que ya está en pantalla pasa a ser
-   * la imagen guardada con el nombre que devolvió saul3. Así se ve de una vez, sin esperar a
-   * descargarla de nuevo desde SAUL 2. La URL blob: se libera con liberarImagenesGuardadas.
-   */
-  private usarSeleccionComoGuardada(codigo: string, nombre: string, archivo: File): void {
-    const pendiente = this.archivosPendientes.get(codigo);
-    if (pendiente?.file === archivo) {
-      this.archivosPendientes.delete(codigo);
-      this.archivoEnviado.delete(codigo);
-      this.descargandoImagenes.delete(nombre);
-      this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, pendiente.vistaPrevia));
-      return;
-    }
-    this.liberarSeleccion(codigo);
-  }
-
-  private liberarSeleccion(codigo: string): void {
-    const pendiente = this.archivosPendientes.get(codigo);
-    if (pendiente) {
-      URL.revokeObjectURL(pendiente.vistaPrevia);
-      this.archivosPendientes.delete(codigo);
-    }
-    this.archivoEnviado.delete(codigo);
-  }
-
-  private liberarSelecciones(): void {
-    for (const codigo of this.archivosPendientes.keys()) {
-      this.liberarSeleccion(codigo);
-    }
   }
 
   labelCampo(campo: VisitaCampo): string {
@@ -1832,20 +1625,15 @@ export class Gestion implements OnInit, OnDestroy {
     } else if (campo.tipo === 'fecha') {
       valorEnviado = fechaParaSaul(campo.valor);
     } else if (campo.tipo === 'imagen') {
-      archivo = this.archivoPendiente(campo.codigo);
-      if (!archivo) {
+      const paraEnviar = this.imagenes.archivoParaEnviar(campo.codigo);
+      if (paraEnviar === null) {
         return;
       }
-      const partes = archivo.name.split('.');
-      const extension = partes.length > 1 ? (partes.pop()?.toLowerCase() ?? '') : '';
-      if (this.extensionesImagen.indexOf(extension) === -1) {
-        this.mensajeError.set('Solo se permiten archivos con extensión PNG, JPEG o JPG.');
+      if (!(paraEnviar instanceof File)) {
+        this.mensajeError.set(paraEnviar.error);
         return;
       }
-      if (this.archivoEnviado.get(campo.codigo) === archivo) {
-        return;
-      }
-      this.archivoEnviado.set(campo.codigo, archivo);
+      archivo = paraEnviar;
     }
 
     const version = (this.versionCampo.get(campo.codigo) ?? 0) + 1;
@@ -1862,7 +1650,7 @@ export class Gestion implements OnInit, OnDestroy {
           return;
         }
         if (!respuesta?.success || respuesta.success !== true) {
-          this.archivoEnviado.delete(campo.codigo);
+          this.imagenes.envioFallido(campo.codigo);
           this.mensajeError.set(
             'Ha ocurrido un error en response informe al desarrollador. Gracias. ' +
               (respuesta?.msg ?? ''),
@@ -1872,8 +1660,7 @@ export class Gestion implements OnInit, OnDestroy {
         if (respuesta.value && respuesta.value !== '') {
           this.actualizarPorAtributo(campo.codigo, respuesta.value);
           if (archivo) {
-            this.imagenesNoDisponibles.delete(campo.codigo);
-            this.usarSeleccionComoGuardada(campo.codigo, respuesta.value, archivo);
+            this.imagenes.confirmarGuardada(campo.codigo, respuesta.value, archivo);
           }
           // Zoneless: el valor del campo y el Map de pendientes no son signals; sin esto la vista
           // queda con el nombre anterior y Angular lanza NG0100 (ExpressionChangedAfterItHasBeenChecked).
@@ -1884,7 +1671,7 @@ export class Gestion implements OnInit, OnDestroy {
         if (this.versionCampo.get(campo.codigo) !== version) {
           return;
         }
-        this.archivoEnviado.delete(campo.codigo);
+        this.imagenes.envioFallido(campo.codigo);
         this.mensajeError.set('2Ha ocurrido un error informe al desarrollador. Gracias.');
       },
     });

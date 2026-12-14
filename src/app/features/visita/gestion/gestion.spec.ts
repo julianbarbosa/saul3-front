@@ -902,7 +902,7 @@ describe('Gestion', () => {
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
     expect(visitaApi.imagenes).toBe(0);
-    expect(component.archivoPendiente(campo.codigo)).toBeNull();
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBeNull();
     expect(component.mensajeError()).toContain('no es una imagen válida');
   });
 
@@ -927,14 +927,55 @@ describe('Gestion', () => {
     component.idVisita = 9;
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
-    expect(component.archivoPendiente(campo.codigo)).toBe(archivo);
-    expect(component.vistaPrevia(campo.codigo)).toContain('blob:');
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBe(archivo);
+    expect(component.imagenes.vistaPrevia(campo.codigo)).toContain('blob:');
     expect(campo.valor).toBe('fachada-guardada.png');
 
-    component.limpiarSeleccion(campo);
+    component.imagenes.quitarSeleccion(campo.codigo);
 
-    expect(component.archivoPendiente(campo.codigo)).toBeNull();
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBeNull();
     expect(campo.valor).toBe('fachada-guardada.png');
+  });
+
+  it('al guardar una imagen editada la muestra de una vez, sin volver a descargarla', async () => {
+    const campo = {
+      id: 32,
+      codigo: 'v13_imagen_registro2',
+      nombre: 'Imagen registro2',
+      tipo: 'imagen',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura: false,
+      valor: 'original.png',
+    };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const editada = new File([png], 'original-editada.png', { type: 'image/png' });
+    const guardarOriginal = visitaApi.guardarImagen;
+    const descargarOriginal = visitaApi.descargarDocumento;
+    let descargas = 0;
+    visitaApi.guardarImagen = () =>
+      of({ success: true, msg: 'Almacenamiento Exitoso.', value: 'editada-servidor.png' });
+    visitaApi.descargarDocumento = () => {
+      descargas += 1;
+      return of(new Blob(['img'], { type: 'image/png' }));
+    };
+    try {
+      component.idVisita = 9;
+      // El valor que devuelve saul3 se aplica al campo del formulario (actualizarPorAtributo).
+      component.dataForm.set([categoriaRegistro([campo])]);
+      await component.onImagenEditada(campo, editada);
+      const vistaPrevia = component.imagenes.vistaPrevia(campo.codigo);
+
+      expect(vistaPrevia).toBeNull();
+      expect(campo.valor).toBe('editada-servidor.png');
+      expect(component.imagenes.urlGuardada(campo)).toContain('blob:');
+      expect(descargas).toBe(0);
+    } finally {
+      visitaApi.guardarImagen = guardarOriginal;
+      visitaApi.descargarDocumento = descargarOriginal;
+    }
   });
 
   describe('eliminar la imagen guardada (reglas de los botones de estado)', () => {
@@ -967,15 +1008,15 @@ describe('Gestion', () => {
       const campo = campoConImagen();
 
       component.pedirEliminarImagen(campo);
-      expect(component.imagenPorEliminar()).toBe(campo);
+      expect(component.imagenes.porEliminar()).toBe(campo);
       expect(visitaApi.imagenesEliminadas).toEqual([]);
 
       component.eliminarImagen();
 
       expect(visitaApi.imagenesEliminadas).toEqual([{ idVisita: 9, codigo: 'v13_imagen_registro1' }]);
       expect(campo.valor).toBeNull();
-      expect(component.imagenPorEliminar()).toBeNull();
-      expect(component.eliminandoImagen()).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
+      expect(component.imagenes.eliminando()).toBeNull();
     });
 
     it('el revisor puede en Pendiente por verificar', () => {
@@ -996,7 +1037,7 @@ describe('Gestion', () => {
 
       const campo = campoConImagen();
       component.pedirEliminarImagen(campo);
-      expect(component.imagenPorEliminar()).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
     });
 
     it('cancelar no envía nada', () => {
@@ -1004,7 +1045,7 @@ describe('Gestion', () => {
       const campo = campoConImagen();
 
       component.pedirEliminarImagen(campo);
-      component.cancelarEliminarImagen();
+      component.imagenes.porEliminar.set(null);
       component.eliminarImagen();
 
       expect(visitaApi.imagenesEliminadas).toEqual([]);
@@ -1015,10 +1056,10 @@ describe('Gestion', () => {
       preparar('pendientevisita', ['visita_gestionar']);
 
       component.pedirEliminarImagen(campoConImagen(true));
-      expect(component.imagenPorEliminar()).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
 
       component.pedirEliminarImagen({ ...campoConImagen(), valor: null });
-      expect(component.imagenPorEliminar()).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
     });
 
     it('si saul3 rechaza, conserva la imagen y muestra su mensaje', () => {
