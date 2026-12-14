@@ -1658,6 +1658,23 @@ export class Gestion implements OnInit, OnDestroy {
     this.liberarSeleccion(campo.codigo);
   }
 
+  /**
+   * Tras guardar una imagen (nueva o editada), la vista previa que ya está en pantalla pasa a ser
+   * la imagen guardada con el nombre que devolvió saul3. Así se ve de una vez, sin esperar a
+   * descargarla de nuevo desde SAUL 2. La URL blob: se libera con liberarImagenesGuardadas.
+   */
+  private usarSeleccionComoGuardada(codigo: string, nombre: string, archivo: File): void {
+    const pendiente = this.archivosPendientes.get(codigo);
+    if (pendiente?.file === archivo) {
+      this.archivosPendientes.delete(codigo);
+      this.archivoEnviado.delete(codigo);
+      this.descargandoImagenes.delete(nombre);
+      this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, pendiente.vistaPrevia));
+      return;
+    }
+    this.liberarSeleccion(codigo);
+  }
+
   private liberarSeleccion(codigo: string): void {
     const pendiente = this.archivosPendientes.get(codigo);
     if (pendiente) {
@@ -1856,7 +1873,7 @@ export class Gestion implements OnInit, OnDestroy {
           this.actualizarPorAtributo(campo.codigo, respuesta.value);
           if (archivo) {
             this.imagenesNoDisponibles.delete(campo.codigo);
-            this.liberarSeleccion(campo.codigo);
+            this.usarSeleccionComoGuardada(campo.codigo, respuesta.value, archivo);
           }
           // Zoneless: el valor del campo y el Map de pendientes no son signals; sin esto la vista
           // queda con el nombre anterior y Angular lanza NG0100 (ExpressionChangedAfterItHasBeenChecked).
