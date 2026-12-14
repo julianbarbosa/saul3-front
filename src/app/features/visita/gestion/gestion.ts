@@ -10,11 +10,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import {
-  normalizarNombreCampo,
-  resolverNombresObligatorios,
-  tipoControlDesdeTexto,
-} from '../../../core/constants/visita-campos-obligatorios';
+import { normalizarNombreCampo } from '../../../core/constants/visita-campos-obligatorios';
 import {
   BloquePresentacion,
   VisitaCampo,
@@ -218,27 +214,17 @@ export class Gestion implements OnInit, OnDestroy {
   readonly centroMapa = computed<UbicacionVisita>(() => this.ubicacion() ?? UBICACION_POR_DEFECTO);
 
   /**
-   * Campos obligatorios: los que marca el API o los de la lista del tipo de control
-   * (Control Preventivo / Control Posterior, ver `visita-campos-obligatorios.ts`).
-   * El tipo sale de `tipoVisita`; si no se reconoce, se infiere por los campos presentes.
+   * Campos obligatorios: los que el API marca con `requerido`
+   * (columna `itemvisita.requerido` = 1 en la base de datos).
    */
-  readonly camposRequeridos = computed<ReadonlySet<VisitaCampo>>(() => {
-    const campos = this.dataForm().flatMap((categoria) => categoria.campos);
-    const nombresPorCampo = new Map(
-      campos.map((campo) => [campo, this.nombresNormalizados(campo)]),
-    );
-    const tipoVisita = this.visitaDetalle()?.tipoVisita;
-    const obligatorios = resolverNombresObligatorios(
-      new Set([...nombresPorCampo.values()].flat()),
-      tipoControlDesdeTexto(tipoVisita?.descripcion, tipoVisita?.codigo),
-    );
-    return new Set(
-      campos.filter(
-        (campo) =>
-          campo.requerido === true || nombresPorCampo.get(campo)!.some((n) => obligatorios.has(n)),
+  readonly camposRequeridos = computed<ReadonlySet<VisitaCampo>>(
+    () =>
+      new Set(
+        this.dataForm()
+          .flatMap((categoria) => categoria.campos)
+          .filter((campo) => campo.requerido === true),
       ),
-    );
-  });
+  );
 
   /** Categoría a la que pertenece cada campo (para validar por paso). */
   private readonly categoriaPorCampo = computed<ReadonlyMap<VisitaCampo, number>>(
