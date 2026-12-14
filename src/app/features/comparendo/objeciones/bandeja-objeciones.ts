@@ -116,6 +116,7 @@ export class BandejaObjeciones implements OnInit {
       width: '10%',
       filtroInputmode: 'numeric',
     },
+    { label: 'Radicado ORFEO', campo: 'numero_radicado_orfeo', width: '14%' },
     { label: 'Expediente', campo: 'expediente', width: '14%' },
     { label: 'Fecha objeción', campo: 'fechaobjecion', width: '13%', activateFilter: false },
     {
@@ -211,6 +212,12 @@ export class BandejaObjeciones implements OnInit {
       return 'No';
     }
     return 'Sin información';
+  }
+
+  formatearFechaRadicacion(fecha: string): string {
+    const valor = fecha.trim();
+    const coincidencia = valor.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+    return coincidencia ? `${coincidencia[1]} ${coincidencia[2]}` : valor;
   }
 
   ordenarHistorial(historial: ObjecionHistorialEstado[]): ObjecionHistorialEstado[] {
