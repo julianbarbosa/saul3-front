@@ -14,7 +14,6 @@ import { firstValueFrom } from 'rxjs';
 import { normalizarNombreCampo } from '../../../core/constants/visita-campos-obligatorios';
 import {
   AccionEstadoVisita,
-  BloquePresentacion,
   DatosFirmaVisita,
   EstadoFinalVisita,
   VisitaCampo,
@@ -72,6 +71,21 @@ import {
 import { calcularArea, formatearArea } from './calculadora-dimensiones';
 import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
+import {
+  bloquesCampos,
+  bloquesCategoria,
+  claseColumna,
+  columnaTitulo,
+  encabezadosVisibles,
+  esImagen,
+  esTablaCompacta,
+  esTextoLargo,
+  etiquetaAccesible,
+  etiquetaAdicional,
+  etiquetaColumna,
+  memorizar,
+  normalizarTexto,
+} from '../utils/distribucion-campos';
 
 export type ModoVisualizacion = 'normal' | 'acordion' | 'horizontal';
 
@@ -149,17 +163,6 @@ const NOMBRES_CAMPO_COMUNA: ReadonlySet<string> = new Set(['comuna']);
 const CLAVE_COLUMNA_DIMENSIONES = 'dimension';
 const CLAVE_COLUMNA_AREA = 'area';
 
-interface ParRegistro {
-  imagen: VisitaCampo;
-  descripcion: VisitaCampo | null;
-}
-
-interface CeldaRegistro {
-  campo: VisitaCampo;
-  clase: string;
-  salto: boolean;
-}
-
 /** Qué pinta cada paso de la línea de avance. */
 export type TipoPaso = 'mapa' | 'categoria' | 'adjuntos' | 'observaciones';
 
@@ -173,11 +176,6 @@ export interface PasoFormulario extends PasoLineaAvance {
   categoria: VisitaCategoria | null;
 }
 
-interface BloqueCampos {
-  id: number;
-  filas: CeldaRegistro[][];
-  campos: VisitaCampo[];
-}
 
 @Component({
   selector: 'app-gestion',
@@ -420,11 +418,6 @@ export class Gestion implements OnInit, OnDestroy {
   );
 
   private readonly versionCampo = new Map<string, number>();
-  private readonly bloquesPorCampos = new WeakMap<VisitaCampo[], BloqueCampos[]>();
-  private readonly sueltosPorCategoria = new WeakMap<VisitaCategoria, VisitaCampo[]>();
-  private readonly bloquesPorCategoria = new WeakMap<VisitaCategoria, BloquePresentacion[]>();
-  private readonly encabezadosPorTabla = new WeakMap<VisitaTabla, string[]>();
-  private readonly columnaTituloPorTabla = new WeakMap<VisitaTabla, 'titulo' | null>();
   private readonly contextoPorCampo = new WeakMap<
     VisitaCampo,
     { campo: VisitaCampo; etiqueta: string; ocultarEtiqueta: boolean }
@@ -1095,13 +1088,8 @@ export class Gestion implements OnInit, OnDestroy {
     );
   }
 
-  esImagen(campo: VisitaCampo): boolean {
-    return campo.tipo === 'imagen';
-  }
-
-  esTextoLargo(campo: VisitaCampo): boolean {
-    return campo.tipo === 'texto-largo';
-  }
+  readonly esImagen = esImagen;
+  readonly esTextoLargo = esTextoLargo;
 
   esFecha(campo: VisitaCampo): boolean {
     return campo.tipo === 'fecha';
@@ -1125,133 +1113,24 @@ export class Gestion implements OnInit, OnDestroy {
     this.saveItem(campo);
   }
 
-  /** Ancho en la grilla, decidido solo por el tipo de campo. */
-  claseColumna(campo: VisitaCampo): string {
-    return this.esTextoLargo(campo) ? 'col-12' : 'col-12 col-md-6';
+  /* ---------- Acomodo de campos y tablas (utils/distribucion-campos) ---------- */
+
+  readonly claseColumna = claseColumna;
+  readonly bloquesCategoria = memorizar(bloquesCategoria);
+  readonly bloquesCampos = memorizar(bloquesCampos);
+  readonly columnaTitulo = memorizar(columnaTitulo);
+  readonly encabezadosVisibles = memorizar(encabezadosVisibles);
+  readonly esTablaCompacta = esTablaCompacta;
+  readonly etiquetaColumna = etiquetaColumna;
+  readonly etiquetaAccesible = etiquetaAccesible;
+
+  mostrarTitulo(tabla: VisitaTabla): boolean {
+    return this.columnaTitulo(tabla) !== null;
   }
 
-  /** Orden de tablas y campos. Si la categoría no trae bloques, se arma uno estable. */
-  bloquesCategoria(categoria: VisitaCategoria): BloquePresentacion[] {
-    if (categoria.bloques?.length) {
-      return categoria.bloques;
-    }
-    const guardados = this.bloquesPorCategoria.get(categoria);
-    if (guardados) {
-      return guardados;
-    }
-    const bloques: BloquePresentacion[] = categoria.tabla
-      ? [
-          { tabla: categoria.tabla, campos: [] },
-          { tabla: null, campos: this.camposFueraDeTabla(categoria) },
-        ]
-      : [{ tabla: null, campos: categoria.campos }];
-    this.bloquesPorCategoria.set(categoria, bloques);
-    return bloques;
-  }
-
-  /** Campos que no están en la tabla. La celda de la tabla es el mismo objeto, así que no se pinta dos veces. */
-  camposFueraDeTabla(categoria: VisitaCategoria): VisitaCampo[] {
-    const guardados = this.sueltosPorCategoria.get(categoria);
-    if (guardados) {
-      return guardados;
-    }
-    const enTabla = new Set<VisitaCampo>();
-    for (const fila of categoria.tabla?.filas ?? []) {
-      for (const celda of fila.celdas) {
-        if (celda) {
-          enTabla.add(celda);
-        }
-      }
-    }
-    const sueltos = categoria.campos.filter((campo) => !enTabla.has(campo));
-    this.sueltosPorCategoria.set(categoria, sueltos);
-    return sueltos;
-  }
-
-  bloquesCampos(campos: VisitaCampo[]): BloqueCampos[] {
-    const guardados = this.bloquesPorCampos.get(campos);
-    if (guardados) {
-      return guardados;
-    }
-    const bloques: BloqueCampos[] = [];
-    let pares: ParRegistro[] = [];
-    const cerrarPares = (): void => {
-      if (pares.length === 0) {
-        return;
-      }
-      const filas: CeldaRegistro[][] = [];
-      for (let indice = 0; indice < pares.length; indice += 2) {
-        filas.push(this.celdasRegistro(pares[indice], pares[indice + 1]));
-      }
-      bloques.push({ id: filas[0][0].campo.id, filas, campos: [] });
-      pares = [];
-    };
-
-    const descripciones = this.descripcionesDeImagenes(campos);
-    const usadas = new Set(descripciones.values());
-    for (const campo of campos) {
-      if (usadas.has(campo)) {
-        continue;
-      }
-      if (this.esImagen(campo)) {
-        pares.push({ imagen: campo, descripcion: descripciones.get(campo) ?? null });
-        continue;
-      }
-      cerrarPares();
-      bloques.push({ id: campo.id, filas: [], campos: [campo] });
-    }
-    cerrarPares();
-    this.bloquesPorCampos.set(campos, bloques);
-    return bloques;
-  }
-
-  /**
-   * Descripción de cada imagen. Primero por número de registro en el código
-   * (`v13_imagen_registro3` con `v13_descripcion_registro3`), porque algunos tipos de visita
-   * traen las posiciones como imagen 1, imagen 2, descripción 1, descripción 2.
-   * Si el código no trae número, se usa el campo de texto que sigue a la imagen.
-   */
-  private descripcionesDeImagenes(campos: VisitaCampo[]): Map<VisitaCampo, VisitaCampo> {
-    const resultado = new Map<VisitaCampo, VisitaCampo>();
-    const porNumero = new Map<string, VisitaCampo>();
-    for (const campo of campos) {
-      const numero = this.numeroRegistro(campo);
-      const esDescripcion = this.normalizarTexto(campo.codigo ?? '').includes('descrip');
-      if (numero && esDescripcion && !this.esImagen(campo)) {
-        porNumero.set(numero, campo);
-      }
-    }
-    const usadas = new Set<VisitaCampo>();
-    for (const campo of campos) {
-      const numero = this.esImagen(campo) ? this.numeroRegistro(campo) : null;
-      const descripcion = numero ? porNumero.get(numero) : undefined;
-      if (descripcion && !usadas.has(descripcion)) {
-        resultado.set(campo, descripcion);
-        usadas.add(descripcion);
-      }
-    }
-    const reservadas = new Set(porNumero.values());
-    campos.forEach((campo, indice) => {
-      const siguiente = campos[indice + 1];
-      if (
-        this.esImagen(campo) &&
-        !resultado.has(campo) &&
-        siguiente &&
-        !this.esImagen(siguiente) &&
-        !usadas.has(siguiente) &&
-        !reservadas.has(siguiente)
-      ) {
-        resultado.set(campo, siguiente);
-        usadas.add(siguiente);
-      }
-    });
-    return resultado;
-  }
-
-  /** Número final del código del campo (`..._registro3` → `3`), o null si no lo tiene. */
-  private numeroRegistro(campo: VisitaCampo): string | null {
-    const coincidencia = /(\d+)$/.exec(this.normalizarTexto(campo.codigo ?? ''));
-    return coincidencia ? String(Number(coincidencia[1])) : null;
+  /** Texto del campo que no está ya en el encabezado ni en el título de la fila. */
+  etiquetaAdicional(campo: VisitaCampo, encabezado: string, tituloFila: string): string {
+    return etiquetaAdicional(this.labelCampo(campo), encabezado, tituloFila);
   }
 
   contextoCampo(campo: VisitaCampo, etiqueta: string, ocultarEtiqueta = false) {
@@ -1264,74 +1143,6 @@ export class Gestion implements OnInit, OnDestroy {
     const contexto = { campo, etiqueta, ocultarEtiqueta };
     this.contextoPorCampo.set(campo, contexto);
     return contexto;
-  }
-
-  /**
-   * Imágenes en order-md-1/2 y descripciones en order-md-3/4. El orden del DOM
-   * (imagen A, descripción A, imagen B, descripción B) es el de móvil.
-   * Un registro solo conserva order-md-1/3; `salto` (order-md-2) baja su descripción bajo la imagen.
-   * Si A no tiene descripción, la de B se corre con offset-md-6 para quedar bajo su imagen.
-   */
-  private celdasRegistro(izquierda: ParRegistro, derecha?: ParRegistro): CeldaRegistro[] {
-    const clase = 'col-12 col-md-6';
-    const celdas: CeldaRegistro[] = [
-      { campo: izquierda.imagen, clase: `${clase} order-md-1`, salto: false },
-    ];
-    if (izquierda.descripcion) {
-      celdas.push({ campo: izquierda.descripcion, clase: `${clase} order-md-3`, salto: !derecha });
-    }
-    if (!derecha) {
-      return celdas;
-    }
-    celdas.push({ campo: derecha.imagen, clase: `${clase} order-md-2`, salto: false });
-    if (derecha.descripcion) {
-      const desplazamiento = izquierda.descripcion ? '' : ' offset-md-6';
-      celdas.push({
-        campo: derecha.descripcion,
-        clase: `${clase} order-md-4${desplazamiento}`,
-        salto: false,
-      });
-    }
-    return celdas;
-  }
-
-  /**
-   * `titulo`: la API reserva una columna para el título de la fila y alguna fila lo trae.
-   * Si la API no reserva esa columna, no se agrega ninguna (tampoco una de numeración "#").
-   */
-  columnaTitulo(tabla: VisitaTabla): 'titulo' | null {
-    const guardada = this.columnaTituloPorTabla.get(tabla);
-    if (guardada !== undefined) {
-      return guardada;
-    }
-    const columna =
-      tabla.tituloIndependiente &&
-      tabla.filas.some((fila) => this.normalizarTexto(fila.titulo).length > 0)
-        ? 'titulo'
-        : null;
-    this.columnaTituloPorTabla.set(tabla, columna);
-    return columna;
-  }
-
-  mostrarTitulo(tabla: VisitaTabla): boolean {
-    return this.columnaTitulo(tabla) !== null;
-  }
-
-  encabezadosVisibles(tabla: VisitaTabla): string[] {
-    const guardados = this.encabezadosPorTabla.get(tabla);
-    if (guardados) {
-      return guardados;
-    }
-    let encabezados = tabla.encabezados;
-    if (tabla.tituloIndependiente && !this.mostrarTitulo(tabla)) {
-      encabezados = tabla.encabezados.slice(1);
-    }
-    this.encabezadosPorTabla.set(tabla, encabezados);
-    return encabezados;
-  }
-
-  esTablaCompacta(tabla: VisitaTabla): boolean {
-    return this.encabezadosVisibles(tabla).length <= 4;
   }
 
   /* ---------- Imágenes de los campos (estado en ImagenesVisitaService) ---------- */
@@ -1514,38 +1325,8 @@ export class Gestion implements OnInit, OnDestroy {
     return valor ? [valor] : [];
   }
 
-  etiquetaColumna(tabla: VisitaTabla, indiceCelda: number): string {
-    const desplazamiento = tabla.tituloIndependiente ? 1 : 0;
-    return tabla.encabezados[indiceCelda + desplazamiento] ?? '';
-  }
-
-  /** Texto del campo que no está ya en el encabezado ni en el título de la fila. */
-  etiquetaAdicional(campo: VisitaCampo, encabezado: string, tituloFila: string): string {
-    const propia = this.labelCampo(campo);
-    if (this.mismoTexto(propia, encabezado) || this.mismoTexto(propia, tituloFila)) {
-      return '';
-    }
-    return propia;
-  }
-
-  etiquetaAccesible(tituloFila: string, encabezado: string, adicional: string): string {
-    const partes = [tituloFila, encabezado, adicional];
-    const unicas: string[] = [];
-    for (const parte of partes) {
-      const texto = parte.trim();
-      if (texto && !unicas.some((existente) => this.mismoTexto(existente, texto))) {
-        unicas.push(texto);
-      }
-    }
-    return unicas.join(', ');
-  }
-
-  private mismoTexto(a: string, b: string): boolean {
-    return this.normalizarTexto(a) === this.normalizarTexto(b);
-  }
-
   private normalizarTexto(texto: string): string {
-    return texto.trim().toLocaleLowerCase('es').replace(/\s+/g, ' ');
+    return normalizarTexto(texto);
   }
 
   /** El campo de barrio (preventivo o posterior) se muestra como lista de barrios de catastro. */
