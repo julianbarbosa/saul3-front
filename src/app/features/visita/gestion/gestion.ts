@@ -40,7 +40,7 @@ import {
 } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
-import { InputDireccion } from '../../../shared/components/composites/input-direccion/input-direccion';
+import { InputDireccion } from '../../../shared/components/input-direccion/input-direccion';
 import {
   InputText,
   MENSAJE_CAMPO_REQUERIDO,
