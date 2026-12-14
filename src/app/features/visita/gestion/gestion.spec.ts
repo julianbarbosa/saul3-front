@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -14,6 +15,7 @@ import {
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
+import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
 import { Gestion, ID_VISITA_GESTION_SESION } from './gestion';
 
 const visitaApi = {
@@ -696,37 +698,26 @@ describe('Gestion', () => {
     label,
   });
 
-  it('muestra la lista de barrios en todos los formularios (datos reales de itemvisita)', () => {
-    const barrios = [
-      campoItem(30, 'v5_nombre_barrio', 'Nombre barrio', 'BARRIO O URBANIZACIÓN'),
-      campoItem(31, 'v6_nombre_barrio', 'Nombre barrio'),
-      campoItem(32, 'v13_nombre_barrio', 'Nombre barrio'),
-      campoItem(33, 'v15_nombre_barrio', 'Barrio', 'BARRIO O URBANIZACIÓN'),
-    ];
-    const otros = [
-      campoItem(34, 'v5_codigo_barrio', 'Codigo barrio', 'Código de barrio'),
-      campoItem(35, 'v6_codigo_barrio', 'Codigo barrio'),
-      campoItem(36, 'tipo_urbanizacion', 'Tipo Urbanización'),
-      campoItem(37, 'barrio_sector', 'Barrio o Sector'),
-      campoItem(38, 'comuna_corregimiento', 'Comuna o Corregimiento'),
-    ];
+  it('pinta el campo de barrio con la lista de catastro y guarda lo elegido', () => {
+    const barrio = campoItem(40, 'v6_nombre_barrio', 'Nombre barrio');
+    component.barrios.set([{ idbarrio: 1, nombre: 'San Fernando', codigo: '1904' }]);
+    component.dataForm.set([categoriaRegistro([barrio])]);
+    fixture.detectChanges();
 
-    for (const campo of barrios) {
-      expect(component.esCampoBarrio(campo), campo.codigo).toBe(true);
-    }
-    for (const campo of otros) {
-      expect(component.esCampoBarrio(campo), campo.codigo).toBe(false);
-    }
+    const lista = fixture.debugElement.query(By.directive(CampoBarrioVisita));
+    expect(lista).not.toBeNull();
+    lista.componentInstance.elegir('San Fernando');
+
+    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_nombre_barrio', valor: 'San Fernando' }]);
   });
 
   it('al elegir el barrio llena «Codigo barrio» y «Comuna» del mismo formulario (v6)', () => {
     const barrio = campoItem(40, 'v6_nombre_barrio', 'Nombre barrio');
     const codigo = campoItem(41, 'v6_codigo_barrio', 'Codigo barrio');
     const comuna = campoItem(42, 'v6_comuna', 'Comuna');
-    component.barrios.set([{ idbarrio: 1, nombre: 'San Fernando', codigo: '1904' }]);
     component.dataForm.set([categoriaRegistro([barrio, codigo, comuna])]);
 
-    component.seleccionarBarrio(barrio, 'San Fernando');
+    component.seleccionarBarrio(barrio, { nombre: 'San Fernando', codigo: '1904', comuna: '19' });
 
     expect(visitaApi.enviados).toEqual([
       { codigo: 'v6_nombre_barrio', valor: 'San Fernando' },

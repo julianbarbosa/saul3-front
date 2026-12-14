@@ -25,16 +25,16 @@
   let-ocultarEtiqueta="ocultarEtiqueta"
 >
   @if (esCampoBarrio(campo)) {
-    <app-select
+    <app-campo-barrio-visita
       [id]="'campo-' + campo.id"
       [label]="etiqueta"
       [class.select-sin-etiqueta]="!!ocultarEtiqueta"
-      [options]="opcionesBarrio(campo)"
+      [barrios]="barrios()"
       [value]="valorCampo(campo)"
       [readOnly]="soloLectura(campo)"
       [required]="esRequerido(campo)"
       [validar]="validarCampo(campo)"
-      (valueChange)="seleccionarBarrio(campo, $event)"
+      (seleccion)="seleccionarBarrio(campo, $event)"
     />
   } @else if (esDireccion(campo)) {
     <app-input-direccion

@@ -11,7 +11,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { normalizarNombreCampo } from '../../../core/constants/visita-campos-obligatorios';
 import {
   AccionEstadoVisita,
   DatosFirmaVisita,
@@ -61,6 +60,7 @@ import {
   PERMISO_VISITA_REVISAR,
 } from '../components/acciones-visita/acciones-visita';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
+import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { RespuestaVisita } from '../components/respuesta-visita/respuesta-visita';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
@@ -86,6 +86,12 @@ import {
   memorizar,
   normalizarTexto,
 } from '../utils/distribucion-campos';
+import {
+  esCampoBarrio,
+  esCampoCodigoBarrio,
+  esCampoComuna,
+  SeleccionBarrio,
+} from '../utils/barrio-visita';
 
 export type ModoVisualizacion = 'normal' | 'acordion' | 'horizontal';
 
@@ -141,21 +147,6 @@ interface CambioEstadoPendiente {
 }
 
 /**
- * Nombres (normalizados con `normalizarNombreCampo`) de los campos ligados al barrio.
- * Se comparan contra label (parametro.label), nombre y código de `itemvisita`, que cambian
- * por formulario: v5 «Nombre barrio» (label «BARRIO O URBANIZACIÓN»), v6 y v13 «Nombre barrio»,
- * v15 «Barrio» (label «BARRIO O URBANIZACIÓN»); el código es «Codigo barrio» o «Código de barrio».
- * «Barrio o Sector» (barrio_sector) queda fuera: admite sectores que no están en catastro.
- */
-const NOMBRES_CAMPO_BARRIO: ReadonlySet<string> = new Set([
-  'barrio urbanizacion',
-  'nombre barrio',
-  'barrio',
-]);
-const NOMBRES_CAMPO_CODIGO_BARRIO: ReadonlySet<string> = new Set(['codigo barrio']);
-const NOMBRES_CAMPO_COMUNA: ReadonlySet<string> = new Set(['comuna']);
-
-/**
  * Columnas de «Datos Presuntas Infracciones» (Control Preventivo). Se reconocen por el código
  * del campo (infraccion1_areas…) o por el encabezado de la columna («Dimensiones», «Área (m2)»),
  * sin tildes ni mayúsculas. Solo se emparejan dentro de la misma fila de la tabla.
@@ -185,6 +176,7 @@ export interface PasoFormulario extends PasoLineaAvance {
     AdjuntosVisita,
     Button,
     Calendario,
+    CampoBarrioVisita,
     CampoImagen,
     FormViewer,
     InputDireccion,
@@ -795,12 +787,6 @@ export class Gestion implements OnInit, OnDestroy {
     });
   }
 
-  private nombresNormalizados(campo: VisitaCampo): string[] {
-    return [campo.label, campo.nombre, campo.codigo]
-      .map(normalizarNombreCampo)
-      .filter((n) => n.length > 0);
-  }
-
   esCategoriaMapa(id: number): boolean {
     return id === this.categoriaMapaId;
   }
@@ -1089,6 +1075,7 @@ export class Gestion implements OnInit, OnDestroy {
   }
 
   readonly esImagen = esImagen;
+  readonly esCampoBarrio = esCampoBarrio;
   readonly esTextoLargo = esTextoLargo;
 
   esFecha(campo: VisitaCampo): boolean {
@@ -1329,48 +1316,21 @@ export class Gestion implements OnInit, OnDestroy {
     return normalizarTexto(texto);
   }
 
-  /** El campo de barrio (preventivo o posterior) se muestra como lista de barrios de catastro. */
-  esCampoBarrio(campo: VisitaCampo): boolean {
-    return this.coincideNombre(campo, NOMBRES_CAMPO_BARRIO);
-  }
-
-  /** Nombres de barrio. Si el valor guardado no está en la lista, se conserva como opción. */
-  opcionesBarrio(campo: VisitaCampo): string[] {
-    const nombres = this.barrios().map((b) => b.nombre);
-    const valor = this.valorCampo(campo);
-    return valor && !nombres.includes(valor) ? [valor, ...nombres] : nombres;
-  }
-
   /** Guarda el nombre del barrio y llena «Código de barrio» y «Comuna». */
-  seleccionarBarrio(campo: VisitaCampo, nombre: string): void {
+  seleccionarBarrio(campo: VisitaCampo, seleccion: SeleccionBarrio): void {
     if (this.soloLectura(campo)) {
       return;
     }
-    this.actualizarValor(campo, nombre);
+    this.actualizarValor(campo, seleccion.nombre);
     this.saveItem(campo);
-
-    const barrio = this.barrios().find((b) => b.nombre === nombre);
-    if (!barrio) {
-      return;
-    }
-    const codigo = String(barrio.codigo ?? '').trim();
-    // En Cali el código de barrio es CCBB: los dos primeros dígitos son la comuna (0608 → 6).
-    const comuna = codigo.length >= 2 ? String(Number(codigo.slice(0, 2))) : '';
-
-    this.llenarCampo(NOMBRES_CAMPO_CODIGO_BARRIO, codigo);
-    if (comuna && comuna !== 'NaN') {
-      this.llenarCampo(NOMBRES_CAMPO_COMUNA, comuna);
-    }
+    this.llenarCampo(esCampoCodigoBarrio, seleccion.codigo);
+    this.llenarCampo(esCampoComuna, seleccion.comuna);
   }
 
-  private coincideNombre(campo: VisitaCampo, nombres: ReadonlySet<string>): boolean {
-    return this.nombresNormalizados(campo).some((nombre) => nombres.has(nombre));
-  }
-
-  private llenarCampo(nombres: ReadonlySet<string>, valor: string): void {
+  private llenarCampo(coincide: (campo: VisitaCampo) => boolean, valor: string): void {
     const campo = this.dataForm()
       .flatMap((categoria) => categoria.campos)
-      .find((c) => this.coincideNombre(c, nombres));
+      .find(coincide);
     if (!campo || !valor || this.soloLectura(campo)) {
       return;
     }
