@@ -9,8 +9,14 @@
             <div class="col-7 col-sm-6 col-md-5 col-xl-3 logo-header">
               <app-bloque-logo></app-bloque-logo>
             </div>
-            <div class="col-5 col-sm-6 col-md-7 col-xl-9 d-flex justify-content-end align-items-center">
-              <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-1" (click)="logout()">
+            <div class="col-5 col-sm-6 col-md-7 col-xl-9 d-flex justify-content-end align-items-center gap-2 gap-md-3">
+              @if (nombreUsuario()) {
+                <span class="header-usuario">
+                  <i class="bi bi-person" aria-hidden="true"></i>
+                  <span class="header-usuario__nombre" [attr.title]="nombreUsuario()">{{ nombreUsuario() }}</span>
+                </span>
+              }
+              <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-1 flex-shrink-0" (click)="logout()">
                 <i class="bi bi-door-open" aria-hidden="true"></i>
                 Cerrar sesión
               </button>
