@@ -110,12 +110,6 @@ export class BandejaObjeciones implements OnInit {
       : [],
   );
   readonly columnas: ColumnaTabla[] = [
-    {
-      label: 'Comparendo',
-      campo: 'idcomparendo',
-      width: '10%',
-      filtroInputmode: 'numeric',
-    },
     { label: 'Radicado ORFEO', campo: 'numero_radicado_orfeo', width: '14%' },
     { label: 'Expediente', campo: 'expediente', width: '14%' },
     { label: 'Fecha objeción', campo: 'fechaobjecion', width: '13%', activateFilter: false },
