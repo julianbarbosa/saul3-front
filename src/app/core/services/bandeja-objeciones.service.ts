@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 export interface ObjecionBandeja {
   id: number;
   idcomparendo: number;
+  numero_radicado_orfeo?: string | null;
   fechaobjecion: string;
   idestado: number | null;
   fecha_inicio_gestion: string | null;
@@ -63,6 +64,7 @@ export interface ObjecionHistorialEstado {
 export interface ObjecionDetalle {
   fechaobjecion: string;
   idcomparendo: number;
+  numero_radicado_orfeo?: string | null;
   idestado: number | null;
   imponermedida: boolean | string | number | null;
   argumentos: string | null;

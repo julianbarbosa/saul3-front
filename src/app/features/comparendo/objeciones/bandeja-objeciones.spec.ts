@@ -27,6 +27,7 @@ describe('BandejaObjeciones', () => {
           {
             id: 139,
             idcomparendo: 619936,
+            numero_radicado_orfeo: '20264199800094362',
             fechaobjecion: '2026-12-13 14:36:53',
             idestado: 151,
             fecha_inicio_gestion: null,
@@ -52,6 +53,7 @@ describe('BandejaObjeciones', () => {
     respuestaDetalle = {
       fechaobjecion: '2026-12-13T19:36:53.000000Z',
       idcomparendo: 619936,
+      numero_radicado_orfeo: '20264199800094362',
       idestado: 151,
       imponermedida: null,
       argumentos: 'Solicito revisión del comparendo',
@@ -182,6 +184,8 @@ describe('BandejaObjeciones', () => {
     expect(raiz.textContent).toContain('JOEL DAVID');
     expect(raiz.textContent).toContain('ORELLANOS ORTEGA');
     expect(raiz.textContent).toContain('Radicada');
+    expect(raiz.textContent).toContain('Radicado ORFEO');
+    expect(raiz.textContent).toContain('20264199800094362');
     expect(raiz.textContent).not.toContain('Inspección');
   });
 
@@ -256,6 +260,8 @@ describe('BandejaObjeciones', () => {
     expect(obtenerDetalle).toHaveBeenCalledWith(139);
     expect(fixture.nativeElement.textContent).toContain('Solicito revisión del comparendo');
     expect(fixture.nativeElement.textContent).toContain('76-001-6-2024-100667');
+    expect(fixture.nativeElement.textContent).toContain('20264199800094362');
+    expect(fixture.nativeElement.textContent).toContain('2026-12-13 19:36');
     const etiquetaImponerMedida = Array.from(
       fixture.nativeElement.querySelectorAll('dt') as NodeListOf<HTMLElement>,
     ).find((etiqueta) => etiqueta.textContent?.trim() === 'Imponer medida');
@@ -403,6 +409,15 @@ describe('BandejaObjeciones', () => {
     expect(fixture.componentInstance.textoImponerMedida(1)).toBe('Sí');
     expect(fixture.componentInstance.textoImponerMedida('true')).toBe('Sí');
     expect(fixture.componentInstance.textoImponerMedida(0)).toBe('No');
+  });
+
+  it('formatea la fecha de radicación desde el valor de fechaobjecion', () => {
+    expect(fixture.componentInstance.formatearFechaRadicacion('2026-12-13 19:08:47')).toBe(
+      '2026-12-13 19:08',
+    );
+    expect(fixture.componentInstance.formatearFechaRadicacion('2026-12-13T19:08:47.000000Z')).toBe(
+      '2026-12-13 19:08',
+    );
   });
 
   it('inicia la gestión al abrir el formulario y registra el análisis', () => {

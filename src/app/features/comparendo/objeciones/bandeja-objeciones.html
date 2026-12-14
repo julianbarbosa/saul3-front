@@ -296,7 +296,13 @@
                 <h4 class="h6 mb-3">Datos de la objeción</h4>
                 <dl class="row detalle-objecion-datos">
                   <dt class="col-sm-3">Fecha de radicación</dt>
-                  <dd class="col-sm-9">{{ objecion.fechaobjecion }}</dd>
+                  <dd class="col-sm-9">
+                    {{ formatearFechaRadicacion(objecion.fechaobjecion) }}
+                  </dd>
+                  <dt class="col-sm-3">Radicado ORFEO</dt>
+                  <dd class="col-sm-9">
+                    {{ objecion.numero_radicado_orfeo ?? 'Sin información' }}
+                  </dd>
                   <dt class="col-sm-3">Estado</dt>
                   <dd class="col-sm-9">{{ objecion.estado?.nombre ?? 'Sin información' }}</dd>
                   <dt class="col-sm-3">Comparendo</dt>

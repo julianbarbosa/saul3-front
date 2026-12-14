@@ -61,6 +61,7 @@ describe('BandejaObjecionesService', () => {
         id: 139,
         fechaobjecion: '2026-12-13T19:36:53.000000Z',
         idcomparendo: 619936,
+        numero_radicado_orfeo: '20264199800094362',
         imponermedida: null,
         argumentos: 'Solicito revisión del comparendo',
         telefono: '3001234567',
