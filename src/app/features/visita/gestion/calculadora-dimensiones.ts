@@ -7,8 +7,12 @@
  *
  * Se acepta:
  * - números con coma o punto decimal (`11,00`, `59.70`, `1.234,50`);
- * - unidades que se ignoran: m, mt, mts, ml, m2, m², metro(s);
- * - operadores `+`, `-`, `x` / `X` / `×` / `*`, `/` y paréntesis.
+ * - unidades que se ignoran: m, mt, mts, ml, m2, m², m^2, metro(s);
+ * - operadores `+`, `-`, `x` / `X` / `×` / `*`, `/`, paréntesis y potencia `^`
+ *   (exponente entero de 0 a 3, p. ej. `5^2` para un área cuadrada);
+ * - raíz cuadrada: `raiz(16)`, `raiz 16` o `√16`;
+ * - π: `pi` o `π` (círculo: `pi x 3^2`);
+ * - porcentaje: `30%` = 0,30 (p. ej. `80 x 30%` = 24 m²).
  *
  * No usa `eval` ni `Function`: la expresión se recorre con un analizador propio.
  */
@@ -21,17 +25,23 @@ export type ResultadoDimensiones =
 /** Límite para no procesar textos que no son medidas. */
 const LONGITUD_MAXIMA = 200;
 
-/** Unidades de medida que se quitan antes de calcular. La `x` después de la unidad se conserva. */
-const UNIDADES = /(metros?|mts?|ml|m2|m²|m)\.?(?![a-wyz])/g;
+/**
+ * Unidades de medida que se quitan antes de calcular, también con exponente (`m^2`).
+ * La `x` después de la unidad se conserva.
+ */
+const UNIDADES = /(metros?|mts?|ml|m2|m²|m)(\^\d)?\.?(?![a-wyz])/g;
 
-const CARACTERES_VALIDOS = /^[\d.,+\-*/()\s]*$/;
+const CARACTERES_VALIDOS = /^[\d.,+\-*/^()%√π\s]*$/;
+
+/** Exponente máximo de `^`: 2 = área, 3 = volumen. Evita números absurdos. */
+const EXPONENTE_MAXIMO = 3;
 
 export const MENSAJE_DIMENSION_INVALIDA =
-  'Use solo números, unidades (m, mt) y los signos + - x / ( ). Ej: (11,00 x 59,70) - 2';
+  'Use solo números, unidades (m, mt), pi, raiz y los signos + - x / ^ % ( ). Ej: (11,00 x 59,70) - 2';
 
 type Token =
   | { tipo: 'numero'; valor: number }
-  | { tipo: 'operador'; valor: '+' | '-' | '*' | '/' }
+  | { tipo: 'operador'; valor: '+' | '-' | '*' | '/' | '^' | '%' | '√' }
   | { tipo: 'parentesis'; valor: '(' | ')' };
 
 class ErrorExpresion extends Error {}
@@ -48,6 +58,8 @@ export function calcularArea(texto: string | null | undefined): ResultadoDimensi
 
   const expresion = original
     .toLowerCase()
+    .replace(/ra[ií]z/g, '√')
+    .replace(/pi/g, 'π')
     .replace(UNIDADES, ' ')
     .replace(/[x×]/g, '*');
 
@@ -95,11 +107,14 @@ function tokens(expresion: string): Token[] {
         i++;
       }
       lista.push({ tipo: 'numero', valor: numeroDesdeTexto(expresion.slice(inicio, i)) });
+    } else if (caracter === 'π') {
+      lista.push({ tipo: 'numero', valor: Math.PI });
+      i++;
     } else if (caracter === '(' || caracter === ')') {
       lista.push({ tipo: 'parentesis', valor: caracter });
       i++;
     } else {
-      lista.push({ tipo: 'operador', valor: caracter as '+' | '-' | '*' | '/' });
+      lista.push({ tipo: 'operador', valor: caracter as '+' | '-' | '*' | '/' | '^' | '%' | '√' });
       i++;
     }
   }
@@ -125,8 +140,13 @@ function numeroDesdeTexto(texto: string): number {
 /**
  * Analizador descendente:
  *   expresion := termino (('+' | '-') termino)*
- *   termino   := factor (('*' | '/') factor)*
- *   factor    := ('+' | '-') factor | numero | '(' expresion ')'
+ *   termino   := unario (('*' | '/') unario)*
+ *   unario    := ('+' | '-') unario | porcentaje
+ *   porcentaje:= potencia ('%')?
+ *   potencia  := raiz ('^' exponente)?
+ *   raiz      := '√' raiz | primario
+ *   primario  := numero | π | '(' expresion ')'
+ * El signo se aplica después de la potencia, como en matemáticas: -3^2 = -9.
  */
 class Analizador {
   private posicion = 0;
@@ -157,11 +177,11 @@ class Analizador {
   }
 
   private termino(): number {
-    let valor = this.factor();
+    let valor = this.unario();
     let token = this.actual();
     while (token?.tipo === 'operador' && (token.valor === '*' || token.valor === '/')) {
       this.posicion++;
-      const derecha = this.factor();
+      const derecha = this.unario();
       if (token.valor === '/' && derecha === 0) {
         throw new ErrorExpresion('No se puede dividir entre cero.');
       }
@@ -171,7 +191,67 @@ class Analizador {
     return valor;
   }
 
-  private factor(): number {
+  private unario(): number {
+    const token = this.actual();
+    if (token?.tipo === 'operador' && (token.valor === '+' || token.valor === '-')) {
+      this.posicion++;
+      const valor = this.unario();
+      return token.valor === '-' ? -valor : valor;
+    }
+    return this.porcentaje();
+  }
+
+  /** `30%` = 0,30. */
+  private porcentaje(): number {
+    const valor = this.potencia();
+    const token = this.actual();
+    if (token?.tipo === 'operador' && token.valor === '%') {
+      this.posicion++;
+      return valor / 100;
+    }
+    return valor;
+  }
+
+  private potencia(): number {
+    const base = this.raiz();
+    const token = this.actual();
+    if (token?.tipo !== 'operador' || token.valor !== '^') {
+      return base;
+    }
+    this.posicion++;
+    return base ** this.exponente();
+  }
+
+  /** Solo un número entero de 0 a EXPONENTE_MAXIMO, sin signos ni paréntesis. */
+  private exponente(): number {
+    const token = this.actual();
+    if (
+      token?.tipo !== 'numero' ||
+      !Number.isInteger(token.valor) ||
+      token.valor > EXPONENTE_MAXIMO
+    ) {
+      throw new ErrorExpresion(
+        `Después de ^ va un número entero de 0 a ${EXPONENTE_MAXIMO}. Ej: 5^2`,
+      );
+    }
+    this.posicion++;
+    return token.valor;
+  }
+
+  private raiz(): number {
+    const token = this.actual();
+    if (token?.tipo !== 'operador' || token.valor !== '√') {
+      return this.primario();
+    }
+    this.posicion++;
+    const valor = this.raiz();
+    if (valor < 0) {
+      throw new ErrorExpresion('No se puede sacar raíz de un número negativo.');
+    }
+    return Math.sqrt(valor);
+  }
+
+  private primario(): number {
     const token = this.actual();
     if (token === undefined) {
       throw new ErrorExpresion('Las dimensiones están incompletas: falta un número al final.');
@@ -180,10 +260,6 @@ class Analizador {
 
     if (token.tipo === 'numero') {
       return token.valor;
-    }
-    if (token.tipo === 'operador' && (token.valor === '+' || token.valor === '-')) {
-      const valor = this.factor();
-      return token.valor === '-' ? -valor : valor;
     }
     if (token.tipo === 'parentesis' && token.valor === '(') {
       const valor = this.expresion();

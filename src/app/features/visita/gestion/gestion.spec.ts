@@ -208,17 +208,18 @@ describe('Gestion', () => {
   });
 
   describe('campos obligatorios (KIT UI SAUL3: Input / Select)', () => {
-    // La visita de prueba es «Control Posterior» (findById).
+    // Los obligatorios vienen del API (`requerido`, columna itemvisita.requerido).
     let titular: VisitaCampo;
     let estrato: VisitaCampo;
     let notas: VisitaCampo;
 
     beforeEach(() => {
-      titular = campoTexto(31, 'v_titular', 'Nombre titular', '');
+      titular = { ...campoTexto(31, 'v_titular', 'Nombre titular', ''), requerido: true };
       estrato = {
         ...campoTexto(32, 'v_estrato', 'Estrato', ''),
         tipo: 'select-one',
         opciones: ['1', '2', '3'],
+        requerido: true,
       };
       notas = campoTexto(33, 'v_notas', 'Notas internas', '');
       component.dataForm.set([
@@ -230,7 +231,7 @@ describe('Gestion', () => {
 
     const raiz = (): HTMLElement => fixture.nativeElement;
 
-    it('marca con * los campos de la lista del tipo de control y no los demás', () => {
+    it('marca con * los campos que el API envía como requeridos y no los demás', () => {
       expect(component.esRequerido(titular)).toBe(true);
       expect(component.esRequerido(estrato)).toBe(true);
       expect(component.esRequerido(notas)).toBe(false);
@@ -238,10 +239,10 @@ describe('Gestion', () => {
       expect(raiz().querySelector('label[for="campo-33"] .campo__requerido')).toBeNull();
     });
 
-    it('la marca requerido del API también cuenta', () => {
-      const conMarca = { ...notas, requerido: true };
-      component.dataForm.set([categoriaRegistro([conMarca])]);
-      expect(component.esRequerido(conMarca)).toBe(true);
+    it('sin la marca del API no es obligatorio, aunque se llame como un campo obligatorio', () => {
+      const comuna = campoTexto(34, 'v5_comuna', 'Comuna', '');
+      component.dataForm.set([categoriaRegistro([comuna])]);
+      expect(component.esRequerido(comuna)).toBe(false);
     });
 
     it('Continuar no avanza si faltan obligatorios y muestra «Campo requerido*»', async () => {

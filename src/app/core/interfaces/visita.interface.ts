@@ -109,7 +109,7 @@ export interface VisitaCampo {
   opcionesDominio?: { value: string; label: string }[] | null;
   descripcion: string | null;
   soloLectura: boolean;
-  /** Obligatorio según el API (`parametros.requerido`). La lista local se aplica en la pantalla. */
+  /** Obligatorio según el API (columna `itemvisita.requerido` = 1). */
   requerido?: boolean;
   valor: string | number | boolean | null;
   /** Clases Bootstrap u otras para el contenedor del campo (ej. col-md-6). */
