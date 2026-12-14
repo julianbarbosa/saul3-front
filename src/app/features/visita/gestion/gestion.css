@@ -27,9 +27,9 @@
 
 .gestion-sidebar {
   position: sticky;
-  top: 1rem;
+  top: calc(var(--ssj-header-alto, 0px) + var(--ssj-banner-alto, 0px) + 1rem);
   flex: 0 0 15rem;
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100vh - var(--ssj-header-alto, 0px) - var(--ssj-banner-alto, 0px) - 2rem);
   overflow-y: auto;
   padding: 0.75rem;
   border: 1px solid #e0e0e0;

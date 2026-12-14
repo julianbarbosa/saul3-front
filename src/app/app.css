@@ -2,6 +2,8 @@
   position: sticky;
   top: 0;
   z-index: 1100;
+  box-sizing: border-box;
+  height: 2rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -15,4 +17,8 @@
   letter-spacing: 0.06em;
   text-align: center;
   border-bottom: 1px solid #d97706;
+}
+
+body:has(.env-pruebas-banner) {
+  --ssj-banner-alto: 2rem;
 }
