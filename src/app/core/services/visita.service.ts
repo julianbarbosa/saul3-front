@@ -5,7 +5,11 @@ import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { HTTP_SKIP_LOADING } from '../interceptors/http-loading.interceptor';
 import {
+  AccionEstadoVisita,
   AdjuntoVisita,
+  DatosFirmaVisita,
+  EstadoFinalVisita,
+  VisitaCambioEstadoRespuesta,
   PersonaSaulRaw,
   VisitaAccionRespuesta,
   VisitaCampo,
@@ -166,6 +170,43 @@ export class VisitaService {
 
   /************************************************************************************** */
   /* ---------- Acciones sobre una visita ---------- */
+
+  /**
+   * Botones de estado de la gestión (Enviar a revisión, Pasar a firma, Devolver, Firmar).
+   * `comentario` es el comentario interno: queda en el historial de la solicitud.
+   * `firma` solo aplica a «firmar»: estado final y nueva visita (saul3 los valida).
+   */
+  cambiarEstado(
+    idVisita: number,
+    accion: AccionEstadoVisita,
+    comentario: string,
+    firma: DatosFirmaVisita | null = null,
+  ): Observable<VisitaCambioEstadoRespuesta> {
+    const cuerpo: {
+      comentario: string;
+      idEstadoFinal?: number;
+      requiereNuevaVisita?: boolean;
+      fechaNuevaVisita?: string;
+    } = { comentario };
+    if (accion === 'firmar' && firma !== null) {
+      cuerpo.idEstadoFinal = firma.idEstadoFinal;
+      cuerpo.requiereNuevaVisita = firma.fechaNuevaVisita !== null;
+      if (firma.fechaNuevaVisita !== null) {
+        cuerpo.fechaNuevaVisita = firma.fechaNuevaVisita;
+      }
+    }
+    return this.http.post<VisitaCambioEstadoRespuesta>(
+      `${this.baseUrl}/visita/${idVisita}/${accion}`,
+      cuerpo,
+    );
+  }
+
+  /** GET `/visita/estados-finales`: opciones de «Estado final de visita» (solo quien firma). */
+  listarEstadosFinales(): Observable<EstadoFinalVisita[]> {
+    return this.http
+      .get<{ success: boolean; data: EstadoFinalVisita[] }>(`${this.baseUrl}/visita/estados-finales`)
+      .pipe(map((respuesta) => respuesta.data ?? []));
+  }
 
   anularVisita(idVisita: number): Observable<VisitaAccionRespuesta> {
     return this.http.post<VisitaAccionRespuesta>(`${this.baseUrl}/visita/anular-visita/${idVisita}`, {

@@ -46,6 +46,54 @@
       </div>
     }
 
+    <!-- «Firma de Visita» de SAUL: estado final y, si se pide, la fecha de la nueva visita. -->
+    @if (puedeActuar('visita_firmar', ['preaprobada'])) {
+      <div class="acciones-visita__firma" role="group" aria-labelledby="firma-visita-titulo">
+        <h2 id="firma-visita-titulo" class="acciones-visita__titulo">Firma de la visita</h2>
+        <div class="acciones-visita__firma-campos">
+          <app-select
+            id="estado-final-visita"
+            label="Estado final de visita"
+            [options]="opcionesEstadoFinal()"
+            [value]="idEstadoFinal()"
+            [required]="true"
+            [validar]="validarEstadoFinal()"
+            [disabled]="guardando()"
+            (valueChange)="idEstadoFinal.set($event)"
+          />
+
+          <div class="form-check acciones-visita__nueva-visita">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="requiere-nueva-visita"
+              [checked]="requiereNuevaVisita()"
+              [disabled]="guardando()"
+              (change)="cambiarRequiereNuevaVisita($event)"
+            />
+            <label class="form-check-label" for="requiere-nueva-visita">
+              ¿Requiere una nueva visita?
+            </label>
+          </div>
+
+          @if (requiereNuevaVisita()) {
+            <app-calendario
+              class="acciones-visita__fecha-nueva-visita"
+              id="fecha-nueva-visita"
+              label="Fecha de la nueva visita"
+              [value]="fechaNuevaVisita()"
+              [min]="fechaMinimaNuevaVisita"
+              [required]="true"
+              [invalidoExterno]="errorFechaNuevaVisita() !== ''"
+              [mensajeError]="errorFechaNuevaVisita() || mensajeCampoRequerido"
+              [disabled]="guardando()"
+              (valueChange)="cambiarFechaNuevaVisita($event)"
+            />
+          }
+        </div>
+      </div>
+    }
+
     <!-- Debajo y fuera del recuadro, a la derecha: informe y cambios de estado de la visita. -->
     <div class="acciones-visita__flujo" role="group" aria-label="Informe y estado de la visita">
       <app-button
@@ -93,7 +141,7 @@
           variante="exito"
           [relleno]="true"
           [disabled]="guardando()"
-          (clicked)="firmar.emit()"
+          (clicked)="alFirmar()"
         />
       }
     </div>

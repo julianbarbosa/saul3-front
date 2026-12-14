@@ -399,15 +399,35 @@
         [estado]="visitaDetalle()?.estado ?? null"
         [idVisitador]="visitaDetalle()?.idVisitador ?? null"
         [generandoInforme]="generandoInforme()"
+        [guardando]="cambiandoEstado()"
         [modoObservacion]="modoObservacion"
+        [estadosFinales]="estadosFinales()"
         (generarPdf)="generarInforme()"
+        (enviarRevision)="cambiarEstado('enviar-revision')"
+        (pasarFirma)="cambiarEstado('pasar-firma')"
+        (devolver)="cambiarEstado('devolver')"
+        (firmar)="cambiarEstado('firmar', $event)"
         (cambiarRadicado)="cambiarRadicado()"
       />
     </div>
   </div>
 }
 
-<!-- Resultado exitoso de «Generar PDF». -->
+<!-- Confirmación de los botones de estado (Enviar a revisión, Pasar a firma, Devolver, Firmar). -->
+@if (confirmacionCambioEstado(); as confirmacion) {
+  <app-modal-mensaje
+    [visible]="true"
+    [titulo]="confirmacion.titulo"
+    [mensaje]="confirmacion.mensaje"
+    [variante]="confirmacion.variante"
+    etiquetaBoton="Cancelar"
+    [etiquetaBotonSecundario]="confirmacion.boton"
+    (cerrar)="cancelarCambioEstado()"
+    (accionSecundaria)="confirmarCambioEstado()"
+  />
+}
+
+<!-- Resultado exitoso de «Generar PDF» y de los cambios de estado. -->
 <app-modal-mensaje
   [visible]="mensajeExito() !== ''"
   titulo="Operación exitosa"

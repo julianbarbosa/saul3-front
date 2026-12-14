@@ -1,8 +1,12 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import {
+  AccionEstadoVisita,
+  DatosFirmaVisita,
+  VisitaCambioEstadoRespuesta,
   VisitaCampo,
   VisitaDetalle,
   VisitaDuplicada,
@@ -20,6 +24,27 @@ const visitaApi = {
   fallaDetalle: false,
   /** true: generar (obtenerFormulario) responde con error, como pasa en algunas visitas. */
   fallaFormulario: false,
+  /** Cambios de estado pedidos (Enviar a revisión, Devolver, Pasar a firma, Firmar). */
+  cambiosEstado: [] as {
+    idVisita: number;
+    accion: AccionEstadoVisita;
+    comentario: string;
+    firma: DatosFirmaVisita | null;
+  }[],
+  /** Respuesta de saul3 al cambio de estado; un HttpErrorResponse simula el error. */
+  respuestaCambioEstado: { success: true, msg: 'La visita quedó en estado «Pendiente por verificar».' } as
+    | VisitaCambioEstadoRespuesta
+    | HttpErrorResponse,
+  cambiarEstado: (
+    idVisita: number,
+    accion: AccionEstadoVisita,
+    comentario: string,
+    firma: DatosFirmaVisita | null = null,
+  ) => {
+    visitaApi.cambiosEstado.push({ idVisita, accion, comentario, firma });
+    const respuesta = visitaApi.respuestaCambioEstado;
+    return respuesta instanceof HttpErrorResponse ? throwError(() => respuesta) : of(respuesta);
+  },
   /** Visitas en proceso que responde /visita/validar-direccion. */
   duplicadas: [] as VisitaDuplicada[],
   consultasDuplicadas: [] as { direccion: string; npn: string | null; excluir: number | null }[],
@@ -83,6 +108,11 @@ describe('Gestion', () => {
     visitaApi.llamadas = [];
     visitaApi.fallaDetalle = false;
     visitaApi.fallaFormulario = false;
+    visitaApi.cambiosEstado = [];
+    visitaApi.respuestaCambioEstado = {
+      success: true,
+      msg: 'La visita quedó en estado «Pendiente por verificar».',
+    };
     // El id de la visita ya no va en la URL: el componente lo lee de history.state o de la sesión del tab.
     sessionStorage.setItem(ID_VISITA_GESTION_SESION, '3931');
     await TestBed.configureTestingModule({
@@ -108,6 +138,93 @@ describe('Gestion', () => {
     await fixture.whenStable();
     // cargarFormulario encadena dos await (generar → findById): se deja terminar la cadena.
     await new Promise((resolver) => setTimeout(resolver));
+  });
+
+  describe('botones de estado (Enviar a revisión, Devolver, Pasar a firma, Firmar)', () => {
+    it('pide confirmación con el modal de mensajes antes de llamar a saul3', () => {
+      component.cambiarEstado('enviar-revision');
+      fixture.detectChanges();
+
+      expect(visitaApi.cambiosEstado).toEqual([]);
+      // La pantalla tiene varios app-modal-mensaje; solo el de confirmación tiene contenido.
+      const textos = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('app-modal-mensaje'),
+      ].map((modal) => modal.textContent ?? '');
+      expect(textos.some((texto) => texto.includes('¿Confirma que desea enviar la visita a revisión?'))).toBe(
+        true,
+      );
+      expect(component.confirmacionCambioEstado()?.boton).toBe('Enviar a revisión');
+    });
+
+    it('al confirmar envía el comentario interno, muestra el mensaje y vuelve a consultar la visita', async () => {
+      component.comentarioInterno.set('  Revisar fotos  ');
+      visitaApi.llamadas = [];
+
+      component.cambiarEstado('enviar-revision');
+      await component.confirmarCambioEstado();
+
+      expect(visitaApi.cambiosEstado).toEqual([
+        { idVisita: 3931, accion: 'enviar-revision', comentario: 'Revisar fotos', firma: null },
+      ]);
+      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(component.mensajeExito()).toBe('La visita quedó en estado «Pendiente por verificar».');
+      expect(component.comentarioInterno()).toBe('');
+      expect(visitaApi.llamadas).toEqual(['findById 3931']);
+      expect(component.cambiandoEstado()).toBe(false);
+    });
+
+    it('firmar envía el estado final y la nueva visita, y lo avisa en la confirmación', async () => {
+      const firma = { idEstadoFinal: 7, fechaNuevaVisita: '2099-12-31' };
+
+      component.cambiarEstado('firmar', firma);
+      expect(component.confirmacionCambioEstado()?.mensaje).toContain(
+        'Se creará una nueva visita para el 31/12/2099.',
+      );
+      expect(component.confirmacionCambioEstado()?.variante).toBe('advertencia');
+      await component.confirmarCambioEstado();
+
+      expect(visitaApi.cambiosEstado[0]).toEqual({
+        idVisita: 3931,
+        accion: 'firmar',
+        comentario: '',
+        firma,
+      });
+    });
+
+    it('si el usuario cancela, no llama a saul3', async () => {
+      component.cambiarEstado('devolver');
+      component.cancelarCambioEstado();
+      await component.confirmarCambioEstado();
+
+      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(visitaApi.cambiosEstado).toEqual([]);
+    });
+
+    it('muestra el mensaje de saul3 cuando no se permite (barrio y comuna)', async () => {
+      component.comentarioInterno.set('No borrar');
+      visitaApi.respuestaCambioEstado = new HttpErrorResponse({
+        status: 422,
+        error: { success: false, msg: 'Debe asignar barrio y comuna a la visita antes de continuar.' },
+      });
+
+      component.cambiarEstado('pasar-firma');
+      await component.confirmarCambioEstado();
+
+      expect(component.mensajeError()).toBe('Debe asignar barrio y comuna a la visita antes de continuar.');
+      expect(component.mensajeExito()).toBe('');
+      // Si falla, el comentario no se pierde.
+      expect(component.comentarioInterno()).toBe('No borrar');
+      expect(component.cambiandoEstado()).toBe(false);
+    });
+
+    it('en modo observación no abre la confirmación', () => {
+      component.modoObservacion = true;
+
+      component.cambiarEstado('firmar', { idEstadoFinal: 7, fechaNuevaVisita: null });
+
+      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(visitaApi.cambiosEstado).toEqual([]);
+    });
   });
 
   describe('modo Normal: pasos numerados (KIT UI SAUL3, pág. 12)', () => {
