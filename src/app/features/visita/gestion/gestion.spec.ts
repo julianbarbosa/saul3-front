@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -14,6 +15,7 @@ import {
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
+import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
 import { Gestion, ID_VISITA_GESTION_SESION } from './gestion';
 
 const visitaApi = {
@@ -696,37 +698,26 @@ describe('Gestion', () => {
     label,
   });
 
-  it('muestra la lista de barrios en todos los formularios (datos reales de itemvisita)', () => {
-    const barrios = [
-      campoItem(30, 'v5_nombre_barrio', 'Nombre barrio', 'BARRIO O URBANIZACIÓN'),
-      campoItem(31, 'v6_nombre_barrio', 'Nombre barrio'),
-      campoItem(32, 'v13_nombre_barrio', 'Nombre barrio'),
-      campoItem(33, 'v15_nombre_barrio', 'Barrio', 'BARRIO O URBANIZACIÓN'),
-    ];
-    const otros = [
-      campoItem(34, 'v5_codigo_barrio', 'Codigo barrio', 'Código de barrio'),
-      campoItem(35, 'v6_codigo_barrio', 'Codigo barrio'),
-      campoItem(36, 'tipo_urbanizacion', 'Tipo Urbanización'),
-      campoItem(37, 'barrio_sector', 'Barrio o Sector'),
-      campoItem(38, 'comuna_corregimiento', 'Comuna o Corregimiento'),
-    ];
+  it('pinta el campo de barrio con la lista de catastro y guarda lo elegido', () => {
+    const barrio = campoItem(40, 'v6_nombre_barrio', 'Nombre barrio');
+    component.barrios.set([{ idbarrio: 1, nombre: 'San Fernando', codigo: '1904' }]);
+    component.dataForm.set([categoriaRegistro([barrio])]);
+    fixture.detectChanges();
 
-    for (const campo of barrios) {
-      expect(component.esCampoBarrio(campo), campo.codigo).toBe(true);
-    }
-    for (const campo of otros) {
-      expect(component.esCampoBarrio(campo), campo.codigo).toBe(false);
-    }
+    const lista = fixture.debugElement.query(By.directive(CampoBarrioVisita));
+    expect(lista).not.toBeNull();
+    lista.componentInstance.elegir('San Fernando');
+
+    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_nombre_barrio', valor: 'San Fernando' }]);
   });
 
   it('al elegir el barrio llena «Codigo barrio» y «Comuna» del mismo formulario (v6)', () => {
     const barrio = campoItem(40, 'v6_nombre_barrio', 'Nombre barrio');
     const codigo = campoItem(41, 'v6_codigo_barrio', 'Codigo barrio');
     const comuna = campoItem(42, 'v6_comuna', 'Comuna');
-    component.barrios.set([{ idbarrio: 1, nombre: 'San Fernando', codigo: '1904' }]);
     component.dataForm.set([categoriaRegistro([barrio, codigo, comuna])]);
 
-    component.seleccionarBarrio(barrio, 'San Fernando');
+    component.seleccionarBarrio(barrio, { nombre: 'San Fernando', codigo: '1904', comuna: '19' });
 
     expect(visitaApi.enviados).toEqual([
       { codigo: 'v6_nombre_barrio', valor: 'San Fernando' },
@@ -902,7 +893,7 @@ describe('Gestion', () => {
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
     expect(visitaApi.imagenes).toBe(0);
-    expect(component.archivoPendiente(campo.codigo)).toBeNull();
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBeNull();
     expect(component.mensajeError()).toContain('no es una imagen válida');
   });
 
@@ -927,14 +918,55 @@ describe('Gestion', () => {
     component.idVisita = 9;
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
-    expect(component.archivoPendiente(campo.codigo)).toBe(archivo);
-    expect(component.vistaPrevia(campo.codigo)).toContain('blob:');
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBe(archivo);
+    expect(component.imagenes.vistaPrevia(campo.codigo)).toContain('blob:');
     expect(campo.valor).toBe('fachada-guardada.png');
 
-    component.limpiarSeleccion(campo);
+    component.imagenes.quitarSeleccion(campo.codigo);
 
-    expect(component.archivoPendiente(campo.codigo)).toBeNull();
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBeNull();
     expect(campo.valor).toBe('fachada-guardada.png');
+  });
+
+  it('al guardar una imagen editada la muestra de una vez, sin volver a descargarla', async () => {
+    const campo = {
+      id: 32,
+      codigo: 'v13_imagen_registro2',
+      nombre: 'Imagen registro2',
+      tipo: 'imagen',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura: false,
+      valor: 'original.png',
+    };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const editada = new File([png], 'original-editada.png', { type: 'image/png' });
+    const guardarOriginal = visitaApi.guardarImagen;
+    const descargarOriginal = visitaApi.descargarDocumento;
+    let descargas = 0;
+    visitaApi.guardarImagen = () =>
+      of({ success: true, msg: 'Almacenamiento Exitoso.', value: 'editada-servidor.png' });
+    visitaApi.descargarDocumento = () => {
+      descargas += 1;
+      return of(new Blob(['img'], { type: 'image/png' }));
+    };
+    try {
+      component.idVisita = 9;
+      // El valor que devuelve saul3 se aplica al campo del formulario (actualizarPorAtributo).
+      component.dataForm.set([categoriaRegistro([campo])]);
+      await component.onImagenEditada(campo, editada);
+      const vistaPrevia = component.imagenes.vistaPrevia(campo.codigo);
+
+      expect(vistaPrevia).toBeNull();
+      expect(campo.valor).toBe('editada-servidor.png');
+      expect(component.imagenes.urlGuardada(campo)).toContain('blob:');
+      expect(descargas).toBe(0);
+    } finally {
+      visitaApi.guardarImagen = guardarOriginal;
+      visitaApi.descargarDocumento = descargarOriginal;
+    }
   });
 
   describe('eliminar la imagen guardada (reglas de los botones de estado)', () => {
@@ -967,15 +999,15 @@ describe('Gestion', () => {
       const campo = campoConImagen();
 
       component.pedirEliminarImagen(campo);
-      expect(component.imagenPorEliminar()).toBe(campo);
+      expect(component.imagenes.porEliminar()).toBe(campo);
       expect(visitaApi.imagenesEliminadas).toEqual([]);
 
       component.eliminarImagen();
 
       expect(visitaApi.imagenesEliminadas).toEqual([{ idVisita: 9, codigo: 'v13_imagen_registro1' }]);
       expect(campo.valor).toBeNull();
-      expect(component.imagenPorEliminar()).toBeNull();
-      expect(component.eliminandoImagen()).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
+      expect(component.imagenes.eliminando()).toBeNull();
     });
 
     it('el revisor puede en Pendiente por verificar', () => {
@@ -996,7 +1028,7 @@ describe('Gestion', () => {
 
       const campo = campoConImagen();
       component.pedirEliminarImagen(campo);
-      expect(component.imagenPorEliminar()).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
     });
 
     it('cancelar no envía nada', () => {
@@ -1004,7 +1036,7 @@ describe('Gestion', () => {
       const campo = campoConImagen();
 
       component.pedirEliminarImagen(campo);
-      component.cancelarEliminarImagen();
+      component.imagenes.porEliminar.set(null);
       component.eliminarImagen();
 
       expect(visitaApi.imagenesEliminadas).toEqual([]);
@@ -1015,10 +1047,10 @@ describe('Gestion', () => {
       preparar('pendientevisita', ['visita_gestionar']);
 
       component.pedirEliminarImagen(campoConImagen(true));
-      expect(component.imagenPorEliminar()).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
 
       component.pedirEliminarImagen({ ...campoConImagen(), valor: null });
-      expect(component.imagenPorEliminar()).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
     });
 
     it('si saul3 rechaza, conserva la imagen y muestra su mensaje', () => {
@@ -1034,77 +1066,6 @@ describe('Gestion', () => {
         'No se pueden eliminar imágenes de la visita en su estado actual.',
       );
     });
-  });
-
-  it('agrupa cada imagen con su descripción opcional, sin mirar el código', () => {
-    const portada = campoImagen(1, 'foto_portada', 'Portada', null);
-    const lateral = campoImagen(2, 'img_lado_a', 'Lateral', 'a.png');
-    const notaLateral = campoTexto(3, 'obs_x', 'Nota lateral', 'izquierda');
-    const trasera = campoImagen(4, 'zz_9', 'Trasera', null);
-    const notaTrasera = campoTexto(5, 'comentario', 'Nota trasera', '');
-    const final = campoImagen(6, 'ultima', 'Final', null);
-    const suelto = { ...campoTexto(7, 'k', 'Fecha', ''), tipo: 'fecha' };
-    const campos = [suelto, portada, lateral, notaLateral, trasera, notaTrasera, final];
-
-    const bloques = component.bloquesCampos(campos);
-
-    expect(bloques.map((bloque) => bloque.campos.map((campo) => campo.id))).toEqual([[7], []]);
-    expect(
-      bloques[1].filas.map((fila) => fila.map((celda) => [celda.campo.id, celda.clase])),
-    ).toEqual([
-      [
-        [1, 'col-12 col-md-6 order-md-1'],
-        [2, 'col-12 col-md-6 order-md-2'],
-        [3, 'col-12 col-md-6 order-md-4 offset-md-6'],
-      ],
-      [
-        [4, 'col-12 col-md-6 order-md-1'],
-        [5, 'col-12 col-md-6 order-md-3'],
-        [6, 'col-12 col-md-6 order-md-2'],
-      ],
-    ]);
-    expect(component.bloquesCampos(campos)).toBe(bloques);
-  });
-
-  it('pone cada descripción bajo su imagen aunque el formulario traiga primero las dos imágenes', () => {
-    const imagen1 = campoImagen(1, 'v15_imagen_registro1', 'Imagen registro1', null);
-    const imagen2 = campoImagen(2, 'v15_imagen_registro2', 'Imagen registro2', null);
-    const descripcion1 = campoTexto(3, 'v15_descripcion_registro1', 'Descripcion registro 1', '');
-    const descripcion2 = campoTexto(4, 'v15_descripcion_registro2', 'Descripcion registro 2', '');
-    const imagen3 = campoImagen(5, 'v15_imagen_registro3', 'Imagen registro3', null);
-    const imagen4 = campoImagen(6, 'v15_imagen_registro4', 'Imagen registro4', null);
-    const descripcion3 = campoTexto(7, 'v15_descripcion_registro3', 'Descripcion registro 3', '');
-    const descripcion4 = campoTexto(8, 'v15_descripcion_registro4', 'Descripcion registro 4', '');
-    const campos = [
-      imagen1,
-      imagen2,
-      descripcion1,
-      descripcion2,
-      imagen3,
-      imagen4,
-      descripcion3,
-      descripcion4,
-    ];
-
-    const bloques = component.bloquesCampos(campos);
-
-    expect(bloques).toHaveLength(1);
-    expect(
-      bloques[0].filas.map((fila) => fila.map((celda) => [celda.campo.id, celda.clase])),
-    ).toEqual([
-      [
-        [1, 'col-12 col-md-6 order-md-1'],
-        [3, 'col-12 col-md-6 order-md-3'],
-        [2, 'col-12 col-md-6 order-md-2'],
-        [4, 'col-12 col-md-6 order-md-4'],
-      ],
-      [
-        [5, 'col-12 col-md-6 order-md-1'],
-        [7, 'col-12 col-md-6 order-md-3'],
-        [6, 'col-12 col-md-6 order-md-2'],
-        [8, 'col-12 col-md-6 order-md-4'],
-      ],
-    ]);
   });
 
   it('pone dos imágenes seguidas sin descripción en la misma fila', () => {

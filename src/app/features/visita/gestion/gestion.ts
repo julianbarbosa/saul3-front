@@ -11,10 +11,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { normalizarNombreCampo } from '../../../core/constants/visita-campos-obligatorios';
 import {
   AccionEstadoVisita,
-  BloquePresentacion,
   DatosFirmaVisita,
   EstadoFinalVisita,
   VisitaCampo,
@@ -29,7 +27,6 @@ import { DireccionSeleccionada } from '../../../core/interfaces/nomenclatura.int
 import { Barrio, CatastroService } from '../../../core/services/catastro.service';
 import { FormatoTextoService } from '../../../core/services/formato-texto.service';
 import { PermisosService } from '../../../core/services/permisos.service';
-import { ValidadorImagenService } from '../../../core/services/validador-imagen.service';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.service';
 import { Button } from '../../../shared/components/button/button';
@@ -63,12 +60,38 @@ import {
   PERMISO_VISITA_REVISAR,
 } from '../components/acciones-visita/acciones-visita';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
+import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { RespuestaVisita } from '../components/respuesta-visita/respuesta-visita';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
+import {
+  ImagenesVisitaService,
+  puedeEliminarImagenesVisita,
+} from '../services/imagenes-visita.service';
 import { calcularArea, formatearArea } from './calculadora-dimensiones';
 import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
+import {
+  bloquesCampos,
+  bloquesCategoria,
+  claseColumna,
+  columnaTitulo,
+  encabezadosVisibles,
+  esImagen,
+  esTablaCompacta,
+  esTextoLargo,
+  etiquetaAccesible,
+  etiquetaAdicional,
+  etiquetaColumna,
+  memorizar,
+  normalizarTexto,
+} from '../utils/distribucion-campos';
+import {
+  esCampoBarrio,
+  esCampoCodigoBarrio,
+  esCampoComuna,
+  SeleccionBarrio,
+} from '../utils/barrio-visita';
 
 export type ModoVisualizacion = 'normal' | 'acordion' | 'horizontal';
 
@@ -124,38 +147,12 @@ interface CambioEstadoPendiente {
 }
 
 /**
- * Nombres (normalizados con `normalizarNombreCampo`) de los campos ligados al barrio.
- * Se comparan contra label (parametro.label), nombre y código de `itemvisita`, que cambian
- * por formulario: v5 «Nombre barrio» (label «BARRIO O URBANIZACIÓN»), v6 y v13 «Nombre barrio»,
- * v15 «Barrio» (label «BARRIO O URBANIZACIÓN»); el código es «Codigo barrio» o «Código de barrio».
- * «Barrio o Sector» (barrio_sector) queda fuera: admite sectores que no están en catastro.
- */
-const NOMBRES_CAMPO_BARRIO: ReadonlySet<string> = new Set([
-  'barrio urbanizacion',
-  'nombre barrio',
-  'barrio',
-]);
-const NOMBRES_CAMPO_CODIGO_BARRIO: ReadonlySet<string> = new Set(['codigo barrio']);
-const NOMBRES_CAMPO_COMUNA: ReadonlySet<string> = new Set(['comuna']);
-
-/**
  * Columnas de «Datos Presuntas Infracciones» (Control Preventivo). Se reconocen por el código
  * del campo (infraccion1_areas…) o por el encabezado de la columna («Dimensiones», «Área (m2)»),
  * sin tildes ni mayúsculas. Solo se emparejan dentro de la misma fila de la tabla.
  */
 const CLAVE_COLUMNA_DIMENSIONES = 'dimension';
 const CLAVE_COLUMNA_AREA = 'area';
-
-interface ParRegistro {
-  imagen: VisitaCampo;
-  descripcion: VisitaCampo | null;
-}
-
-interface CeldaRegistro {
-  campo: VisitaCampo;
-  clase: string;
-  salto: boolean;
-}
 
 /** Qué pinta cada paso de la línea de avance. */
 export type TipoPaso = 'mapa' | 'categoria' | 'adjuntos' | 'observaciones';
@@ -170,11 +167,6 @@ export interface PasoFormulario extends PasoLineaAvance {
   categoria: VisitaCategoria | null;
 }
 
-interface BloqueCampos {
-  id: number;
-  filas: CeldaRegistro[][];
-  campos: VisitaCampo[];
-}
 
 @Component({
   selector: 'app-gestion',
@@ -184,6 +176,7 @@ interface BloqueCampos {
     AdjuntosVisita,
     Button,
     Calendario,
+    CampoBarrioVisita,
     CampoImagen,
     FormViewer,
     InputDireccion,
@@ -198,6 +191,7 @@ interface BloqueCampos {
   ],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
+  providers: [ImagenesVisitaService],
 })
 export class Gestion implements OnInit, OnDestroy {
   /** Id reservado para la categoría fija «Mapa» (no viene del API). */
@@ -359,9 +353,10 @@ export class Gestion implements OnInit, OnDestroy {
   private readonly formatoTextoService = inject(FormatoTextoService);
   private readonly route = inject(ActivatedRoute);
   private readonly catastroService = inject(CatastroService);
-  private readonly validadorImagen = inject(ValidadorImagenService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly permisos = inject(PermisosService);
+  /** Fotos de los campos: pendientes, vistas previas, guardadas, editor y eliminar. */
+  readonly imagenes = inject(ImagenesVisitaService);
 
   /** Barrios de catastro para el campo «Barrio o Urbanización». */
   readonly barrios = signal<Barrio[]>([]);
@@ -415,24 +410,10 @@ export class Gestion implements OnInit, OnDestroy {
   );
 
   private readonly versionCampo = new Map<string, number>();
-  private readonly archivosPendientes = new Map<string, { file: File; vistaPrevia: string }>();
-  private readonly archivoEnviado = new Map<string, File>();
-  /** Última selección por campo: si llega otra mientras se valida, la anterior se descarta. */
-  private readonly seleccionEnCurso = new Map<string, number>();
-  private readonly bloquesPorCampos = new WeakMap<VisitaCampo[], BloqueCampos[]>();
-  private readonly sueltosPorCategoria = new WeakMap<VisitaCategoria, VisitaCampo[]>();
-  private readonly bloquesPorCategoria = new WeakMap<VisitaCategoria, BloquePresentacion[]>();
-  private readonly encabezadosPorTabla = new WeakMap<VisitaTabla, string[]>();
-  private readonly columnaTituloPorTabla = new WeakMap<VisitaTabla, 'titulo' | null>();
   private readonly contextoPorCampo = new WeakMap<
     VisitaCampo,
     { campo: VisitaCampo; etiqueta: string; ocultarEtiqueta: boolean }
   >();
-  private readonly imagenesNoDisponibles = new Set<string>();
-    /** Imágenes guardadas descargadas con token (nombre → URL blob:). */
-  private readonly imagenesGuardadas = signal(new Map<string, string | null>());
-  private readonly descargandoImagenes = new Set<string>();
-  private readonly extensionesImagen = ['png', 'jpeg', 'jpg'];
 
   get visualizacionSeleccionada(): string {
     return this.etiquetaPorModo[this.visualizacion];
@@ -484,9 +465,7 @@ export class Gestion implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     sessionStorage.removeItem(ID_VISITA_GESTION_SESION);
-    this.cerrarEditor();
-    this.liberarSelecciones();
-    this.liberarImagenesGuardadas();
+    this.imagenes.liberarTodo();
   }
 
   /** Id recibido al navegar (state) o al recargar (sessionStorage del mismo tab). */
@@ -505,10 +484,7 @@ export class Gestion implements OnInit, OnDestroy {
     this.pasoActual.set(0);
     this.pasosHechos.set(new Set());
     this.categoriasValidadas.set(new Set());
-    this.cerrarEditor();
-    this.liberarSelecciones();
-    this.liberarImagenesGuardadas();
-    this.imagenesNoDisponibles.clear();
+    this.imagenes.liberarTodo();
     this.idVisita = idVisita;
     this.visitaDetalle.set(null);
     this.mensajeError.set('');
@@ -796,9 +772,7 @@ export class Gestion implements OnInit, OnDestroy {
 
   private tieneValor(campo: VisitaCampo): boolean {
     if (this.esImagen(campo)) {
-      return (
-        this.archivoPendiente(campo.codigo) !== null || this.referenciaGuardada(campo) !== null
-      );
+      return this.imagenes.tieneImagen(campo);
     }
     const texto = this.valorCampo(campo).trim();
     return texto.length > 0 && texto !== 'null';
@@ -811,12 +785,6 @@ export class Gestion implements OnInit, OnDestroy {
       control?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       control?.focus({ preventScroll: true });
     });
-  }
-
-  private nombresNormalizados(campo: VisitaCampo): string[] {
-    return [campo.label, campo.nombre, campo.codigo]
-      .map(normalizarNombreCampo)
-      .filter((n) => n.length > 0);
   }
 
   esCategoriaMapa(id: number): boolean {
@@ -1106,13 +1074,9 @@ export class Gestion implements OnInit, OnDestroy {
     );
   }
 
-  esImagen(campo: VisitaCampo): boolean {
-    return campo.tipo === 'imagen';
-  }
-
-  esTextoLargo(campo: VisitaCampo): boolean {
-    return campo.tipo === 'texto-largo';
-  }
+  readonly esImagen = esImagen;
+  readonly esCampoBarrio = esCampoBarrio;
+  readonly esTextoLargo = esTextoLargo;
 
   esFecha(campo: VisitaCampo): boolean {
     return campo.tipo === 'fecha';
@@ -1136,133 +1100,24 @@ export class Gestion implements OnInit, OnDestroy {
     this.saveItem(campo);
   }
 
-  /** Ancho en la grilla, decidido solo por el tipo de campo. */
-  claseColumna(campo: VisitaCampo): string {
-    return this.esTextoLargo(campo) ? 'col-12' : 'col-12 col-md-6';
+  /* ---------- Acomodo de campos y tablas (utils/distribucion-campos) ---------- */
+
+  readonly claseColumna = claseColumna;
+  readonly bloquesCategoria = memorizar(bloquesCategoria);
+  readonly bloquesCampos = memorizar(bloquesCampos);
+  readonly columnaTitulo = memorizar(columnaTitulo);
+  readonly encabezadosVisibles = memorizar(encabezadosVisibles);
+  readonly esTablaCompacta = esTablaCompacta;
+  readonly etiquetaColumna = etiquetaColumna;
+  readonly etiquetaAccesible = etiquetaAccesible;
+
+  mostrarTitulo(tabla: VisitaTabla): boolean {
+    return this.columnaTitulo(tabla) !== null;
   }
 
-  /** Orden de tablas y campos. Si la categoría no trae bloques, se arma uno estable. */
-  bloquesCategoria(categoria: VisitaCategoria): BloquePresentacion[] {
-    if (categoria.bloques?.length) {
-      return categoria.bloques;
-    }
-    const guardados = this.bloquesPorCategoria.get(categoria);
-    if (guardados) {
-      return guardados;
-    }
-    const bloques: BloquePresentacion[] = categoria.tabla
-      ? [
-          { tabla: categoria.tabla, campos: [] },
-          { tabla: null, campos: this.camposFueraDeTabla(categoria) },
-        ]
-      : [{ tabla: null, campos: categoria.campos }];
-    this.bloquesPorCategoria.set(categoria, bloques);
-    return bloques;
-  }
-
-  /** Campos que no están en la tabla. La celda de la tabla es el mismo objeto, así que no se pinta dos veces. */
-  camposFueraDeTabla(categoria: VisitaCategoria): VisitaCampo[] {
-    const guardados = this.sueltosPorCategoria.get(categoria);
-    if (guardados) {
-      return guardados;
-    }
-    const enTabla = new Set<VisitaCampo>();
-    for (const fila of categoria.tabla?.filas ?? []) {
-      for (const celda of fila.celdas) {
-        if (celda) {
-          enTabla.add(celda);
-        }
-      }
-    }
-    const sueltos = categoria.campos.filter((campo) => !enTabla.has(campo));
-    this.sueltosPorCategoria.set(categoria, sueltos);
-    return sueltos;
-  }
-
-  bloquesCampos(campos: VisitaCampo[]): BloqueCampos[] {
-    const guardados = this.bloquesPorCampos.get(campos);
-    if (guardados) {
-      return guardados;
-    }
-    const bloques: BloqueCampos[] = [];
-    let pares: ParRegistro[] = [];
-    const cerrarPares = (): void => {
-      if (pares.length === 0) {
-        return;
-      }
-      const filas: CeldaRegistro[][] = [];
-      for (let indice = 0; indice < pares.length; indice += 2) {
-        filas.push(this.celdasRegistro(pares[indice], pares[indice + 1]));
-      }
-      bloques.push({ id: filas[0][0].campo.id, filas, campos: [] });
-      pares = [];
-    };
-
-    const descripciones = this.descripcionesDeImagenes(campos);
-    const usadas = new Set(descripciones.values());
-    for (const campo of campos) {
-      if (usadas.has(campo)) {
-        continue;
-      }
-      if (this.esImagen(campo)) {
-        pares.push({ imagen: campo, descripcion: descripciones.get(campo) ?? null });
-        continue;
-      }
-      cerrarPares();
-      bloques.push({ id: campo.id, filas: [], campos: [campo] });
-    }
-    cerrarPares();
-    this.bloquesPorCampos.set(campos, bloques);
-    return bloques;
-  }
-
-  /**
-   * Descripción de cada imagen. Primero por número de registro en el código
-   * (`v13_imagen_registro3` con `v13_descripcion_registro3`), porque algunos tipos de visita
-   * traen las posiciones como imagen 1, imagen 2, descripción 1, descripción 2.
-   * Si el código no trae número, se usa el campo de texto que sigue a la imagen.
-   */
-  private descripcionesDeImagenes(campos: VisitaCampo[]): Map<VisitaCampo, VisitaCampo> {
-    const resultado = new Map<VisitaCampo, VisitaCampo>();
-    const porNumero = new Map<string, VisitaCampo>();
-    for (const campo of campos) {
-      const numero = this.numeroRegistro(campo);
-      const esDescripcion = this.normalizarTexto(campo.codigo ?? '').includes('descrip');
-      if (numero && esDescripcion && !this.esImagen(campo)) {
-        porNumero.set(numero, campo);
-      }
-    }
-    const usadas = new Set<VisitaCampo>();
-    for (const campo of campos) {
-      const numero = this.esImagen(campo) ? this.numeroRegistro(campo) : null;
-      const descripcion = numero ? porNumero.get(numero) : undefined;
-      if (descripcion && !usadas.has(descripcion)) {
-        resultado.set(campo, descripcion);
-        usadas.add(descripcion);
-      }
-    }
-    const reservadas = new Set(porNumero.values());
-    campos.forEach((campo, indice) => {
-      const siguiente = campos[indice + 1];
-      if (
-        this.esImagen(campo) &&
-        !resultado.has(campo) &&
-        siguiente &&
-        !this.esImagen(siguiente) &&
-        !usadas.has(siguiente) &&
-        !reservadas.has(siguiente)
-      ) {
-        resultado.set(campo, siguiente);
-        usadas.add(siguiente);
-      }
-    });
-    return resultado;
-  }
-
-  /** Número final del código del campo (`..._registro3` → `3`), o null si no lo tiene. */
-  private numeroRegistro(campo: VisitaCampo): string | null {
-    const coincidencia = /(\d+)$/.exec(this.normalizarTexto(campo.codigo ?? ''));
-    return coincidencia ? String(Number(coincidencia[1])) : null;
+  /** Texto del campo que no está ya en el encabezado ni en el título de la fila. */
+  etiquetaAdicional(campo: VisitaCampo, encabezado: string, tituloFila: string): string {
+    return etiquetaAdicional(this.labelCampo(campo), encabezado, tituloFila);
   }
 
   contextoCampo(campo: VisitaCampo, etiqueta: string, ocultarEtiqueta = false) {
@@ -1277,157 +1132,7 @@ export class Gestion implements OnInit, OnDestroy {
     return contexto;
   }
 
-  /**
-   * Imágenes en order-md-1/2 y descripciones en order-md-3/4. El orden del DOM
-   * (imagen A, descripción A, imagen B, descripción B) es el de móvil.
-   * Un registro solo conserva order-md-1/3; `salto` (order-md-2) baja su descripción bajo la imagen.
-   * Si A no tiene descripción, la de B se corre con offset-md-6 para quedar bajo su imagen.
-   */
-  private celdasRegistro(izquierda: ParRegistro, derecha?: ParRegistro): CeldaRegistro[] {
-    const clase = 'col-12 col-md-6';
-    const celdas: CeldaRegistro[] = [
-      { campo: izquierda.imagen, clase: `${clase} order-md-1`, salto: false },
-    ];
-    if (izquierda.descripcion) {
-      celdas.push({ campo: izquierda.descripcion, clase: `${clase} order-md-3`, salto: !derecha });
-    }
-    if (!derecha) {
-      return celdas;
-    }
-    celdas.push({ campo: derecha.imagen, clase: `${clase} order-md-2`, salto: false });
-    if (derecha.descripcion) {
-      const desplazamiento = izquierda.descripcion ? '' : ' offset-md-6';
-      celdas.push({
-        campo: derecha.descripcion,
-        clase: `${clase} order-md-4${desplazamiento}`,
-        salto: false,
-      });
-    }
-    return celdas;
-  }
-
-  /**
-   * `titulo`: la API reserva una columna para el título de la fila y alguna fila lo trae.
-   * Si la API no reserva esa columna, no se agrega ninguna (tampoco una de numeración "#").
-   */
-  columnaTitulo(tabla: VisitaTabla): 'titulo' | null {
-    const guardada = this.columnaTituloPorTabla.get(tabla);
-    if (guardada !== undefined) {
-      return guardada;
-    }
-    const columna =
-      tabla.tituloIndependiente &&
-      tabla.filas.some((fila) => this.normalizarTexto(fila.titulo).length > 0)
-        ? 'titulo'
-        : null;
-    this.columnaTituloPorTabla.set(tabla, columna);
-    return columna;
-  }
-
-  mostrarTitulo(tabla: VisitaTabla): boolean {
-    return this.columnaTitulo(tabla) !== null;
-  }
-
-  encabezadosVisibles(tabla: VisitaTabla): string[] {
-    const guardados = this.encabezadosPorTabla.get(tabla);
-    if (guardados) {
-      return guardados;
-    }
-    let encabezados = tabla.encabezados;
-    if (tabla.tituloIndependiente && !this.mostrarTitulo(tabla)) {
-      encabezados = tabla.encabezados.slice(1);
-    }
-    this.encabezadosPorTabla.set(tabla, encabezados);
-    return encabezados;
-  }
-
-  esTablaCompacta(tabla: VisitaTabla): boolean {
-    return this.encabezadosVisibles(tabla).length <= 4;
-  }
-
-  nombreArchivo(campo: VisitaCampo): string {
-    return (
-      this.archivoPendiente(campo.codigo)?.name ||
-      this.referenciaGuardada(campo) ||
-      'Ningún archivo seleccionado'
-    );
-  }
-
-  archivoPendiente(codigo: string): File | null {
-    return this.archivosPendientes.get(codigo)?.file ?? null;
-  }
-
-  vistaPrevia(codigo: string): string | null {
-    return this.archivosPendientes.get(codigo)?.vistaPrevia ?? null;
-  }
-
-  referenciaGuardada(campo: VisitaCampo): string | null {
-    if (typeof campo.valor !== 'string') {
-      return null;
-    }
-    const nombre = campo.valor.trim();
-    return nombre && nombre !== 'null' ? nombre : null;
-  }
-
-  urlImagenGuardada(campo: VisitaCampo): string | null {
-    const nombre = this.referenciaGuardada(campo);
-    if (!nombre) {
-      return null;
-    }
-    const descargadas = this.imagenesGuardadas();
-    if (descargadas.has(nombre)) {
-      return descargadas.get(nombre) ?? null;
-    }
-    this.descargarImagenGuardada(campo.codigo, nombre);
-    return null;
-  }
-
-  private descargarImagenGuardada(codigo: string, nombre: string): void {
-    if (this.descargandoImagenes.has(nombre)) {
-      return;
-    }
-    const descarga = this.visitaService.descargarDocumento(nombre);
-    if (!descarga) {
-      return;
-    }
-    this.descargandoImagenes.add(nombre);
-    // Fuera del pintado actual para no escribir el signal en medio de él (NG0100).
-    queueMicrotask(() => descarga.subscribe({
-      next: (blob) => {
-        if (!this.descargandoImagenes.delete(nombre)) {
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, url));
-      },
-      error: () => {
-        if (!this.descargandoImagenes.delete(nombre)) {
-          return;
-        }
-        this.marcarImagenNoDisponible(codigo);
-        const ruta = this.visitaService.urlDocumento(nombre);
-        this.imagenesGuardadas.update((mapa) => new Map(mapa).set(nombre, ruta));
-      },
-    }));
-  }
-
-  private liberarImagenesGuardadas(): void {
-    for (const url of this.imagenesGuardadas().values()) {
-      if (url) {
-        URL.revokeObjectURL(url);
-      }
-    }
-    this.imagenesGuardadas.set(new Map());
-    this.descargandoImagenes.clear();
-  }
-
-  imagenNoDisponible(codigo: string): boolean {
-    return this.imagenesNoDisponibles.has(codigo);
-  }
-
-  marcarImagenNoDisponible(codigo: string): void {
-    this.imagenesNoDisponibles.add(codigo);
-  }
+  /* ---------- Imágenes de los campos (estado en ImagenesVisitaService) ---------- */
 
   /** Llega desde «Seleccionar» (galería/carpetas) o «Tomar foto» (cámara del celular). */
   async onArchivoSeleccionado(campo: VisitaCampo, event: Event): Promise<void> {
@@ -1439,49 +1144,21 @@ export class Gestion implements OnInit, OnDestroy {
     }
   }
 
-  /* ---------- Edición de imágenes (editor-imagen-visita) ---------- */
-
-  /** Código del campo que se está editando y la imagen cargada en el editor. */
-  readonly edicion = signal<{ codigo: string; imagen: Blob } | null>(null);
-  /** Código del campo cuya imagen guardada se está descargando para editar. */
-  readonly preparandoEdicion = signal<string | null>(null);
-
-  imagenEdicion(codigo: string): Blob | null {
-    const edicion = this.edicion();
-    return edicion?.codigo === codigo ? edicion.imagen : null;
-  }
-
-  /**
-   * Abre el editor con la imagen del campo: la recién seleccionada o, si no hay,
-   * la guardada (se descarga como Blob). La original nunca se modifica.
-   */
+  /** Abre el editor con la foto recién elegida o con la guardada. La original no se modifica. */
   async editarImagen(campo: VisitaCampo): Promise<void> {
-    if (this.soloLectura(campo) || this.idVisita === null || this.preparandoEdicion() !== null) {
-      return;
-    }
-
-    const pendiente = this.archivoPendiente(campo.codigo);
-    if (pendiente) {
-      this.edicion.set({ codigo: campo.codigo, imagen: pendiente });
-      return;
-    }
-
-    const descarga = this.visitaService.descargarDocumento(this.referenciaGuardada(campo) ?? '');
-    if (!descarga) {
+    if (this.soloLectura(campo) || this.idVisita === null || this.imagenes.preparandoEdicion()) {
       return;
     }
     const idVisita = this.idVisita;
-    this.preparandoEdicion.set(campo.codigo);
     try {
-      const imagen = await firstValueFrom(descarga);
-      if (this.idVisita === idVisita) {
-        this.mensajeError.set('');
-        this.edicion.set({ codigo: campo.codigo, imagen });
+      await this.imagenes.abrirEditor(campo);
+      if (this.idVisita !== idVisita) {
+        this.imagenes.cerrarEditor();
+        return;
       }
+      this.mensajeError.set('');
     } catch {
       this.mensajeError.set('No se pudo cargar la imagen guardada para editarla.');
-    } finally {
-      this.preparandoEdicion.set(null);
     }
   }
 
@@ -1490,59 +1167,59 @@ export class Gestion implements OnInit, OnDestroy {
    * saul3 la registra en visitaxdocumento sin borrar la original; el campo queda con la editada.
    */
   async onImagenEditada(campo: VisitaCampo, archivo: File): Promise<void> {
-    this.cerrarEditor();
+    this.imagenes.cerrarEditor();
     await this.procesarArchivo(campo, archivo);
   }
 
-  cerrarEditor(): void {
-    this.edicion.set(null);
+  /** Valida la imagen, la deja como pendiente (vista previa) y la guarda en saul3. */
+  private async procesarArchivo(campo: VisitaCampo, archivo: File): Promise<void> {
+    if (this.soloLectura(campo) || this.idVisita === null) {
+      return;
+    }
+    const idVisita = this.idVisita;
+    const resultado = await this.imagenes.prepararSeleccion(campo, archivo);
+    if (resultado.estado === 'descartada' || this.idVisita !== idVisita) {
+      return;
+    }
+    if (resultado.estado === 'error') {
+      this.mensajeError.set(resultado.mensaje);
+      return;
+    }
+    this.mensajeError.set('');
+    // Zoneless: el estado de las fotos no es signal y esto ocurre tras un await.
+    this.cdr.markForCheck();
+    this.saveItem(campo);
   }
 
-  /* ---------- Eliminar la imagen guardada de un campo ---------- */
-
-  /** Campo cuya imagen se pidió eliminar; mientras no sea null se muestra la confirmación. */
-  readonly imagenPorEliminar = signal<VisitaCampo | null>(null);
-  /** Código del campo cuya imagen se está eliminando en saul3. */
-  readonly eliminandoImagen = signal<string | null>(null);
-
   /**
-   * Reglas de los botones de estado (AccionesVisita) para «Eliminar imagen»:
-   * - Pendiente por visita o Devuelto: permiso visita_gestionar y ser el visitador asignado.
-   * - Pendiente por verificar: permiso visita_revisar.
-   * - Otro estado (en firma, emitida…): nadie.
-   * Solo muestra u oculta el botón; saul3 valida lo mismo en DELETE /visita/{id}/imagen/{codigo}.
+   * «Eliminar imagen» con las reglas de los botones de estado (AccionesVisita). Solo muestra u
+   * oculta el botón; saul3 valida lo mismo en DELETE /visita/{id}/imagen/{codigo}.
    */
   readonly puedeEliminarImagenes = computed(() => {
     const visita = this.visitaDetalle();
-    const estado = (visita?.estado?.codigo ?? '').trim().toLowerCase();
-    if (estado === 'pendientevisita' || estado === 'devuelto') {
-      const usuario = this.permisos.userId();
-      return (
-        this.permisos.tiene(PERMISO_VISITA_GESTIONAR) &&
-        usuario != null &&
-        usuario === (visita?.idVisitador ?? null)
-      );
-    }
-    if (estado === 'pendienteverificar') {
-      return this.permisos.tiene(PERMISO_VISITA_REVISAR);
-    }
-    return false;
+    return puedeEliminarImagenesVisita({
+      estado: visita?.estado?.codigo,
+      idVisitador: visita?.idVisitador,
+      idUsuario: this.permisos.userId(),
+      puedeGestionar: this.permisos.tiene(PERMISO_VISITA_GESTIONAR),
+      puedeRevisar: this.permisos.tiene(PERMISO_VISITA_REVISAR),
+    });
   });
 
   /** Pide confirmación. Mismas reglas que el botón: campo editable, con imagen y con turno. */
   pedirEliminarImagen(campo: VisitaCampo): void {
     if (
       this.soloLectura(campo) ||
-      this.referenciaGuardada(campo) === null ||
+      this.imagenes.referenciaGuardada(campo) === null ||
       !this.puedeEliminarImagenes()
     ) {
       return;
     }
-    this.imagenPorEliminar.set(campo);
+    this.imagenes.porEliminar.set(campo);
   }
 
   mensajeEliminarImagen(): string {
-    const campo = this.imagenPorEliminar();
+    const campo = this.imagenes.porEliminar();
     if (!campo) {
       return '';
     }
@@ -1552,42 +1229,36 @@ export class Gestion implements OnInit, OnDestroy {
     return `¿Desea eliminar la imagen de «${this.labelCampo(campo)}»?${aviso}`;
   }
 
-  cancelarEliminarImagen(): void {
-    this.imagenPorEliminar.set(null);
-  }
-
   /**
    * Vacía el campo en saul3 (DELETE /visita/{id}/imagen/{codigo}). saul3 valida permiso,
    * estado y visitador, que sea un campo de imagen del formulario y que tenga imagen guardada.
    * El archivo y su registro en visitaxdocumento se conservan, igual que con la imagen editada.
    */
   eliminarImagen(): void {
-    const campo = this.imagenPorEliminar();
-    this.imagenPorEliminar.set(null);
+    const campo = this.imagenes.porEliminar();
+    this.imagenes.porEliminar.set(null);
     const idVisita = this.idVisita;
+    const nombre = campo ? this.imagenes.referenciaGuardada(campo) : null;
     if (
       !campo ||
+      nombre === null ||
       idVisita === null ||
       this.soloLectura(campo) ||
       !this.puedeEliminarImagenes() ||
-      this.eliminandoImagen() !== null
+      this.imagenes.eliminando() !== null
     ) {
-      return;
-    }
-    const nombre = this.referenciaGuardada(campo);
-    if (nombre === null) {
       return;
     }
 
     // Una respuesta de un guardado anterior de este campo ya no debe pisar el resultado.
     const version = (this.versionCampo.get(campo.codigo) ?? 0) + 1;
     this.versionCampo.set(campo.codigo, version);
-    this.eliminandoImagen.set(campo.codigo);
+    this.imagenes.eliminando.set(campo.codigo);
     this.mensajeError.set('');
 
     this.visitaService.eliminarImagen(idVisita, campo.codigo).subscribe({
       next: (respuesta) => {
-        this.eliminandoImagen.set(null);
+        this.imagenes.eliminando.set(null);
         if (this.versionCampo.get(campo.codigo) !== version || this.idVisita !== idVisita) {
           return;
         }
@@ -1595,15 +1266,12 @@ export class Gestion implements OnInit, OnDestroy {
           this.mensajeError.set(respuesta?.msg || 'No se pudo eliminar la imagen.');
           return;
         }
-        campo.valor = null;
-        this.liberarSeleccion(campo.codigo);
-        this.imagenesNoDisponibles.delete(campo.codigo);
-        this.olvidarImagenGuardada(nombre);
+        this.imagenes.confirmarEliminada(campo, nombre);
         // Zoneless: el valor del campo no es signal.
         this.cdr.markForCheck();
       },
       error: (error: unknown) => {
-        this.eliminandoImagen.set(null);
+        this.imagenes.eliminando.set(null);
         if (this.versionCampo.get(campo.codigo) !== version) {
           return;
         }
@@ -1611,66 +1279,6 @@ export class Gestion implements OnInit, OnDestroy {
         this.mensajeError.set(cuerpo?.msg || cuerpo?.message || 'No se pudo eliminar la imagen.');
       },
     });
-  }
-
-  /** Libera la URL blob: de una imagen guardada que ya no se muestra. */
-  private olvidarImagenGuardada(nombre: string): void {
-    const url = this.imagenesGuardadas().get(nombre);
-    if (url?.startsWith('blob:')) {
-      URL.revokeObjectURL(url);
-    }
-    this.imagenesGuardadas.update((mapa) => {
-      const copia = new Map(mapa);
-      copia.delete(nombre);
-      return copia;
-    });
-  }
-
-  /** Valida la imagen, la deja como pendiente (vista previa) y la guarda en saul3. */
-  private async procesarArchivo(campo: VisitaCampo, archivo: File): Promise<void> {
-    if (this.soloLectura(campo) || this.idVisita === null) {
-      return;
-    }
-
-    const idVisita = this.idVisita;
-    const seleccion = (this.seleccionEnCurso.get(campo.codigo) ?? 0) + 1;
-    this.seleccionEnCurso.set(campo.codigo, seleccion);
-
-    const error = await this.validadorImagen.validar(archivo);
-    if (this.seleccionEnCurso.get(campo.codigo) !== seleccion || this.idVisita !== idVisita) {
-      return;
-    }
-    if (error) {
-      this.mensajeError.set(error);
-      return;
-    }
-
-    this.liberarSeleccion(campo.codigo);
-    const vistaPrevia = URL.createObjectURL(archivo);
-    this.archivosPendientes.set(campo.codigo, { file: archivo, vistaPrevia });
-    this.mensajeError.set('');
-    // Zoneless: el Map no es signal y esto ocurre tras un await; se pide redibujar.
-    this.cdr.markForCheck();
-    this.saveItem(campo);
-  }
-
-  limpiarSeleccion(campo: VisitaCampo): void {
-    this.liberarSeleccion(campo.codigo);
-  }
-
-  private liberarSeleccion(codigo: string): void {
-    const pendiente = this.archivosPendientes.get(codigo);
-    if (pendiente) {
-      URL.revokeObjectURL(pendiente.vistaPrevia);
-      this.archivosPendientes.delete(codigo);
-    }
-    this.archivoEnviado.delete(codigo);
-  }
-
-  private liberarSelecciones(): void {
-    for (const codigo of this.archivosPendientes.keys()) {
-      this.liberarSeleccion(codigo);
-    }
   }
 
   labelCampo(campo: VisitaCampo): string {
@@ -1704,82 +1312,25 @@ export class Gestion implements OnInit, OnDestroy {
     return valor ? [valor] : [];
   }
 
-  etiquetaColumna(tabla: VisitaTabla, indiceCelda: number): string {
-    const desplazamiento = tabla.tituloIndependiente ? 1 : 0;
-    return tabla.encabezados[indiceCelda + desplazamiento] ?? '';
-  }
-
-  /** Texto del campo que no está ya en el encabezado ni en el título de la fila. */
-  etiquetaAdicional(campo: VisitaCampo, encabezado: string, tituloFila: string): string {
-    const propia = this.labelCampo(campo);
-    if (this.mismoTexto(propia, encabezado) || this.mismoTexto(propia, tituloFila)) {
-      return '';
-    }
-    return propia;
-  }
-
-  etiquetaAccesible(tituloFila: string, encabezado: string, adicional: string): string {
-    const partes = [tituloFila, encabezado, adicional];
-    const unicas: string[] = [];
-    for (const parte of partes) {
-      const texto = parte.trim();
-      if (texto && !unicas.some((existente) => this.mismoTexto(existente, texto))) {
-        unicas.push(texto);
-      }
-    }
-    return unicas.join(', ');
-  }
-
-  private mismoTexto(a: string, b: string): boolean {
-    return this.normalizarTexto(a) === this.normalizarTexto(b);
-  }
-
   private normalizarTexto(texto: string): string {
-    return texto.trim().toLocaleLowerCase('es').replace(/\s+/g, ' ');
-  }
-
-  /** El campo de barrio (preventivo o posterior) se muestra como lista de barrios de catastro. */
-  esCampoBarrio(campo: VisitaCampo): boolean {
-    return this.coincideNombre(campo, NOMBRES_CAMPO_BARRIO);
-  }
-
-  /** Nombres de barrio. Si el valor guardado no está en la lista, se conserva como opción. */
-  opcionesBarrio(campo: VisitaCampo): string[] {
-    const nombres = this.barrios().map((b) => b.nombre);
-    const valor = this.valorCampo(campo);
-    return valor && !nombres.includes(valor) ? [valor, ...nombres] : nombres;
+    return normalizarTexto(texto);
   }
 
   /** Guarda el nombre del barrio y llena «Código de barrio» y «Comuna». */
-  seleccionarBarrio(campo: VisitaCampo, nombre: string): void {
+  seleccionarBarrio(campo: VisitaCampo, seleccion: SeleccionBarrio): void {
     if (this.soloLectura(campo)) {
       return;
     }
-    this.actualizarValor(campo, nombre);
+    this.actualizarValor(campo, seleccion.nombre);
     this.saveItem(campo);
-
-    const barrio = this.barrios().find((b) => b.nombre === nombre);
-    if (!barrio) {
-      return;
-    }
-    const codigo = String(barrio.codigo ?? '').trim();
-    // En Cali el código de barrio es CCBB: los dos primeros dígitos son la comuna (0608 → 6).
-    const comuna = codigo.length >= 2 ? String(Number(codigo.slice(0, 2))) : '';
-
-    this.llenarCampo(NOMBRES_CAMPO_CODIGO_BARRIO, codigo);
-    if (comuna && comuna !== 'NaN') {
-      this.llenarCampo(NOMBRES_CAMPO_COMUNA, comuna);
-    }
+    this.llenarCampo(esCampoCodigoBarrio, seleccion.codigo);
+    this.llenarCampo(esCampoComuna, seleccion.comuna);
   }
 
-  private coincideNombre(campo: VisitaCampo, nombres: ReadonlySet<string>): boolean {
-    return this.nombresNormalizados(campo).some((nombre) => nombres.has(nombre));
-  }
-
-  private llenarCampo(nombres: ReadonlySet<string>, valor: string): void {
+  private llenarCampo(coincide: (campo: VisitaCampo) => boolean, valor: string): void {
     const campo = this.dataForm()
       .flatMap((categoria) => categoria.campos)
-      .find((c) => this.coincideNombre(c, nombres));
+      .find(coincide);
     if (!campo || !valor || this.soloLectura(campo)) {
       return;
     }
@@ -1815,20 +1366,15 @@ export class Gestion implements OnInit, OnDestroy {
     } else if (campo.tipo === 'fecha') {
       valorEnviado = fechaParaSaul(campo.valor);
     } else if (campo.tipo === 'imagen') {
-      archivo = this.archivoPendiente(campo.codigo);
-      if (!archivo) {
+      const paraEnviar = this.imagenes.archivoParaEnviar(campo.codigo);
+      if (paraEnviar === null) {
         return;
       }
-      const partes = archivo.name.split('.');
-      const extension = partes.length > 1 ? (partes.pop()?.toLowerCase() ?? '') : '';
-      if (this.extensionesImagen.indexOf(extension) === -1) {
-        this.mensajeError.set('Solo se permiten archivos con extensión PNG, JPEG o JPG.');
+      if (!(paraEnviar instanceof File)) {
+        this.mensajeError.set(paraEnviar.error);
         return;
       }
-      if (this.archivoEnviado.get(campo.codigo) === archivo) {
-        return;
-      }
-      this.archivoEnviado.set(campo.codigo, archivo);
+      archivo = paraEnviar;
     }
 
     const version = (this.versionCampo.get(campo.codigo) ?? 0) + 1;
@@ -1845,7 +1391,7 @@ export class Gestion implements OnInit, OnDestroy {
           return;
         }
         if (!respuesta?.success || respuesta.success !== true) {
-          this.archivoEnviado.delete(campo.codigo);
+          this.imagenes.envioFallido(campo.codigo);
           this.mensajeError.set(
             'Ha ocurrido un error en response informe al desarrollador. Gracias. ' +
               (respuesta?.msg ?? ''),
@@ -1855,8 +1401,7 @@ export class Gestion implements OnInit, OnDestroy {
         if (respuesta.value && respuesta.value !== '') {
           this.actualizarPorAtributo(campo.codigo, respuesta.value);
           if (archivo) {
-            this.imagenesNoDisponibles.delete(campo.codigo);
-            this.liberarSeleccion(campo.codigo);
+            this.imagenes.confirmarGuardada(campo.codigo, respuesta.value, archivo);
           }
           // Zoneless: el valor del campo y el Map de pendientes no son signals; sin esto la vista
           // queda con el nombre anterior y Angular lanza NG0100 (ExpressionChangedAfterItHasBeenChecked).
@@ -1867,7 +1412,7 @@ export class Gestion implements OnInit, OnDestroy {
         if (this.versionCampo.get(campo.codigo) !== version) {
           return;
         }
-        this.archivoEnviado.delete(campo.codigo);
+        this.imagenes.envioFallido(campo.codigo);
         this.mensajeError.set('2Ha ocurrido un error informe al desarrollador. Gracias.');
       },
     });
