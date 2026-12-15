@@ -188,7 +188,6 @@ export class CrearPedagogia implements OnInit {
             this.textoError(cuerpo?.['msg']) ??
             'No fue posible crear la pedagogía. Intente nuevamente.',
         });
-        console.error('Error al crear pedagogía:', error);
       },
     });
   }
@@ -221,7 +220,6 @@ export class CrearPedagogia implements OnInit {
               ? 'No tiene permiso para consultar los comportamientos contrarios.'
               : 'No fue posible cargar los comportamientos contrarios.'),
         );
-        console.error('Error al consultar comportamientos contrarios:', error);
       },
     });
   }

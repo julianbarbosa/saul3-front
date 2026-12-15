@@ -123,9 +123,7 @@ export class GestionPedagogiaComponent {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
-      },
+      error: () => undefined,
     });
   }
 
@@ -140,9 +138,7 @@ export class GestionPedagogiaComponent {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado de asistencia', err);
-      },
+      error: () => undefined,
     });
   }
 }

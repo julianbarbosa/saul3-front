@@ -240,7 +240,6 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
             cuerpo?.msg ??
             'No fue posible generar el archivo de asistencia. Intente nuevamente.',
         );
-        console.error('Error al imprimir asistencia de pedagogía:', err);
       },
     });
   }
@@ -336,7 +335,6 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
           tipo: 'error',
           mensaje: mensaje ?? 'No fue posible registrar la asistencia. Intente nuevamente.',
         });
-        console.error('Error al registrar asistencia de pedagogía:', err);
       },
     });
   }
@@ -378,7 +376,6 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
               ? 'No tiene permiso para consultar los asistentes de esta programación.'
               : 'No fue posible cargar los asistentes de la programación.'),
         );
-        console.error('Error al consultar asistentes de pedagogía:', err);
       },
     });
   }

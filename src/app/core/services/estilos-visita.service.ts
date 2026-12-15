@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, inject, isDevMode } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 
@@ -212,7 +212,6 @@ export class EstilosVisitaService {
   private readonly documento = inject(DOCUMENT);
   private readonly router = inject(Router);
   private iniciado = false;
-  private revisionDesborde: ReturnType<typeof setTimeout> | null = null;
 
   /** Inserta la hoja de estilos una sola vez y sigue la navegación para activar/desactivar Visitas. */
   iniciar(): void {
@@ -226,20 +225,12 @@ export class EstilosVisitaService {
       .pipe(filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd))
       .subscribe((evento) => {
         this.sincronizar(evento.urlAfterRedirects);
-        this.programarRevisionDesborde();
       });
-    if (isDevMode()) {
-      this.documento.defaultView?.addEventListener('resize', () =>
-        this.programarRevisionDesborde(),
-      );
-      this.programarRevisionDesborde();
-    }
   }
 
   /**
-   * Solo en desarrollo: avisa en la consola qué elementos de Visitas se salen del ancho de la pantalla.
-   * La página no muestra desplazamiento lateral (ver `reglasSinDesborde`), pero el aviso ayuda
-   * a corregir la causa en lugar de dejar contenido recortado.
+   * Elementos de Visitas que se salen del ancho de la pantalla.
+   * La página no muestra desplazamiento lateral (ver `reglasSinDesborde`).
    */
   elementosDesbordados(): string[] {
     const documento = this.documento;
@@ -269,25 +260,6 @@ export class EstilosVisitaService {
         const fin = Math.round(elemento.getBoundingClientRect().left + elemento.scrollWidth);
         return `${nombre} (llega a ${fin}px, pantalla ${ancho}px)`;
       });
-  }
-
-  private programarRevisionDesborde(): void {
-    if (!isDevMode() || typeof setTimeout === 'undefined') {
-      return;
-    }
-    if (this.revisionDesborde !== null) {
-      clearTimeout(this.revisionDesborde);
-    }
-    // Después de que lleguen los datos y se dibuje la pantalla.
-    this.revisionDesborde = setTimeout(() => {
-      this.revisionDesborde = null;
-      const culpables = this.elementosDesbordados();
-      if (culpables.length > 0) {
-        console.warn(
-          '[EstilosVisita] Elementos más anchos que la pantalla:\n' + culpables.join('\n'),
-        );
-      }
-    }, 2000);
   }
 
   /** Clases para un título. Ej.: `<h2 [class]="estilos.claseTitulo(2)">`. */

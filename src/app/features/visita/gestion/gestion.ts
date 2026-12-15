@@ -273,11 +273,9 @@ export class Gestion implements OnInit, OnDestroy {
       const formulario = await this.formatoTextoService.formatearFormulario(
         this.visitaLimpiaService.limpiar(formularioRaw, configuracionVisita),
       );
-      console.log(formulario);
       this.dataForm.set(formulario);
-    } catch (error) {
+    } catch {
       // Antes, este error cortaba el método y nunca se consultaba el encabezado.
-      console.error('No se pudo generar el formulario de la visita', error);
       if (this.idVisita === idVisita) {
         this.dataForm.set([]);
         this.mensajeError.set(
@@ -301,8 +299,7 @@ export class Gestion implements OnInit, OnDestroy {
         this.visitaDetalle.set(visita);
         this.cambioEstado.cargarEstadosFinales(visita, (mensaje) => this.mensajeError.set(mensaje));
       }
-    } catch (error) {
-      console.error('No se pudo consultar la visita', error);
+    } catch {
       // Si ya hay un aviso (por ejemplo, del formulario), no se reemplaza.
       if (this.idVisita === idVisita && !this.mensajeError()) {
         this.mensajeError.set(
@@ -427,7 +424,6 @@ export class Gestion implements OnInit, OnDestroy {
       this.mensajeExito.set('El PDF de la visita se generó correctamente.');
     } catch (error) {
       pestana?.close();
-      console.error('No se pudo generar el PDF de la visita', error);
       this.mensajeError.set(await mensajeErrorInforme(error));
     } finally {
       this.generandoInforme.set(false);

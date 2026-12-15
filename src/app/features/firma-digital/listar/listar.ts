@@ -124,7 +124,6 @@ export class Listar implements OnInit {
             ? 'Usted no tiene permiso para realizar esta acción.'
             : 'Error consultando procesos de firma.');
         this.mostrarModalMensaje(mensaje, 'error');
-        console.error('Error al listar procesos de firma:', err);
       },
     });
   }

@@ -168,8 +168,7 @@ export class MainComponent implements OnInit, AfterViewInit {
         this.busquedaRealizada.set(true);
         this.cargandoBusqueda.set(false);
       },
-      error: (err: unknown) => {
-        console.error('Error al consultar comparendos:', err);
+      error: () => {
         this.comparendos.set([]);
         this.busquedaRealizada.set(true);
         this.cargandoBusqueda.set(false);
@@ -194,6 +193,5 @@ export class MainComponent implements OnInit, AfterViewInit {
 
   verMasInfo(card: InfoCard): void {
     // TODO: integrar con el servicio o módulo de consulta (chat / FAQ).
-    console.log('Consultar información:', card.prompt);
   }
 }

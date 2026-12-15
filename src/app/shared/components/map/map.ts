@@ -8,7 +8,6 @@ import {
   SimpleChanges,
   ViewChild,
   inject,
-  isDevMode,
 } from '@angular/core';
 import type MapView from '@arcgis/core/views/MapView';
 import { environment } from '../../../../environments/environment';
@@ -114,10 +113,7 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
       });
 
       this.mapView.graphics.add(marker);
-    } catch (error) {
-      if (isDevMode()) {
-        console.error('No se pudo inicializar el mapa ArcGIS', error);
-      }
+    } catch {
       this.showMapError();
     }
   }

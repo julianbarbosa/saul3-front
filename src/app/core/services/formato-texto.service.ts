@@ -91,6 +91,5 @@ export class FormatoTextoService {
       return;
     }
     this.avisadas.add(palabra);
-    console.warn('[FormatoTexto] Posible tilde faltante:', palabra);
   }
 }

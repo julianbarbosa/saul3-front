@@ -229,8 +229,7 @@ export class ListaComparendosComponent implements OnInit {
         this.page = 1;
         this.cargando = false;
       },
-      error: (err: unknown) => {
-        console.error('Error al consultar la API:', err);
+      error: () => {
         this.asignarComparendos([]);
         this.cargando = false;
         this.errorAlCargar = true;
@@ -410,10 +409,6 @@ export class ListaComparendosComponent implements OnInit {
         const httpErr = err as { status?: number; error?: Blob };
         if (httpErr?.error instanceof Blob) {
           httpErr.error.text().then((msg) => {
-            console.error(
-              `Error ${httpErr.status} al generar certificado (id ${pedagogiaId}):`,
-              msg,
-            );
             alert(`No se pudo generar el certificado (${httpErr.status}): ${msg}`);
           });
         } else {
@@ -422,7 +417,6 @@ export class ListaComparendosComponent implements OnInit {
             status === 404
               ? 'El certificado no fue encontrado. Es posible que aún no esté disponible.'
               : `Ocurrió un error al generar el certificado (código ${status ?? 'desconocido'}).`;
-          console.error(`Error al generar certificado (id ${pedagogiaId}):`, err);
           alert(mensaje);
         }
       },

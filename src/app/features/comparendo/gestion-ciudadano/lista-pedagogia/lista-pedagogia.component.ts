@@ -167,13 +167,8 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
 
     this.pedagogiaService.getProgramacionPedagogia(numeroComparendo, identificacion).subscribe({
       next: (resp) => {
-        console.log('Respuesta API:', resp);
-        console.log('Data es array:', Array.isArray(resp.data));
-
         const cursos = this.extraerCursos(resp);
         this.cursos.set(cursos);
-
-        console.log('Cursos asignados:', cursos);
 
         if (cursos.length === 0 && !this.errorAlCargar()) {
           this.errorMensajeCarga.set(
@@ -190,7 +185,6 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
           'No fue posible cargar las actividades pedagógicas.',
         );
         this.cargando.set(false);
-        console.error('Error al cargar pedagogías', err);
       },
     });
   }
@@ -315,7 +309,6 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
           this.errorInscripcion = true;
           this.errorMensajeInscripcion = msg || `Error ${err?.status ?? ''}`;
         }
-        console.error('Error al inscribir:', err);
       }
     });
   }
@@ -358,7 +351,6 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   imprimirComprobante(): void {
     const id = Number(this.pedagogiaId);
     if (!id) {
-      console.error('No se encontró el ID de inscripción para generar el certificado');
       return;
     }
     this.pedagogiaService.certificadoInscripcionPedagogia(id).subscribe({
@@ -370,9 +362,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
-      }
+      error: () => undefined,
     });
   }
 
@@ -400,8 +390,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         salir();
       },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
+      error: () => {
         salir();
       }
     });
@@ -417,9 +406,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado de asistencia', err);
-      }
+      error: () => undefined,
     });
   }
 }

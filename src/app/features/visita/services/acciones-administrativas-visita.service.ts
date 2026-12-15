@@ -149,7 +149,6 @@ export class AccionesAdministrativasVisitaService {
         configuracion.vuelveABandeja,
       );
     } catch (error) {
-      console.error('No se pudo hacer la acción administrativa de la visita', error);
       return this.resultado(false, mensajeError(error));
     } finally {
       this.ejecutando.set(false);

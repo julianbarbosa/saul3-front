@@ -211,7 +211,6 @@ export class ListarPedagogia implements OnInit {
         this.errorEdicion.set(
           this.mensajeError(error, 'No fue posible cargar los datos para editar la pedagogía.'),
         );
-        console.error('Error al cargar datos para editar pedagogía:', error);
       },
     });
   }
@@ -312,7 +311,6 @@ export class ListarPedagogia implements OnInit {
         this.errorEdicion.set(
           this.mensajeError(error, 'No fue posible actualizar la pedagogía. Intente nuevamente.'),
         );
-        console.error('Error al actualizar pedagogía:', error);
       },
     });
   }
@@ -340,7 +338,6 @@ export class ListarPedagogia implements OnInit {
         this.cargando.set(false);
         this.filas.set([]);
         this.error.set(this.mensajeError(error, 'No fue posible cargar las pedagogías.'));
-        console.error('Error al listar pedagogías:', error);
       },
     });
   }

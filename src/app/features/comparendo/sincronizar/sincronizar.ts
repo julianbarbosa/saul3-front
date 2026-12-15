@@ -135,7 +135,6 @@ export class Sincronizar implements OnInit {
             : `Error al sincronizar desde RNMC (${httpErr.status ?? 'desconocido'}).`);
         this.registrarResultado('error', mensaje);
         this.mostrarModalMensaje(mensaje, 'error');
-        console.error('Error al sincronizar comparendos RNMC:', err);
       },
     });
   }

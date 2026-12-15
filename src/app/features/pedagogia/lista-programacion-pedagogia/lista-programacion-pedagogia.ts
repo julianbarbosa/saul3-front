@@ -294,7 +294,6 @@ export class ListaProgramacionPedagogia implements OnInit {
         this.errorComparendosDisponibles.set(
           this.mensajeErrorComparendos(error, 'No fue posible consultar los comparendos.'),
         );
-        console.error('Error al buscar comparendos disponibles:', error);
       },
     });
   }
@@ -343,7 +342,6 @@ export class ListaProgramacionPedagogia implements OnInit {
           this.errorAgregarAsistente.set(
             this.mensajeErrorComparendos(error, 'No fue posible agregar el asistente.'),
           );
-          console.error('Error al agregar asistente a la programación:', error);
         },
       });
   }
@@ -431,7 +429,6 @@ export class ListaProgramacionPedagogia implements OnInit {
             this.textoError(cuerpo?.['msg']) ??
             'No fue posible cargar los datos para editar la programación.',
         );
-        console.error('Error al cargar datos para editar programación de pedagogía:', error);
       },
     });
   }
@@ -578,7 +575,6 @@ export class ListaProgramacionPedagogia implements OnInit {
             this.textoError(cuerpo?.['msg']) ??
             'No fue posible actualizar la programación. Intente nuevamente.',
         );
-        console.error('Error al actualizar programación de pedagogía:', error);
       },
     });
   }
@@ -949,7 +945,6 @@ export class ListaProgramacionPedagogia implements OnInit {
               ? 'No tiene permiso para consultar las programaciones de pedagogía.'
               : 'No fue posible cargar las programaciones de pedagogía.'),
         );
-        console.error('Error al listar programaciones de pedagogía:', err);
       },
     });
   }

@@ -215,9 +215,6 @@ export class CreaObjecionComponent implements OnInit {
 
     if (!this.idComparendo) {
 
-      console.error(
-        'No se encontró el comparendo en el estado de navegación.'
-      );
 
       this.errorAlCargar = true;
       this.cargando = false;
@@ -233,12 +230,6 @@ export class CreaObjecionComponent implements OnInit {
 
     // Sincronizar estado.
     this.busquedaState.comparendoId = this.idComparendo;
-
-
-    console.log(
-      'Iniciando validación interna del comparendo.'
-    );
-
 
     this.verificarValidarObjecion();
 
@@ -300,10 +291,6 @@ export class CreaObjecionComponent implements OnInit {
 
         next: (resp: any) => {
 
-          console.log(
-            'Respuesta de validación:',
-            resp
-          );
           /*
            * Soportar respuesta directa o encapsulada
            * dentro de data.
@@ -359,21 +346,9 @@ export class CreaObjecionComponent implements OnInit {
 
           }
 
-
-          console.log('Estado de validación:', {
-            puedeObjetar: this.puedeObjetar,
-            maxDias: this.maxDias,
-          });
-
         },
 
         error: (err) => {
-
-          console.error(
-            'Error validando objeción:',
-            err
-          );
-
           this.errorAlCargar = true;
           this.puedeObjetar = false;
 
@@ -564,12 +539,6 @@ export class CreaObjecionComponent implements OnInit {
 
         next: (resp: any) => {
 
-          console.log(
-            'Respuesta radicación:',
-            resp
-          );
-
-
           if (resp?.success === false) {
 
             this.errorEnvio = true;
@@ -602,12 +571,6 @@ export class CreaObjecionComponent implements OnInit {
         },
 
         error: (err) => {
-
-          console.error(
-            'Error radicando objeción:',
-            err
-          );
-
           this.errorEnvio = true;
 
           this.mensajeErrorEnvio =
@@ -681,12 +644,8 @@ export class CreaObjecionComponent implements OnInit {
 
         },
 
-        error: (err) => {
+        error: () => {
 
-          console.error(
-            'Error al descargar certificado:',
-            err
-          );
 
         },
 

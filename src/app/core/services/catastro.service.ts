@@ -18,8 +18,7 @@ export class CatastroService {
     const data = this.http
       .get<ResponseI>(`${environment.SAUL3_API_URL}/catastro/barrio`)
       .pipe(map((r) => (r?.success && Array.isArray(r.data) ? (r.data as Barrio[]) : [])));
-      console.log(data);
-      return data;
+    return data;
   }
 
  

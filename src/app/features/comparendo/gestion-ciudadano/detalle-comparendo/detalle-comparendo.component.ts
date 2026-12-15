@@ -116,8 +116,7 @@ export class DetalleComparendoComponent implements OnInit {
           this.cargando.set(false);
         }
       },
-      error: (err: unknown) => {
-        console.error('Error al consultar el detalle:', err);
+      error: () => {
         this.errorAlCargar.set(true);
         this.cargando.set(false);
       },
@@ -499,7 +498,6 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   pagarMulta(): void {
-    console.log('Pagar multa del comparendo:', this.comparendo()?.expediente);
   }
 
   generarRecibo(): void {
@@ -540,7 +538,6 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   conmutarComparendo(): void {
-    console.log('Iniciar conmutación del comparendo:', this.comparendo()?.expediente);
   }
 
   recargarDetalleTrasPedagogia(): void {
@@ -562,9 +559,7 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
-      },
+      error: () => undefined,
     });
   }
 
@@ -580,9 +575,7 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado de asistencia', err);
-      },
+      error: () => undefined,
     });
   }
 
@@ -598,9 +591,7 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado de objeción', err);
-      },
+      error: () => undefined,
     });
   }
 
@@ -633,6 +624,5 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   solicitarConmutacion(): void {
-    console.log('Solicitar conmutación:', this.comparendo()?.expediente);
   }
 }

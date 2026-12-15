@@ -172,9 +172,7 @@ export class GestionMultaComponent {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado de objeción', err);
-      },
+      error: () => undefined,
     });
   }
 }

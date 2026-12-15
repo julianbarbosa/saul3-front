@@ -249,7 +249,6 @@ export class ProgramarPedagogia implements OnInit {
             this.textoError(cuerpo?.['msg']) ??
             'No fue posible crear la programación. Intente nuevamente.',
         });
-        console.error('Error al crear programación de pedagogía:', error);
       },
     });
   }
@@ -286,7 +285,6 @@ export class ProgramarPedagogia implements OnInit {
               ? 'No tiene permiso para programar pedagogías.'
               : 'No fue posible cargar los datos para programar la pedagogía.'),
         );
-        console.error('Error al cargar los datos de programación de pedagogía:', error);
       },
     });
   }
