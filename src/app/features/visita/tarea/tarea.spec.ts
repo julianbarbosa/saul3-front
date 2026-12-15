@@ -48,6 +48,52 @@ describe('Tarea', () => {
     expect(component).toBeTruthy();
   });
 
+  it('el filtro Tipo Solicitud incluye Visita de Transporte Vertical y Todos no envía el tipo', () => {
+    const tipo = component.columnas().find((columna) => columna.label === 'Tipo Solicitud');
+    expect(tipo?.options).toEqual([
+      { label: 'Control Preventivo', value: 'Control Preventivo' },
+      { label: 'Visita Control LIOEP', value: 'Visita Control LIOEP' },
+      { label: 'Visita Control Ornato', value: 'Visita Control Ornato' },
+      { label: 'Control Posterior', value: 'Control Posterior' },
+      { label: 'Visita de Transporte Vertical', value: 'Visita de Transporte Vertical' },
+    ]);
+
+    const listar = vi.spyOn(TestBed.inject(VisitaService), 'listarTareas');
+    component.orderBy = 'direccion';
+    component.orderDir = 'DESC';
+    component.onFiltersChange({
+      filter: {
+        nombreTipoSolicitud: 'Visita de Transporte Vertical',
+        direccion: 'CL 5',
+      },
+      page: 2,
+      pageSize: 20,
+    });
+    expect(listar).toHaveBeenCalledWith({
+      page: 2,
+      pageSize: 20,
+      filtros: {
+        nombreTipoSolicitud: 'Visita de Transporte Vertical',
+        direccion: 'CL 5',
+      },
+      orderBy: 'direccion',
+      orderDir: 'DESC',
+    });
+
+    component.onFiltersChange({
+      filter: { direccion: 'CL 5' },
+      page: 1,
+      pageSize: 10,
+    });
+    expect(listar).toHaveBeenLastCalledWith({
+      page: 1,
+      pageSize: 10,
+      filtros: { direccion: 'CL 5' },
+      orderBy: 'direccion',
+      orderDir: 'DESC',
+    });
+  });
+
   it('muestra el estado resumido en app-etiqueta y el nombre completo como ayuda', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
