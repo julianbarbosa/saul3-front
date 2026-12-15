@@ -50,7 +50,6 @@ import {
 } from '../services/imagenes-visita.service';
 import { CambioEstadoVisitaService } from '../services/cambio-estado-visita.service';
 import { PasosVisitaService } from '../services/pasos-visita.service';
-import { calcularArea, formatearArea } from './calculadora-dimensiones';
 import { fechaParaSaul, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
 import {
@@ -67,21 +66,18 @@ import {
   memorizar,
 } from '../utils/distribucion-campos';
 import { esCampoCodigoBarrio, esCampoComuna, SeleccionBarrio } from '../utils/barrio-visita';
-import { controlCampo, labelCampo, sinTildes, tipoInput, valorCampo } from '../utils/campo-visita';
+import { controlCampo, labelCampo, valorCampo } from '../utils/campo-visita';
+import {
+  areaDesdeDimensiones,
+  emparejarDimensionArea,
+  PLACEHOLDER_DIMENSIONES,
+} from '../utils/dimension-area';
 
 /** Centro del mapa cuando la visita no trae coordenadas válidas (Cali, igual que `MapComponent`). */
 const UBICACION_POR_DEFECTO: UbicacionVisita = { latitud: 3.4516, longitud: -76.5225 };
 
 /** Id de la visita en gestión: no va en la URL; solo en `history.state` y sesión del tab. */
 export const ID_VISITA_GESTION_SESION = 'ssj-visita-gestion-id';
-
-/**
- * Columnas de «Datos Presuntas Infracciones» (Control Preventivo). Se reconocen por el código
- * del campo (infraccion1_areas…) o por el encabezado de la columna («Dimensiones», «Área (m2)»),
- * sin tildes ni mayúsculas. Solo se emparejan dentro de la misma fila de la tabla.
- */
-const CLAVE_COLUMNA_DIMENSIONES = 'dimension';
-const CLAVE_COLUMNA_AREA = 'area';
 
 @Component({
   selector: 'app-gestion',
@@ -203,7 +199,7 @@ export class Gestion implements OnInit, OnDestroy {
   /** Error de la calculadora por id del campo «Dimensiones». */
   readonly erroresDimension = signal<ReadonlyMap<number, string>>(new Map());
   /** Campo «Dimensiones» (id) → campo «Área» de la misma fila. Se arma una vez por formulario. */
-  private readonly areaPorDimension = computed(() => this.emparejarDimensionArea(this.dataForm()));
+  private readonly areaPorDimension = computed(() => emparejarDimensionArea(this.dataForm()));
   /** Ids de los campos «Área» que se llenan con la calculadora (no se editan a mano). */
   private readonly areasCalculadas = computed(
     () => new Set([...this.areaPorDimension().values()].map((area) => area.id)),
@@ -469,7 +465,7 @@ export class Gestion implements OnInit, OnDestroy {
   }
 
   placeholderCampo(campo: VisitaCampo): string {
-    return this.esDimensionCalculable(campo) ? 'Ej: (11,00 x 59,70) - 2' : '';
+    return this.esDimensionCalculable(campo) ? PLACEHOLDER_DIMENSIONES : '';
   }
 
   /**
@@ -482,21 +478,12 @@ export class Gestion implements OnInit, OnDestroy {
       return;
     }
 
-    const resultado = calcularArea(this.valorCampo(dimension));
-    if (resultado.estado === 'error') {
-      this.marcarErrorDimension(dimension.id, resultado.mensaje);
+    const resultado = areaDesdeDimensiones(dimension, area);
+    this.marcarErrorDimension(dimension.id, resultado.estado === 'error' ? resultado.mensaje : '');
+    if (resultado.estado === 'error' || this.valorCampo(area) === resultado.area) {
       return;
     }
-    this.marcarErrorDimension(dimension.id, '');
-
-    const nuevaArea =
-      resultado.estado === 'vacio'
-        ? ''
-        : formatearArea(resultado.area, tipoInput(area) === 'number');
-    if (this.valorCampo(area) === nuevaArea) {
-      return;
-    }
-    this.actualizarValor(area, nuevaArea);
+    this.actualizarValor(area, resultado.area);
     this.saveItem(area);
   }
 
@@ -513,51 +500,6 @@ export class Gestion implements OnInit, OnDestroy {
       }
       return copia;
     });
-  }
-
-  /** Recorre las tablas del formulario y une, fila por fila, «Dimensiones» con «Área». */
-  private emparejarDimensionArea(categorias: VisitaCategoria[]): Map<number, VisitaCampo> {
-    const pares = new Map<number, VisitaCampo>();
-    for (const categoria of categorias) {
-      const tablas = new Set<VisitaTabla>();
-      if (categoria.tabla) {
-        tablas.add(categoria.tabla);
-      }
-      for (const bloque of categoria.bloques ?? []) {
-        if (bloque.tabla) {
-          tablas.add(bloque.tabla);
-        }
-      }
-
-      for (const tabla of tablas) {
-        for (const fila of tabla.filas) {
-          const indiceDimension = fila.celdas.findIndex(
-            (celda, i) =>
-              celda !== null && this.esColumna(celda, tabla, i, CLAVE_COLUMNA_DIMENSIONES),
-          );
-          if (indiceDimension === -1) {
-            continue;
-          }
-          const area = fila.celdas.find(
-            (celda, i) =>
-              celda !== null &&
-              i !== indiceDimension &&
-              this.esColumna(celda, tabla, i, CLAVE_COLUMNA_AREA),
-          );
-          const dimension = fila.celdas[indiceDimension];
-          if (dimension && area) {
-            pares.set(dimension.id, area);
-          }
-        }
-      }
-    }
-    return pares;
-  }
-
-  private esColumna(campo: VisitaCampo, tabla: VisitaTabla, indice: number, clave: string): boolean {
-    return [campo.codigo ?? '', this.etiquetaColumna(tabla, indice)].some((texto) =>
-      sinTildes(texto).replace(/[_\s]+/g, ' ').includes(clave),
-    );
   }
 
   readonly esImagen = esImagen;
