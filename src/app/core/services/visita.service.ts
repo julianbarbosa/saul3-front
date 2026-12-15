@@ -218,16 +218,32 @@ export class VisitaService {
       .pipe(map((respuesta) => respuesta.data ?? []));
   }
 
-  anularVisita(idVisita: number): Observable<VisitaAccionRespuesta> {
-    return this.http.post<VisitaAccionRespuesta>(`${this.baseUrl}/visita/anular-visita/${idVisita}`, {
-      confirmar: true,
+  /** PATCH `/visita/{idVisita}/radicado`: cambia el radicado de la solicitud de la visita. */
+  cambiarRadicado(
+    idVisita: number,
+    radicado: string,
+    motivo: string,
+  ): Observable<VisitaAccionRespuesta> {
+    return this.http.patch<VisitaAccionRespuesta>(`${this.baseUrl}/visita/${idVisita}/radicado`, {
+      radicado,
+      motivo,
     });
   }
 
-  anularAsignacion(idVisita: number): Observable<VisitaAccionRespuesta> {
-    return this.http.post<VisitaAccionRespuesta>(`${this.baseUrl}/visita/${idVisita}/anular_asignacion`, {
-      confirmar: true,
-    });
+  /** POST `/visita/{idVisita}/anular-asignacion`: queda pendiente por asignar y sin visitador. */
+  anularAsignacion(idVisita: number, motivo: string): Observable<VisitaCambioEstadoRespuesta> {
+    return this.http.post<VisitaCambioEstadoRespuesta>(
+      `${this.baseUrl}/visita/${idVisita}/anular-asignacion`,
+      { motivo },
+    );
+  }
+
+  /** POST `/visita/{idVisita}/anular`: la visita queda anulada. */
+  anularVisita(idVisita: number, motivo: string): Observable<VisitaCambioEstadoRespuesta> {
+    return this.http.post<VisitaCambioEstadoRespuesta>(
+      `${this.baseUrl}/visita/${idVisita}/anular`,
+      { motivo },
+    );
   }
 
   pasarControlPosterior(idVisita: number): Observable<VisitaAccionRespuesta> {
@@ -266,12 +282,6 @@ export class VisitaService {
     return this.http.get<ReporteSolicitudesVisitaRespuesta>(
       `${this.baseUrl}/visita/reporte-solicitudes`,
       { params },
-    );
-  }
-
-  editarRadicado(idVisita: number, radicado: string): Observable<VisitaAccionRespuesta> {
-    return this.http.get<VisitaAccionRespuesta>(
-      `${this.baseUrl}/visita/editar-numero-radicado/${idVisita}/${encodeURIComponent(radicado.trim())}`,
     );
   }
 

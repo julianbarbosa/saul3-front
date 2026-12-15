@@ -7,10 +7,11 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import {
+  AccionAdministrativaVisita,
   AccionEstadoVisita,
   DatosFirmaVisita,
   VisitaCampo,
@@ -41,12 +42,14 @@ import {
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
 import { CampoVisita } from '../components/campo-visita/campo-visita';
+import { ModalAccionAdministrativa } from '../components/modal-accion-administrativa/modal-accion-administrativa';
 import { RespuestaVisita } from '../components/respuesta-visita/respuesta-visita';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
 import {
   ImagenesVisitaService,
   puedeEliminarImagenesVisita,
 } from '../services/imagenes-visita.service';
+import { AccionesAdministrativasVisitaService } from '../services/acciones-administrativas-visita.service';
 import { CambioEstadoVisitaService } from '../services/cambio-estado-visita.service';
 import { PasosVisitaService } from '../services/pasos-visita.service';
 import { fechaParaSaul, horaParaSaul } from './fecha-hora-visita';
@@ -88,6 +91,7 @@ export const ID_VISITA_GESTION_SESION = 'ssj-visita-gestion-id';
     CampoVisita,
     FormViewer,
     MapComponent,
+    ModalAccionAdministrativa,
     ModalMensajeComponent,
     RespuestaVisita,
     LineaDeAvance,
@@ -95,7 +99,12 @@ export const ID_VISITA_GESTION_SESION = 'ssj-visita-gestion-id';
   ],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
-  providers: [ImagenesVisitaService, PasosVisitaService, CambioEstadoVisitaService],
+  providers: [
+    ImagenesVisitaService,
+    PasosVisitaService,
+    CambioEstadoVisitaService,
+    AccionesAdministrativasVisitaService,
+  ],
 })
 export class Gestion implements OnInit, OnDestroy {
   /** Estructura del formulario con sus valores (GET /visita/generar/{id}). */
@@ -166,6 +175,7 @@ export class Gestion implements OnInit, OnDestroy {
   private readonly visitaLimpiaService = inject(VisitaLimpiaService);
   private readonly formatoTextoService = inject(FormatoTextoService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly catastroService = inject(CatastroService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly permisos = inject(PermisosService);
@@ -175,6 +185,8 @@ export class Gestion implements OnInit, OnDestroy {
   readonly navegacion = inject(PasosVisitaService);
   /** Enviar a revisión, Pasar a firma, Devolver y Firmar. */
   readonly cambioEstado = inject(CambioEstadoVisitaService);
+  /** Cambiar radicado, Anular asignación y Anular visita (recuadro «Acciones de la visita»). */
+  readonly accionesAdministrativas = inject(AccionesAdministrativasVisitaService);
 
   /** Barrios de catastro para el campo «Barrio o Urbanización». */
   readonly barrios = signal<Barrio[]>([]);
@@ -187,6 +199,8 @@ export class Gestion implements OnInit, OnDestroy {
   readonly mensajeError = signal('');
   /** Resultado exitoso de «Generar PDF»: se muestra en app-modal-mensaje. */
   readonly mensajeExito = signal('');
+  /** Tras anular la asignación o la visita, al cerrar el mensaje de éxito se vuelve a la bandeja. */
+  private volverABandejaAlCerrar = false;
   /** true mientras saul3 arma el PDF del informe (evita dobles clics). */
   readonly generandoInforme = signal(false);
   /**
@@ -329,17 +343,57 @@ export class Gestion implements OnInit, OnDestroy {
     }
   }
 
-  /** Cambiar el número de radicado de la visita. Pendiente por implementar. */
+  /** «Cambiar radicado»: abre el modal con el radicado actual de la solicitud y el motivo. */
   cambiarRadicado(): void {
-    alert('Pendiente por implementar');
+    this.pedirAccionAdministrativa('cambiar-radicado');
   }
 
   anularAsignacion(): void {
-    alert('Pendiente por implementar');
+    this.pedirAccionAdministrativa('anular-asignacion');
   }
 
   anularVisita(): void {
-    alert('Pendiente por implementar');
+    this.pedirAccionAdministrativa('anular-visita');
+  }
+
+  /**
+   * Ejecuta la acción confirmada en el modal. Si sale bien muestra el mensaje de saul3: tras
+   * cambiar el radicado vuelve a consultar la visita; tras anular, al cerrar el mensaje vuelve
+   * a la bandeja (la visita ya no se gestiona aquí).
+   */
+  async confirmarAccionAdministrativa(): Promise<void> {
+    const idVisita = this.idVisita;
+    if (idVisita === null) {
+      return;
+    }
+    const resultado = await this.accionesAdministrativas.confirmar(idVisita);
+    if (resultado === null) {
+      return;
+    }
+    if (!resultado.exito) {
+      this.mensajeError.set(resultado.mensaje);
+      return;
+    }
+    this.volverABandejaAlCerrar = resultado.vuelveABandeja;
+    this.mensajeExito.set(resultado.mensaje);
+    if (!resultado.vuelveABandeja) {
+      await this.consultarVisita(idVisita);
+    }
+  }
+
+  cerrarMensajeExito(): void {
+    this.mensajeExito.set('');
+    if (this.volverABandejaAlCerrar) {
+      this.volverABandejaAlCerrar = false;
+      void this.router.navigate(['/visita/listar-visita']);
+    }
+  }
+
+  private pedirAccionAdministrativa(accion: AccionAdministrativaVisita): void {
+    if (this.idVisita === null || this.modoObservacion) {
+      return;
+    }
+    this.accionesAdministrativas.pedir(accion, this.visitaDetalle()?.solicitud?.radicado ?? null);
   }
 
   /**

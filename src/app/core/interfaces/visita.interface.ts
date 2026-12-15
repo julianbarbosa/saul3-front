@@ -208,6 +208,13 @@ export interface VisitaAccionRespuesta {
 /** Botones de estado de la gestión: cada uno es una ruta POST `/visita/{idVisita}/{accion}` de saul3. */
 export type AccionEstadoVisita = 'enviar-revision' | 'pasar-firma' | 'devolver' | 'firmar';
 
+/**
+ * Acciones del recuadro «Acciones de la visita» en saul3:
+ * PATCH `/visita/{id}/radicado`, POST `/visita/{id}/anular-asignacion` y POST `/visita/{id}/anular`.
+ * Todas piden el motivo, que queda en el historial de la solicitud.
+ */
+export type AccionAdministrativaVisita = 'cambiar-radicado' | 'anular-asignacion' | 'anular-visita';
+
 /** Respuesta de un cambio de estado: además del mensaje, el estado en que quedó la visita. */
 export interface VisitaCambioEstadoRespuesta extends VisitaAccionRespuesta {
   data?: { estado: { codigo: string; nombre: string } };

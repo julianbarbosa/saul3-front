@@ -4,10 +4,19 @@ import { vi } from 'vitest';
 import { PermisosService } from '../../../../core/services/permisos.service';
 import {
   AccionesVisita,
+  PERMISO_VISITA_ANULAR_ASIGNACION,
+  PERMISO_VISITA_ANULAR_VISITA,
+  PERMISO_VISITA_EDITAR_RADICADO,
   PERMISO_VISITA_FIRMAR,
   PERMISO_VISITA_GESTIONAR,
   PERMISO_VISITA_REVISAR,
 } from './acciones-visita';
+
+const PERMISOS_ADMINISTRATIVOS = [
+  PERMISO_VISITA_EDITAR_RADICADO,
+  PERMISO_VISITA_ANULAR_ASIGNACION,
+  PERMISO_VISITA_ANULAR_VISITA,
+];
 
 function crearPermisosMock(lista: string[], userId: number | null = 42) {
   const set = new Set(lista);
@@ -90,13 +99,9 @@ describe('AccionesVisita', () => {
   });
 
   it('pone las acciones administrativas en el recuadro y el PDF con los estados afuera', async () => {
-    const fixture = await crearComponente([
-      PERMISO_VISITA_REVISAR,
-      'visita_editar_radicado',
-      'visita_anular_asignacion',
-      'visita_anular_visita',
-    ]);
-    fixture.componentRef.setInput('estado', { codigo: 'pendienteverificar' });
+    const fixture = await crearComponente([PERMISO_VISITA_GESTIONAR, ...PERMISOS_ADMINISTRATIVOS]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+    fixture.componentRef.setInput('idVisitador', 42);
     fixture.detectChanges();
 
     const raiz: HTMLElement = fixture.nativeElement;
@@ -104,29 +109,25 @@ describe('AccionesVisita', () => {
     const flujo = raiz.querySelector('.acciones-visita__flujo') as HTMLElement;
 
     expect(tarjeta.querySelector('h2')?.textContent?.trim()).toBe('Acciones de la visita');
-    // Solo ícono: el nombre va en aria-label (lector de pantalla) y en title (al pasar el mouse).
-    const iconos = Array.from(tarjeta.querySelectorAll('button'));
-    expect(iconos.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Cambiar radicado',
-      'Anular asignación',
-      'Anular visita',
-    ]);
-    expect(iconos.map((b) => b.title)).toEqual([
+    // Ícono y texto visible: el nombre del botón es su propio texto.
+    const administrativos = Array.from(tarjeta.querySelectorAll('button'));
+    expect(administrativos.map((b) => (b.textContent ?? '').trim())).toEqual([
       'Cambiar radicado',
       'Anular asignación',
       'Anular visita',
     ]);
     expect(
       Array.from(flujo.querySelectorAll('button')).map((b) => (b.textContent ?? '').trim()),
-    ).toEqual(['Generar PDF', 'Devolver', 'Pasar a firma']);
+    ).toEqual(['Generar PDF', 'Enviar a revisión']);
     expect(flujo.closest('.acciones-visita__tarjeta')).toBeNull();
     // Anular asignación en naranja y anular visita en rojo.
     // Usa el componente app-button: azul, advertencia (naranja) y peligro (rojo).
-    expect(iconos.every((b) => b.classList.contains('ssj-boton--solo-icono'))).toBe(true);
-    expect(iconos[0].classList).not.toContain('ssj-boton--advertencia');
-    expect(iconos[0].classList).not.toContain('ssj-boton--peligro');
-    expect(iconos[1].classList).toContain('ssj-boton--advertencia');
-    expect(iconos[2].classList).toContain('ssj-boton--peligro');
+    expect(administrativos.some((b) => b.classList.contains('ssj-boton--solo-icono'))).toBe(false);
+    expect(administrativos.every((b) => b.querySelector('.visually-hidden') === null)).toBe(true);
+    expect(administrativos[0].classList).not.toContain('ssj-boton--advertencia');
+    expect(administrativos[0].classList).not.toContain('ssj-boton--peligro');
+    expect(administrativos[1].classList).toContain('ssj-boton--advertencia');
+    expect(administrativos[2].classList).toContain('ssj-boton--peligro');
   });
 
   it('sin permisos administrativos no muestra el recuadro', async () => {
@@ -139,13 +140,9 @@ describe('AccionesVisita', () => {
   });
 
   it('solo los botones del recuadro llevan ícono; los de estado van solo con texto', async () => {
-    const fixture = await crearComponente([
-      PERMISO_VISITA_REVISAR,
-      'visita_editar_radicado',
-      'visita_anular_asignacion',
-      'visita_anular_visita',
-    ]);
-    fixture.componentRef.setInput('estado', { codigo: 'pendienteverificar' });
+    const fixture = await crearComponente([PERMISO_VISITA_GESTIONAR, ...PERMISOS_ADMINISTRATIVOS]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+    fixture.componentRef.setInput('idVisitador', 42);
     fixture.detectChanges();
 
     // Bootstrap Icons, los mismos que usan las acciones de las tablas.
@@ -249,6 +246,61 @@ describe('AccionesVisita', () => {
 
     expect(fixture.componentInstance.requiereNuevaVisita()).toBe(false);
     expect(fixture.componentInstance.fechaNuevaVisita()).toBe('');
+  });
+
+  function textosAdministrativos(fixture: ComponentFixture<AccionesVisita>): string[] {
+    return Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.acciones-visita__tarjeta button',
+      ) as NodeListOf<HTMLButtonElement>,
+    ).map((b) => (b.textContent ?? '').trim());
+  }
+
+  it('cada acción administrativa sigue su estado del proceso (como saul2)', async () => {
+    const fixture = await crearComponente(PERMISOS_ADMINISTRATIVOS);
+    const casos: [string, string[]][] = [
+      ['pendientevisita', ['Cambiar radicado', 'Anular asignación', 'Anular visita']],
+      ['pendienteprogramar', ['Cambiar radicado', 'Anular asignación', 'Anular visita']],
+      ['devuelto', ['Cambiar radicado', 'Anular visita']],
+      ['pendienteverificar', ['Cambiar radicado', 'Anular visita']],
+      ['preaprobada', ['Cambiar radicado', 'Anular visita']],
+      ['pendienteporasignar', ['Cambiar radicado', 'Anular visita']],
+      ['emitido', []],
+      ['anulada', []],
+      ['', []],
+    ];
+
+    for (const [codigo, esperados] of casos) {
+      fixture.componentRef.setInput('estado', { codigo });
+      fixture.detectChanges();
+      expect(textosAdministrativos(fixture), codigo).toEqual(esperados);
+    }
+  });
+
+  it('cada acción administrativa exige su propio permiso', async () => {
+    const casos: [string, string][] = [
+      [PERMISO_VISITA_EDITAR_RADICADO, 'Cambiar radicado'],
+      [PERMISO_VISITA_ANULAR_ASIGNACION, 'Anular asignación'],
+      [PERMISO_VISITA_ANULAR_VISITA, 'Anular visita'],
+    ];
+    for (const [permiso, boton] of casos) {
+      TestBed.resetTestingModule();
+      const fixture = await crearComponente([permiso]);
+      fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+      fixture.detectChanges();
+      // Solo con un permiso administrativo ya se ve la sección, con su botón y el PDF.
+      expect(textosAdministrativos(fixture)).toEqual([boton]);
+      expect(textosBotones(fixture)).toEqual([boton, 'Generar PDF']);
+    }
+  });
+
+  it('en modo observación no muestra acciones administrativas', async () => {
+    const fixture = await crearComponente(PERMISOS_ADMINISTRATIVOS);
+    fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+    fixture.componentRef.setInput('modoObservacion', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.acciones-visita__tarjeta')).toBeNull();
   });
 
   it('emite enviarRevision, devolver y pasarFirma', async () => {

@@ -1,5 +1,8 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
+/** Colores del botón según la guía KIT SAUL3. */
+export type VarianteBoton = 'primario' | 'exito' | 'advertencia' | 'peligro';
+
 @Component({
   selector: 'app-button',
   imports: [],
@@ -12,7 +15,7 @@ export class Button {
   @Input() disabled = false;
   /** Guía de estilos: por defecto el botón va con borde y se rellena al pasar el mouse. */
   @Input() relleno = false;
-  @Input() variante: 'primario' | 'exito' | 'advertencia' | 'peligro' = 'primario';
+  @Input() variante: VarianteBoton = 'primario';
   /** «Middle button»: ocupa todo el ancho disponible. */
   @Input() bloque = false;
   @Input() icono: string | null = null;

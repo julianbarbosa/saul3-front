@@ -233,6 +233,8 @@
         (devolver)="cambiarEstado('devolver')"
         (firmar)="cambiarEstado('firmar', $event)"
         (cambiarRadicado)="cambiarRadicado()"
+        (anularAsignacion)="anularAsignacion()"
+        (anularVisita)="anularVisita()"
       />
     </div>
   </div>
@@ -252,13 +254,16 @@
   />
 }
 
-<!-- Resultado exitoso de «Generar PDF» y de los cambios de estado. -->
+<!-- Acciones administrativas (Cambiar radicado, Anular asignación, Anular visita): piden el motivo. -->
+<app-modal-accion-administrativa (confirmar)="confirmarAccionAdministrativa()" />
+
+<!-- Resultado exitoso de «Generar PDF», de los cambios de estado y de las acciones administrativas. -->
 <app-modal-mensaje
   [visible]="mensajeExito() !== ''"
   titulo="Operación exitosa"
   [mensaje]="mensajeExito()"
   variante="exito"
-  (cerrar)="mensajeExito.set('')"
+  (cerrar)="cerrarMensajeExito()"
 />
 
 <!-- Confirmar antes de eliminar la imagen guardada de un campo. -->

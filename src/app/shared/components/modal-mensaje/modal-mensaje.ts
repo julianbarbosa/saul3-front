@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 
-import { Button } from '../button/button';
+import { Button, VarianteBoton } from '../button/button';
 
 export type ModalMensajeVariante =
   | 'info'
@@ -39,6 +39,8 @@ export class ModalMensajeComponent {
   @Input() etiquetaBoton = 'Aceptar';
   /** Si viene vacío, solo se muestra el botón principal. */
   @Input() etiquetaBotonSecundario = '';
+  /** Color del botón secundario (la acción); por defecto azul, como antes. */
+  @Input() varianteBotonSecundario: VarianteBoton = 'primario';
 
   @Output() cerrar = new EventEmitter<void>();
   @Output() accionSecundaria = new EventEmitter<void>();
