@@ -70,7 +70,7 @@
   }
 </ng-template>
 
-<ng-template #camposCategoria let-categoria="categoria" let-layout="layout">
+<ng-template #camposCategoria let-categoria="categoria">
   @for (bloque of bloquesCategoria(categoria); track $index) {
     @if (bloque.tabla; as tabla) {
       @let titulo = columnaTitulo(tabla);
@@ -121,10 +121,7 @@
       </div>
     }
     @if (bloque.campos.length > 0) {
-      <div
-        class="gestion-categoria__fields row"
-        [class.gestion-categoria__fields--horizontal]="layout === 'horizontal'"
-      >
+      <div class="gestion-categoria__fields row">
         @for (grupo of bloquesCampos(bloque.campos); track grupo.id) {
           @for (fila of grupo.filas; track fila[0].campo.id) {
             <div class="col-12">
@@ -161,173 +158,45 @@
   }
 </ng-template>
 
-<ng-template #menuCategorias>
-  <nav class="gestion-sidebar" aria-label="Categorías del formulario">
-    <p>Categorías</p>
-    <ul class="gestion-sidebar__list">
-      <li>
-        <button
-          type="button"
-          class="gestion-sidebar__link"
-          [class.gestion-sidebar__link--active]="
-            navegacion.categoriaActivaId === navegacion.categoriaMapaId
-          "
-          (click)="navegacion.irACategoria(navegacion.categoriaMapaId)"
-        >
-          {{ navegacion.categoriaMapaNombre }}
-        </button>
-      </li>
-      @for (categoria of dataForm(); track categoria.id) {
-        <li>
-          <button
-            type="button"
-            class="gestion-sidebar__link"
-            [class.gestion-sidebar__link--active]="navegacion.categoriaActivaId === categoria.id"
-            (click)="navegacion.irACategoria(categoria.id)"
-          >
-            {{ categoria.nombre }}
-          </button>
-        </li>
-      }
-    </ul>
-  </nav>
-</ng-template>
-
 @if (idVisita !== null) {
-  <div class="gestion-layout" [class.gestion-layout--pasos]="navegacion.visualizacion === 'normal'">
-    <!-- En Normal los pasos hacen de menú; el menú lateral queda para Acordeón y Horizontal. -->
-    @if (navegacion.visualizacion !== 'normal') {
-      <ng-container [ngTemplateOutlet]="menuCategorias" />
-    }
-
+  <div class="gestion-layout gestion-layout--pasos">
     <div class="gestion-layout__content">
-      @if (navegacion.visualizacion === 'normal') {
-        <!-- Pasos numerados (KIT UI SAUL3, pág. 12): un paso por categoría, solo uno abierto. -->
-        <section class="gestion-pasos" aria-labelledby="gestion-pasos-titulo">
-          <h2 id="gestion-pasos-titulo" class="gestion-pasos__titulo">Categorías</h2>
-          <!-- El id de cada paso es «gestion-categoria-{id}», el mismo de navegacion.idSeccionCategoria (scroll). -->
-          <app-linea-de-avance
-            prefijoId="gestion-categoria"
-            [pasos]="navegacion.pasos()"
-            [pasoActual]="navegacion.pasoActual()"
-            [pasosHechos]="navegacion.pasosHechos()"
-            (abrir)="navegacion.abrirPaso($event)"
-            (continuar)="navegacion.continuarPaso($event)"
-          >
-            <ng-template let-paso>
-              @switch (navegacion.tipoDePaso(paso)) {
-                @case ('mapa') {
-                  <ng-container [ngTemplateOutlet]="contenidoMapa" />
-                }
-                @case ('adjuntos') {
-                  <ng-container [ngTemplateOutlet]="contenidoAdjuntos" />
-                }
-                @case ('observaciones') {
-                  <ng-container [ngTemplateOutlet]="contenidoObservaciones" />
-                }
-                @default {
-                  @if (navegacion.categoriaDePaso(paso); as categoria) {
-                    <ng-container
-                      [ngTemplateOutlet]="camposCategoria"
-                      [ngTemplateOutletContext]="{ categoria: categoria, layout: 'normal' }"
-                    />
-                  }
+      <!-- Pasos numerados (KIT UI SAUL3, pág. 12): un paso por categoría, solo uno abierto.
+           Al final van Archivos Adjuntos y Observaciones. -->
+      <section class="gestion-pasos" aria-labelledby="gestion-pasos-titulo">
+        <h2 id="gestion-pasos-titulo" class="gestion-pasos__titulo">Categorías</h2>
+        <!-- El id de cada paso es «gestion-categoria-{id}», el mismo de navegacion.idSeccionCategoria (scroll). -->
+        <app-linea-de-avance
+          prefijoId="gestion-categoria"
+          [pasos]="navegacion.pasos()"
+          [pasoActual]="navegacion.pasoActual()"
+          [pasosHechos]="navegacion.pasosHechos()"
+          (abrir)="navegacion.abrirPaso($event)"
+          (continuar)="navegacion.continuarPaso($event)"
+        >
+          <ng-template let-paso>
+            @switch (navegacion.tipoDePaso(paso)) {
+              @case ('mapa') {
+                <ng-container [ngTemplateOutlet]="contenidoMapa" />
+              }
+              @case ('adjuntos') {
+                <ng-container [ngTemplateOutlet]="contenidoAdjuntos" />
+              }
+              @case ('observaciones') {
+                <ng-container [ngTemplateOutlet]="contenidoObservaciones" />
+              }
+              @default {
+                @if (navegacion.categoriaDePaso(paso); as categoria) {
+                  <ng-container
+                    [ngTemplateOutlet]="camposCategoria"
+                    [ngTemplateOutletContext]="{ categoria: categoria }"
+                  />
                 }
               }
-            </ng-template>
-          </app-linea-de-avance>
-        </section>
-      }
-
-      @if (navegacion.visualizacion === 'acordion') {
-        <section class="gestion-page gestion-page--acordion">
-          <details
-            class="gestion-accordion__item"
-            [id]="navegacion.idSeccionCategoria(navegacion.categoriaMapaId)"
-            open
-          >
-            <summary class="gestion-accordion__summary">
-              {{ navegacion.categoriaMapaNombre }}
-            </summary>
-            <div class="gestion-accordion__body">
-              <ng-container [ngTemplateOutlet]="contenidoMapa" />
-            </div>
-          </details>
-
-          @for (categoria of dataForm(); track categoria.id) {
-            <details
-              class="gestion-accordion__item"
-              [id]="navegacion.idSeccionCategoria(categoria.id)"
-            >
-              <summary class="gestion-accordion__summary">{{ categoria.nombre }}</summary>
-              <div class="gestion-accordion__body">
-                <ng-container
-                  [ngTemplateOutlet]="camposCategoria"
-                  [ngTemplateOutletContext]="{ categoria: categoria, layout: 'normal' }"
-                />
-              </div>
-            </details>
-          }
-        </section>
-      }
-
-      @if (navegacion.visualizacion === 'horizontal') {
-        <section class="gestion-page">
-          <div class="gestion-horizontal-nav">
-            <app-button
-              label="Anterior"
-              [disabled]="!navegacion.puedeIrCategoriaAnterior"
-              (clicked)="navegacion.irCategoriaAnterior()"
-            />
-            <span class="gestion-horizontal-nav__contador">
-              {{ navegacion.indiceCategoriaHorizontalVisible }} /
-              {{ navegacion.totalCategoriasHorizontal }}
-            </span>
-            <app-button
-              label="Siguiente"
-              [disabled]="!navegacion.puedeIrCategoriaSiguiente"
-              (clicked)="navegacion.irCategoriaSiguiente()"
-            />
-          </div>
-
-          @if (navegacion.esCategoriaMapaHorizontal) {
-            <section
-              class="gestion-categoria"
-              [id]="navegacion.idSeccionCategoria(navegacion.categoriaMapaId)"
-            >
-              <h2 class="gestion-categoria__title">{{ navegacion.categoriaMapaNombre }}</h2>
-              <ng-container [ngTemplateOutlet]="contenidoMapa" />
-            </section>
-          } @else if (navegacion.categoriaHorizontalActual; as categoria) {
-            <section class="gestion-categoria" [id]="navegacion.idSeccionCategoria(categoria.id)">
-              <h2 class="gestion-categoria__title">{{ categoria.nombre }}</h2>
-              <ng-container
-                [ngTemplateOutlet]="camposCategoria"
-                [ngTemplateOutletContext]="{ categoria: categoria, layout: 'normal' }"
-              />
-            </section>
-          }
-        </section>
-      }
-
-      <!-- En Normal, Archivos Adjuntos y Observaciones son los últimos pasos de la línea de avance.
-           En Acordeón y Horizontal se muestran como secciones debajo del formulario. -->
-      @if (navegacion.visualizacion !== 'normal') {
-        @if (muestraAdjuntos()) {
-          <section class="gestion-revision" aria-labelledby="gestion-adjuntos-titulo">
-            <h2 id="gestion-adjuntos-titulo" class="gestion-revision__titulo">Archivos Adjuntos</h2>
-            <ng-container [ngTemplateOutlet]="contenidoAdjuntos" />
-          </section>
-        }
-        @if (visitaDetalle()) {
-          <section class="gestion-revision" aria-labelledby="gestion-observaciones-titulo">
-            <h2 id="gestion-observaciones-titulo" class="gestion-revision__titulo">
-              Observaciones
-            </h2>
-            <ng-container [ngTemplateOutlet]="contenidoObservaciones" />
-          </section>
-        }
-      }
+            }
+          </ng-template>
+        </app-linea-de-avance>
+      </section>
 
       <!-- Archivos Adjuntos, como en SAUL (no aplica a las visitas anexo de LIOEP). -->
       <ng-template #contenidoAdjuntos>

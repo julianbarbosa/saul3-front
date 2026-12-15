@@ -7,13 +7,11 @@ import {
   PasoLineaAvance,
 } from '../../../shared/components/linea-de-avance/linea-de-avance';
 
-export type ModoVisualizacion = 'normal' | 'acordion' | 'horizontal';
-
 /** Qué pinta cada paso de la línea de avance. */
 export type TipoPaso = 'mapa' | 'categoria' | 'adjuntos' | 'observaciones';
 
 /**
- * Paso del modo Normal (KIT UI SAUL3, pág. 12): el Mapa, cada categoría y al final
+ * Paso de la línea de avance (KIT UI SAUL3, pág. 12): el Mapa, cada categoría y al final
  * Archivos Adjuntos y Observaciones.
  */
 export interface PasoFormulario extends PasoLineaAvance {
@@ -42,8 +40,7 @@ const SIN_FUENTE: FuentePasosVisita = {
 };
 
 /**
- * Navegación del formulario de visita y validación de obligatorios.
-  
+ * Navegación del formulario de visita (línea de avance) y validación de obligatorios.
  */
 @Injectable()
 export class PasosVisitaService {
@@ -83,7 +80,7 @@ export class PasosVisitaService {
   readonly categoriasValidadas = signal<ReadonlySet<number>>(new Set());
 
   /**
-   * Pasos del modo Normal: el Mapa, las categorías en su orden y al final
+   * Pasos de la línea de avance: el Mapa, las categorías en su orden y al final
    * Archivos Adjuntos (no aplica a las visitas anexo de LIOEP) y Observaciones.
    */
   readonly pasos = computed<PasoFormulario[]>(() => {
@@ -122,23 +119,6 @@ export class PasosVisitaService {
    */
   readonly pasosHechos = signal<ReadonlySet<number>>(new Set());
 
-  visualizacion: ModoVisualizacion = 'normal';
-  readonly visualizaciones = ['Normal', 'Acordion', 'Horizontal'];
-  categoriaHorizontalIndice = 0;
-  categoriaActivaId: number | null = null;
-
-  private readonly etiquetaPorModo: Record<ModoVisualizacion, string> = {
-    normal: 'Normal',
-    acordion: 'Acordion',
-    horizontal: 'Horizontal',
-  };
-
-  private readonly modoPorEtiqueta: Record<string, ModoVisualizacion> = {
-    Normal: 'normal',
-    Acordion: 'acordion',
-    Horizontal: 'horizontal',
-  };
-
   conectar(fuente: FuentePasosVisita): void {
     this.fuente.set(fuente);
   }
@@ -154,27 +134,7 @@ export class PasosVisitaService {
     this.categoriasValidadas.set(new Set());
   }
 
-  /** Con el formulario cargado (o fallido), la vista empieza en el Mapa. */
-  volverAlMapa(): void {
-    this.categoriaHorizontalIndice = 0;
-    this.categoriaActivaId = this.categoriaMapaId;
-  }
-
-  /* ---------- Modo de visualización ---------- */
-
-  get visualizacionSeleccionada(): string {
-    return this.etiquetaPorModo[this.visualizacion];
-  }
-
-  onVisualizacionChange(etiqueta: string): void {
-    this.visualizacion = this.modoPorEtiqueta[etiqueta] ?? 'normal';
-    if (this.visualizacion === 'horizontal') {
-      this.categoriaHorizontalIndice = 0;
-    }
-    this.categoriaActivaId = this.categoriaMapaId;
-  }
-
-  /* ---------- Modo Normal: línea de avance ---------- */
+  /* ---------- Línea de avance ---------- */
 
   estadoPaso(indice: number): EstadoPaso {
     return calcularEstadoPaso(indice, this.pasoActual(), this.pasosHechos());
@@ -196,7 +156,6 @@ export class PasosVisitaService {
       return;
     }
     this.pasoActual.set(indice);
-    this.categoriaActivaId = this.pasos()[indice].id;
     this.llevarPasoALaVista(indice);
   }
 
@@ -266,13 +225,7 @@ export class PasosVisitaService {
     if (!conPendientes) {
       return true;
     }
-    if (this.visualizacion === 'normal') {
-      const indice = this.pasos().findIndex((paso) => paso.id === conPendientes.id);
-      this.pasoActual.set(indice);
-      this.categoriaActivaId = conPendientes.id;
-    } else {
-      this.irACategoria(conPendientes.id);
-    }
+    this.pasoActual.set(this.pasos().findIndex((paso) => paso.id === conPendientes.id));
     this.enfocarCampo(this.obligatoriosPendientes(conPendientes)[0]);
     return false;
   }
@@ -286,90 +239,7 @@ export class PasosVisitaService {
     });
   }
 
-  /* ---------- Modos Acordeón y Horizontal: menú de categorías ---------- */
-
-  esCategoriaMapa(id: number): boolean {
-    return id === this.categoriaMapaId;
-  }
-
   idSeccionCategoria(id: number): string {
     return `gestion-categoria-${id}`;
-  }
-
-  get esCategoriaMapaHorizontal(): boolean {
-    return this.categoriaHorizontalIndice === 0;
-  }
-
-  get categoriaHorizontalActual(): VisitaCategoria | null {
-    if (this.esCategoriaMapaHorizontal) {
-      return null;
-    }
-    const categorias = this.categorias();
-    const indiceDatos = this.categoriaHorizontalIndice - 1;
-    if (indiceDatos < 0 || indiceDatos >= categorias.length) {
-      return null;
-    }
-    return categorias[indiceDatos];
-  }
-
-  get totalCategoriasHorizontal(): number {
-    return this.categorias().length + 1;
-  }
-
-  get indiceCategoriaHorizontalVisible(): number {
-    return this.totalCategoriasHorizontal === 0 ? 0 : this.categoriaHorizontalIndice + 1;
-  }
-
-  get puedeIrCategoriaAnterior(): boolean {
-    return this.categoriaHorizontalIndice > 0;
-  }
-
-  get puedeIrCategoriaSiguiente(): boolean {
-    return this.categoriaHorizontalIndice < this.totalCategoriasHorizontal - 1;
-  }
-
-  irACategoria(id: number): void {
-    this.categoriaActivaId = id;
-
-    if (this.visualizacion === 'horizontal') {
-      if (this.esCategoriaMapa(id)) {
-        this.categoriaHorizontalIndice = 0;
-      } else {
-        const indice = this.categorias().findIndex((categoria) => categoria.id === id);
-        if (indice >= 0) {
-          this.categoriaHorizontalIndice = indice + 1;
-        }
-      }
-      return;
-    }
-
-    const seccion = document.getElementById(this.idSeccionCategoria(id));
-    if (seccion instanceof HTMLDetailsElement) {
-      seccion.open = true;
-    }
-
-    seccion?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  irCategoriaAnterior(): void {
-    if (this.puedeIrCategoriaAnterior) {
-      this.categoriaHorizontalIndice -= 1;
-      this.actualizarCategoriaActivaHorizontal();
-    }
-  }
-
-  irCategoriaSiguiente(): void {
-    if (this.puedeIrCategoriaSiguiente) {
-      this.categoriaHorizontalIndice += 1;
-      this.actualizarCategoriaActivaHorizontal();
-    }
-  }
-
-  private actualizarCategoriaActivaHorizontal(): void {
-    if (this.esCategoriaMapaHorizontal) {
-      this.categoriaActivaId = this.categoriaMapaId;
-      return;
-    }
-    this.categoriaActivaId = this.categoriaHorizontalActual?.id ?? null;
   }
 }
