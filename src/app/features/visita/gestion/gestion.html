@@ -24,50 +24,7 @@
   let-etiqueta="etiqueta"
   let-ocultarEtiqueta="ocultarEtiqueta"
 >
-  @if (esCampoBarrio(campo)) {
-    <app-campo-barrio-visita
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [class.select-sin-etiqueta]="!!ocultarEtiqueta"
-      [barrios]="barrios()"
-      [value]="valorCampo(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (seleccion)="seleccionarBarrio(campo, $event)"
-    />
-  } @else if (esDireccion(campo)) {
-    <app-input-direccion
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [ocultarEtiqueta]="!!ocultarEtiqueta"
-      [value]="valorCampo(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (valueChange)="seleccionarDireccion(campo, $event)"
-      (seleccion)="validarDuplicados(campo, $event)"
-    />
-    @if (duplicadosDe(campo).length > 0) {
-      <button type="button" class="btn btn-link btn-sm px-0" (click)="verDuplicados(campo)">
-        <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
-        Ver duplicados ({{ duplicadosDe(campo).length }})
-      </button>
-    }
-  } @else if (esSelect(campo)) {
-    <app-select
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [class.select-sin-etiqueta]="!!ocultarEtiqueta"
-      [options]="opcionesSelect(campo)"
-      [value]="valorCampo(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (valueChange)="actualizarValor(campo, $event)"
-      (focusout)="saveItem(campo)"
-    />
-  } @else if (esImagen(campo)) {
+  @if (tipoControl(campo) === 'imagen') {
     <app-campo-imagen
       [campo]="campo"
       [etiqueta]="etiqueta"
@@ -91,46 +48,24 @@
       (edicionCancelada)="imagenes.cerrarEditor()"
       (eliminar)="pedirEliminarImagen(campo)"
     />
-  } @else if (esFecha(campo)) {
-    <app-calendario
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [class.calendario-sin-etiqueta]="!!ocultarEtiqueta"
-      [value]="valorFecha(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (valueChange)="seleccionarFecha(campo, $event)"
-    />
-  } @else if (esTextoLargo(campo)) {
-    <app-textarea
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
+  } @else {
+    <app-campo-visita
+      [campo]="campo"
+      [etiqueta]="etiqueta"
       [ocultarEtiqueta]="!!ocultarEtiqueta"
-      [value]="valorCampo(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (valueChange)="actualizarValor(campo, $event)"
-      (blurred)="saveItem(campo)"
-    />
-  } @else if (esInput(campo)) {
-    <app-input
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [ocultarEtiqueta]="!!ocultarEtiqueta"
-      [type]="tipoInput(campo)"
-      [step]="tipoInput(campo) === 'number' ? '0.01' : null"
+      [soloLectura]="soloLectura(campo)"
+      [requerido]="navegacion.esRequerido(campo)"
+      [validar]="navegacion.validarCampo(campo)"
+      [barrios]="barrios()"
+      [totalDuplicados]="duplicadosDe(campo).length"
+      [calculado]="esAreaCalculada(campo)"
+      [error]="errorDimension(campo)"
       [placeholder]="placeholderCampo(campo)"
-      [value]="valorInput(campo)"
-      [readOnly]="soloLectura(campo) || esAreaCalculada(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      [invalidoExterno]="!!errorDimension(campo)"
-      [mensajeError]="mensajeCampo(campo)"
-      (valueChange)="actualizarValor(campo, $event)"
-      (changed)="alCambiarInput(campo, $event)"
-      (blurred)="alSalirInput(campo)"
+      (valorChange)="actualizarValor(campo, $event)"
+      (guardar)="guardarCampo(campo)"
+      (barrioElegido)="seleccionarBarrio(campo, $event)"
+      (direccionElegida)="validarDuplicados(campo, $event)"
+      (verDuplicados)="verDuplicados(campo)"
     />
   }
 </ng-template>
@@ -234,10 +169,12 @@
         <button
           type="button"
           class="gestion-sidebar__link"
-          [class.gestion-sidebar__link--active]="categoriaActivaId === categoriaMapaId"
-          (click)="irACategoria(categoriaMapaId)"
+          [class.gestion-sidebar__link--active]="
+            navegacion.categoriaActivaId === navegacion.categoriaMapaId
+          "
+          (click)="navegacion.irACategoria(navegacion.categoriaMapaId)"
         >
-          {{ categoriaMapaNombre }}
+          {{ navegacion.categoriaMapaNombre }}
         </button>
       </li>
       @for (categoria of dataForm(); track categoria.id) {
@@ -245,8 +182,8 @@
           <button
             type="button"
             class="gestion-sidebar__link"
-            [class.gestion-sidebar__link--active]="categoriaActivaId === categoria.id"
-            (click)="irACategoria(categoria.id)"
+            [class.gestion-sidebar__link--active]="navegacion.categoriaActivaId === categoria.id"
+            (click)="navegacion.irACategoria(categoria.id)"
           >
             {{ categoria.nombre }}
           </button>
@@ -257,28 +194,28 @@
 </ng-template>
 
 @if (idVisita !== null) {
-  <div class="gestion-layout" [class.gestion-layout--pasos]="visualizacion === 'normal'">
+  <div class="gestion-layout" [class.gestion-layout--pasos]="navegacion.visualizacion === 'normal'">
     <!-- En Normal los pasos hacen de menú; el menú lateral queda para Acordeón y Horizontal. -->
-    @if (visualizacion !== 'normal') {
+    @if (navegacion.visualizacion !== 'normal') {
       <ng-container [ngTemplateOutlet]="menuCategorias" />
     }
 
     <div class="gestion-layout__content">
-      @if (visualizacion === 'normal') {
+      @if (navegacion.visualizacion === 'normal') {
         <!-- Pasos numerados (KIT UI SAUL3, pág. 12): un paso por categoría, solo uno abierto. -->
         <section class="gestion-pasos" aria-labelledby="gestion-pasos-titulo">
           <h2 id="gestion-pasos-titulo" class="gestion-pasos__titulo">Categorías</h2>
-          <!-- El id de cada paso es «gestion-categoria-{id}», el mismo de idSeccionCategoria (scroll). -->
+          <!-- El id de cada paso es «gestion-categoria-{id}», el mismo de navegacion.idSeccionCategoria (scroll). -->
           <app-linea-de-avance
             prefijoId="gestion-categoria"
-            [pasos]="pasos()"
-            [pasoActual]="pasoActual()"
-            [pasosHechos]="pasosHechos()"
-            (abrir)="abrirPaso($event)"
-            (continuar)="continuarPaso($event)"
+            [pasos]="navegacion.pasos()"
+            [pasoActual]="navegacion.pasoActual()"
+            [pasosHechos]="navegacion.pasosHechos()"
+            (abrir)="navegacion.abrirPaso($event)"
+            (continuar)="navegacion.continuarPaso($event)"
           >
             <ng-template let-paso>
-              @switch (tipoDePaso(paso)) {
+              @switch (navegacion.tipoDePaso(paso)) {
                 @case ('mapa') {
                   <ng-container [ngTemplateOutlet]="contenidoMapa" />
                 }
@@ -289,7 +226,7 @@
                   <ng-container [ngTemplateOutlet]="contenidoObservaciones" />
                 }
                 @default {
-                  @if (categoriaDePaso(paso); as categoria) {
+                  @if (navegacion.categoriaDePaso(paso); as categoria) {
                     <ng-container
                       [ngTemplateOutlet]="camposCategoria"
                       [ngTemplateOutletContext]="{ categoria: categoria, layout: 'normal' }"
@@ -302,17 +239,26 @@
         </section>
       }
 
-      @if (visualizacion === 'acordion') {
+      @if (navegacion.visualizacion === 'acordion') {
         <section class="gestion-page gestion-page--acordion">
-          <details class="gestion-accordion__item" [id]="idSeccionCategoria(categoriaMapaId)" open>
-            <summary class="gestion-accordion__summary">{{ categoriaMapaNombre }}</summary>
+          <details
+            class="gestion-accordion__item"
+            [id]="navegacion.idSeccionCategoria(navegacion.categoriaMapaId)"
+            open
+          >
+            <summary class="gestion-accordion__summary">
+              {{ navegacion.categoriaMapaNombre }}
+            </summary>
             <div class="gestion-accordion__body">
               <ng-container [ngTemplateOutlet]="contenidoMapa" />
             </div>
           </details>
 
           @for (categoria of dataForm(); track categoria.id) {
-            <details class="gestion-accordion__item" [id]="idSeccionCategoria(categoria.id)">
+            <details
+              class="gestion-accordion__item"
+              [id]="navegacion.idSeccionCategoria(categoria.id)"
+            >
               <summary class="gestion-accordion__summary">{{ categoria.nombre }}</summary>
               <div class="gestion-accordion__body">
                 <ng-container
@@ -325,31 +271,35 @@
         </section>
       }
 
-      @if (visualizacion === 'horizontal') {
+      @if (navegacion.visualizacion === 'horizontal') {
         <section class="gestion-page">
           <div class="gestion-horizontal-nav">
             <app-button
               label="Anterior"
-              [disabled]="!puedeIrCategoriaAnterior"
-              (clicked)="irCategoriaAnterior()"
+              [disabled]="!navegacion.puedeIrCategoriaAnterior"
+              (clicked)="navegacion.irCategoriaAnterior()"
             />
             <span class="gestion-horizontal-nav__contador">
-              {{ indiceCategoriaHorizontalVisible }} / {{ totalCategoriasHorizontal }}
+              {{ navegacion.indiceCategoriaHorizontalVisible }} /
+              {{ navegacion.totalCategoriasHorizontal }}
             </span>
             <app-button
               label="Siguiente"
-              [disabled]="!puedeIrCategoriaSiguiente"
-              (clicked)="irCategoriaSiguiente()"
+              [disabled]="!navegacion.puedeIrCategoriaSiguiente"
+              (clicked)="navegacion.irCategoriaSiguiente()"
             />
           </div>
 
-          @if (esCategoriaMapaHorizontal) {
-            <section class="gestion-categoria" [id]="idSeccionCategoria(categoriaMapaId)">
-              <h2 class="gestion-categoria__title">{{ categoriaMapaNombre }}</h2>
+          @if (navegacion.esCategoriaMapaHorizontal) {
+            <section
+              class="gestion-categoria"
+              [id]="navegacion.idSeccionCategoria(navegacion.categoriaMapaId)"
+            >
+              <h2 class="gestion-categoria__title">{{ navegacion.categoriaMapaNombre }}</h2>
               <ng-container [ngTemplateOutlet]="contenidoMapa" />
             </section>
-          } @else if (categoriaHorizontalActual; as categoria) {
-            <section class="gestion-categoria" [id]="idSeccionCategoria(categoria.id)">
+          } @else if (navegacion.categoriaHorizontalActual; as categoria) {
+            <section class="gestion-categoria" [id]="navegacion.idSeccionCategoria(categoria.id)">
               <h2 class="gestion-categoria__title">{{ categoria.nombre }}</h2>
               <ng-container
                 [ngTemplateOutlet]="camposCategoria"
@@ -362,7 +312,7 @@
 
       <!-- En Normal, Archivos Adjuntos y Observaciones son los últimos pasos de la línea de avance.
            En Acordeón y Horizontal se muestran como secciones debajo del formulario. -->
-      @if (visualizacion !== 'normal') {
+      @if (navegacion.visualizacion !== 'normal') {
         @if (muestraAdjuntos()) {
           <section class="gestion-revision" aria-labelledby="gestion-adjuntos-titulo">
             <h2 id="gestion-adjuntos-titulo" class="gestion-revision__titulo">Archivos Adjuntos</h2>
@@ -371,7 +321,9 @@
         }
         @if (visitaDetalle()) {
           <section class="gestion-revision" aria-labelledby="gestion-observaciones-titulo">
-            <h2 id="gestion-observaciones-titulo" class="gestion-revision__titulo">Observaciones</h2>
+            <h2 id="gestion-observaciones-titulo" class="gestion-revision__titulo">
+              Observaciones
+            </h2>
             <ng-container [ngTemplateOutlet]="contenidoObservaciones" />
           </section>
         }
@@ -393,7 +345,7 @@
             [respuestaGuardada]="visita.respuesta ?? null"
             [muestraRespuesta]="muestraAdjuntos()"
             [bloqueado]="modoObservacion || visita.estado?.codigo === 'emitido'"
-            [(comentarioInterno)]="comentarioInterno"
+            [(comentarioInterno)]="cambioEstado.comentarioInterno"
           />
         }
       </ng-template>
@@ -403,9 +355,9 @@
         [estado]="visitaDetalle()?.estado ?? null"
         [idVisitador]="visitaDetalle()?.idVisitador ?? null"
         [generandoInforme]="generandoInforme()"
-        [guardando]="cambiandoEstado()"
+        [guardando]="cambioEstado.cambiandoEstado()"
         [modoObservacion]="modoObservacion"
-        [estadosFinales]="estadosFinales()"
+        [estadosFinales]="cambioEstado.estadosFinales()"
         (generarPdf)="generarInforme()"
         (enviarRevision)="cambiarEstado('enviar-revision')"
         (pasarFirma)="cambiarEstado('pasar-firma')"
@@ -418,7 +370,7 @@
 }
 
 <!-- Confirmación de los botones de estado (Enviar a revisión, Pasar a firma, Devolver, Firmar). -->
-@if (confirmacionCambioEstado(); as confirmacion) {
+@if (cambioEstado.confirmacionCambioEstado(); as confirmacion) {
   <app-modal-mensaje
     [visible]="true"
     [titulo]="confirmacion.titulo"
@@ -426,7 +378,7 @@
     [variante]="confirmacion.variante"
     etiquetaBoton="Cancelar"
     [etiquetaBotonSecundario]="confirmacion.boton"
-    (cerrar)="cancelarCambioEstado()"
+    (cerrar)="cambioEstado.cancelar()"
     (accionSecundaria)="confirmarCambioEstado()"
   />
 }

@@ -7,14 +7,12 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import {
   AccionEstadoVisita,
   DatosFirmaVisita,
-  EstadoFinalVisita,
   VisitaCampo,
   VisitaCategoria,
   UbicacionVisita,
@@ -30,46 +28,29 @@ import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.service';
 import { Button } from '../../../shared/components/button/button';
-import { Calendario } from '../../../shared/components/calendario/calendario';
-import {
-  ModalMensajeComponent,
-  ModalMensajeVariante,
-} from '../../../shared/components/modal-mensaje/modal-mensaje';
+import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
-import { InputDireccion } from '../../../shared/components/input-direccion/input-direccion';
-import {
-  InputText,
-  MENSAJE_CAMPO_REQUERIDO,
-} from '../../../shared/components/input-text/input-text';
 import { MapComponent } from '../../../shared/components/map/map';
-import { Select, SelectOption } from '../../../shared/components/select/select';
-import { Textarea } from '../../../shared/components/textarea/textarea';
-import {
-  calcularEstadoPaso,
-  EstadoPaso,
-  PasoLineaAvance,
-  LineaDeAvance,
-} from '../../../shared/components/linea-de-avance/linea-de-avance';
+import { LineaDeAvance } from '../../../shared/components/linea-de-avance/linea-de-avance';
 import { SharedModule } from '../../../shared/shared-module';
-import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-calendario';
 import {
   AccionesVisita,
-  PERMISO_VISITA_FIRMAR,
   PERMISO_VISITA_GESTIONAR,
   PERMISO_VISITA_REVISAR,
 } from '../components/acciones-visita/acciones-visita';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
-import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
+import { CampoVisita } from '../components/campo-visita/campo-visita';
 import { RespuestaVisita } from '../components/respuesta-visita/respuesta-visita';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
 import {
   ImagenesVisitaService,
   puedeEliminarImagenesVisita,
 } from '../services/imagenes-visita.service';
-import { calcularArea, formatearArea } from './calculadora-dimensiones';
-import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
+import { CambioEstadoVisitaService } from '../services/cambio-estado-visita.service';
+import { PasosVisitaService } from '../services/pasos-visita.service';
+import { fechaParaSaul, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
 import {
   bloquesCampos,
@@ -79,94 +60,24 @@ import {
   encabezadosVisibles,
   esImagen,
   esTablaCompacta,
-  esTextoLargo,
   etiquetaAccesible,
   etiquetaAdicional,
   etiquetaColumna,
   memorizar,
-  normalizarTexto,
 } from '../utils/distribucion-campos';
+import { esCampoCodigoBarrio, esCampoComuna, SeleccionBarrio } from '../utils/barrio-visita';
+import { controlCampo, labelCampo, valorCampo } from '../utils/campo-visita';
 import {
-  esCampoBarrio,
-  esCampoCodigoBarrio,
-  esCampoComuna,
-  SeleccionBarrio,
-} from '../utils/barrio-visita';
-
-export type ModoVisualizacion = 'normal' | 'acordion' | 'horizontal';
+  areaDesdeDimensiones,
+  emparejarDimensionArea,
+  PLACEHOLDER_DIMENSIONES,
+} from '../utils/dimension-area';
 
 /** Centro del mapa cuando la visita no trae coordenadas válidas (Cali, igual que `MapComponent`). */
 const UBICACION_POR_DEFECTO: UbicacionVisita = { latitud: 3.4516, longitud: -76.5225 };
 
 /** Id de la visita en gestión: no va en la URL; solo en `history.state` y sesión del tab. */
 export const ID_VISITA_GESTION_SESION = 'ssj-visita-gestion-id';
-
-/**
- * Confirmación antes de cada botón de estado (SAUL: «¿Confirma que finalizó el proceso?»),
- * con el modal de mensajes de saul3 (app-modal-mensaje).
- */
-interface ConfirmacionCambioEstado {
-  titulo: string;
-  mensaje: string;
-  /** Texto del botón que ejecuta la acción. */
-  boton: string;
-  variante: ModalMensajeVariante;
-}
-
-const CONFIRMACION_CAMBIO_ESTADO: Readonly<Record<AccionEstadoVisita, ConfirmacionCambioEstado>> = {
-  'enviar-revision': {
-    titulo: 'Enviar a revisión',
-    mensaje: '¿Confirma que desea enviar la visita a revisión?',
-    boton: 'Enviar a revisión',
-    variante: 'confirmacion',
-  },
-  'pasar-firma': {
-    titulo: 'Pasar a firma',
-    mensaje: '¿Confirma que desea pasar la visita a firma?',
-    boton: 'Pasar a firma',
-    variante: 'confirmacion',
-  },
-  devolver: {
-    titulo: 'Devolver visita',
-    mensaje: '¿Confirma que desea devolver la visita al visitador?',
-    boton: 'Devolver',
-    variante: 'advertencia',
-  },
-  firmar: {
-    titulo: 'Firmar visita',
-    mensaje: '¿Confirma que desea firmar la visita? Una vez firmada no se puede modificar.',
-    boton: 'Firmar',
-    variante: 'advertencia',
-  },
-};
-
-/** Cambio de estado que espera la confirmación del usuario. */
-interface CambioEstadoPendiente {
-  accion: AccionEstadoVisita;
-  firma: DatosFirmaVisita | null;
-}
-
-/**
- * Columnas de «Datos Presuntas Infracciones» (Control Preventivo). Se reconocen por el código
- * del campo (infraccion1_areas…) o por el encabezado de la columna («Dimensiones», «Área (m2)»),
- * sin tildes ni mayúsculas. Solo se emparejan dentro de la misma fila de la tabla.
- */
-const CLAVE_COLUMNA_DIMENSIONES = 'dimension';
-const CLAVE_COLUMNA_AREA = 'area';
-
-/** Qué pinta cada paso de la línea de avance. */
-export type TipoPaso = 'mapa' | 'categoria' | 'adjuntos' | 'observaciones';
-
-/**
- * Paso del modo Normal (KIT UI SAUL3, pág. 12): el Mapa, cada categoría y al final
- * Archivos Adjuntos y Observaciones.
- */
-export interface PasoFormulario extends PasoLineaAvance {
-  id: number;
-  tipo: TipoPaso;
-  categoria: VisitaCategoria | null;
-}
-
 
 @Component({
   selector: 'app-gestion',
@@ -175,32 +86,20 @@ export interface PasoFormulario extends PasoLineaAvance {
     AccionesVisita,
     AdjuntosVisita,
     Button,
-    Calendario,
-    CampoBarrioVisita,
     CampoImagen,
+    CampoVisita,
     FormViewer,
-    InputDireccion,
-    InputText,
     MapComponent,
     ModalMensajeComponent,
     RespuestaVisita,
-    Select,
     LineaDeAvance,
-    Textarea,
     VisitasDuplicadas,
   ],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
-  providers: [ImagenesVisitaService],
+  providers: [ImagenesVisitaService, PasosVisitaService, CambioEstadoVisitaService],
 })
 export class Gestion implements OnInit, OnDestroy {
-  /** Id reservado para la categoría fija «Mapa» (no viene del API). */
-  readonly categoriaMapaId = 0;
-  readonly categoriaMapaNombre = 'Mapa';
-  /** Ids reservados de los pasos fijos del final (negativos: no chocan con las categorías). */
-  readonly pasoAdjuntosId = -1;
-  readonly pasoObservacionesId = -2;
-
   /** Estructura del formulario con sus valores (GET /visita/generar/{id}). */
   readonly dataForm = signal<VisitaCategoria[]>([]);
   /** Datos generales de la visita (GET /visita/{id}). null mientras carga o si falla. */
@@ -265,89 +164,6 @@ export class Gestion implements OnInit, OnDestroy {
   /** Lo que se pinta en el mapa: la ubicación de la visita o, si no hay, Cali. */
   readonly centroMapa = computed<UbicacionVisita>(() => this.ubicacion() ?? UBICACION_POR_DEFECTO);
 
-  /**
-   * Campos obligatorios: los que el API marca con `requerido`
-   * (columna `itemvisita.requerido` = 1 en la base de datos).
-   */
-  readonly camposRequeridos = computed<ReadonlySet<VisitaCampo>>(
-    () =>
-      new Set(
-        this.dataForm()
-          .flatMap((categoria) => categoria.campos)
-          .filter((campo) => campo.requerido === true),
-      ),
-  );
-
-  /** Categoría a la que pertenece cada campo (para validar por paso). */
-  private readonly categoriaPorCampo = computed<ReadonlyMap<VisitaCampo, number>>(
-    () =>
-      new Map(
-        this.dataForm().flatMap((categoria) =>
-          categoria.campos.map((campo) => [campo, categoria.id]),
-        ),
-      ),
-  );
-
-  /** Categorías en las que ya se pidió validar: sus obligatorios vacíos se muestran en rojo. */
-  readonly categoriasValidadas = signal<ReadonlySet<number>>(new Set());
-
-  /**
-   * Pasos del modo Normal: el Mapa, las categorías en su orden y al final
-   * Archivos Adjuntos (no aplica a las visitas anexo de LIOEP) y Observaciones.
-   */
-  readonly pasos = computed<PasoFormulario[]>(() => {
-    const pasos: PasoFormulario[] = [
-      { id: this.categoriaMapaId, nombre: this.categoriaMapaNombre, tipo: 'mapa', categoria: null },
-      ...this.dataForm().map((categoria) => ({
-        id: categoria.id,
-        nombre: categoria.nombre,
-        tipo: 'categoria' as const,
-        categoria,
-      })),
-    ];
-    if (this.muestraAdjuntos()) {
-      pasos.push({
-        id: this.pasoAdjuntosId,
-        nombre: 'Archivos Adjuntos',
-        tipo: 'adjuntos',
-        categoria: null,
-      });
-    }
-    if (this.visitaDetalle() !== null) {
-      pasos.push({
-        id: this.pasoObservacionesId,
-        nombre: 'Observaciones',
-        tipo: 'observaciones',
-        categoria: null,
-      });
-    }
-    return pasos;
-  });
-  /** Paso abierto (índice en `pasos`). Solo uno a la vez, como en el KIT. */
-  readonly pasoActual = signal(0);
-  /**
-   * Pasos que el usuario ya dejó con «Continuar». SAUL no guarda este estado: se pierde al recargar.
-   * Los valores sí quedan guardados, porque cada campo se guarda al salir de él.
-   */
-  readonly pasosHechos = signal<ReadonlySet<number>>(new Set());
-
-  visualizacion: ModoVisualizacion = 'normal';
-  readonly visualizaciones = ['Normal', 'Acordion', 'Horizontal'];
-  categoriaHorizontalIndice = 0;
-  categoriaActivaId: number | null = null;
-
-  private readonly etiquetaPorModo: Record<ModoVisualizacion, string> = {
-    normal: 'Normal',
-    acordion: 'Acordion',
-    horizontal: 'Horizontal',
-  };
-
-  private readonly modoPorEtiqueta: Record<string, ModoVisualizacion> = {
-    Normal: 'normal',
-    Acordion: 'acordion',
-    Horizontal: 'horizontal',
-  };
-
   private readonly visitaService = inject(VisitaService);
   private readonly visitaLimpiaService = inject(VisitaLimpiaService);
   private readonly formatoTextoService = inject(FormatoTextoService);
@@ -357,6 +173,10 @@ export class Gestion implements OnInit, OnDestroy {
   private readonly permisos = inject(PermisosService);
   /** Fotos de los campos: pendientes, vistas previas, guardadas, editor y eliminar. */
   readonly imagenes = inject(ImagenesVisitaService);
+  /** Pasos, menú de categorías y obligatorios del formulario. */
+  readonly navegacion = inject(PasosVisitaService);
+  /** Enviar a revisión, Pasar a firma, Devolver y Firmar. */
+  readonly cambioEstado = inject(CambioEstadoVisitaService);
 
   /** Barrios de catastro para el campo «Barrio o Urbanización». */
   readonly barrios = signal<Barrio[]>([]);
@@ -376,34 +196,10 @@ export class Gestion implements OnInit, OnDestroy {
    * Se activa con `/visita/gestionar?accion=observar`.
    */
   modoObservacion = false;
-  /**
-   * «Comentarios internos del proceso». En SAUL viajan con el cambio de estado
-   * (Devolver / Pasar a firma / Firmar) y quedan en el historial; no se guardan solos.
-   */
-  readonly comentarioInterno = signal('');
-  /** true mientras saul3 cambia el estado (bloquea los botones para evitar dobles clics). */
-  readonly cambiandoEstado = signal(false);
-  /** Botón de estado pulsado que espera «Confirmar» en el modal; null = modal cerrado. */
-  readonly cambioEstadoPorConfirmar = signal<CambioEstadoPendiente | null>(null);
-  /** Textos del modal de confirmación del cambio de estado pendiente. */
-  readonly confirmacionCambioEstado = computed<ConfirmacionCambioEstado | null>(() => {
-    const pendiente = this.cambioEstadoPorConfirmar();
-    if (pendiente === null) {
-      return null;
-    }
-    const base = CONFIRMACION_CAMBIO_ESTADO[pendiente.accion];
-    const fecha = pendiente.accion === 'firmar' ? (pendiente.firma?.fechaNuevaVisita ?? null) : null;
-    return fecha
-      ? { ...base, mensaje: `${base.mensaje} Se creará una nueva visita para el ${isoACalendario(fecha)}.` }
-      : base;
-  });
-  /** Opciones de «Estado final de visita»; solo se consultan si el usuario puede firmar. */
-  readonly estadosFinales = signal<EstadoFinalVisita[]>([]);
-
   /** Error de la calculadora por id del campo «Dimensiones». */
   readonly erroresDimension = signal<ReadonlyMap<number, string>>(new Map());
   /** Campo «Dimensiones» (id) → campo «Área» de la misma fila. Se arma una vez por formulario. */
-  private readonly areaPorDimension = computed(() => this.emparejarDimensionArea(this.dataForm()));
+  private readonly areaPorDimension = computed(() => emparejarDimensionArea(this.dataForm()));
   /** Ids de los campos «Área» que se llenan con la calculadora (no se editan a mano). */
   private readonly areasCalculadas = computed(
     () => new Set([...this.areaPorDimension().values()].map((area) => area.id)),
@@ -415,40 +211,14 @@ export class Gestion implements OnInit, OnDestroy {
     { campo: VisitaCampo; etiqueta: string; ocultarEtiqueta: boolean }
   >();
 
-  get visualizacionSeleccionada(): string {
-    return this.etiquetaPorModo[this.visualizacion];
-  }
-
-  get esCategoriaMapaHorizontal(): boolean {
-    return this.categoriaHorizontalIndice === 0;
-  }
-
-  get categoriaHorizontalActual(): VisitaCategoria | null {
-    if (this.esCategoriaMapaHorizontal) {
-      return null;
-    }
-    const categorias = this.dataForm();
-    const indiceDatos = this.categoriaHorizontalIndice - 1;
-    if (indiceDatos < 0 || indiceDatos >= categorias.length) {
-      return null;
-    }
-    return categorias[indiceDatos];
-  }
-
-  get totalCategoriasHorizontal(): number {
-    return this.dataForm().length + 1;
-  }
-
-  get indiceCategoriaHorizontalVisible(): number {
-    return this.totalCategoriasHorizontal === 0 ? 0 : this.categoriaHorizontalIndice + 1;
-  }
-
-  get puedeIrCategoriaAnterior(): boolean {
-    return this.categoriaHorizontalIndice > 0;
-  }
-
-  get puedeIrCategoriaSiguiente(): boolean {
-    return this.categoriaHorizontalIndice < this.totalCategoriasHorizontal - 1;
+  constructor() {
+    this.navegacion.conectar({
+      categorias: this.dataForm,
+      muestraAdjuntos: this.muestraAdjuntos,
+      muestraObservaciones: computed(() => this.visitaDetalle() !== null),
+      soloLectura: (campo) => this.soloLectura(campo),
+      tieneValor: (campo) => this.tieneValor(campo),
+    });
   }
 
   ngOnInit(): void {
@@ -481,9 +251,7 @@ export class Gestion implements OnInit, OnDestroy {
 
   private async cargarFormulario(idVisita: number): Promise<void> {
     // Otra visita: se empieza desde el primer paso.
-    this.pasoActual.set(0);
-    this.pasosHechos.set(new Set());
-    this.categoriasValidadas.set(new Set());
+    this.navegacion.reiniciar();
     this.imagenes.liberarTodo();
     this.idVisita = idVisita;
     this.visitaDetalle.set(null);
@@ -505,8 +273,7 @@ export class Gestion implements OnInit, OnDestroy {
         );
       }
     }
-    this.categoriaHorizontalIndice = 0;
-    this.categoriaActivaId = this.categoriaMapaId;
+    this.navegacion.volverAlMapa();
     // Después de generar (haya salido bien o no), se consultan los datos de la visita.
     await this.consultarVisita(idVisita);
   }
@@ -521,7 +288,7 @@ export class Gestion implements OnInit, OnDestroy {
       // Si mientras tanto se abrió otra visita, esta respuesta ya no aplica.
       if (this.idVisita === idVisita) {
         this.visitaDetalle.set(visita);
-        this.cargarEstadosFinales(visita);
+        this.cambioEstado.cargarEstadosFinales(visita, (mensaje) => this.mensajeError.set(mensaje));
       }
     } catch (error) {
       console.error('No se pudo consultar la visita', error);
@@ -539,70 +306,30 @@ export class Gestion implements OnInit, OnDestroy {
    * de confirmación. El cambio se hace en `confirmarCambioEstado`.
    */
   cambiarEstado(accion: AccionEstadoVisita, firma: DatosFirmaVisita | null = null): void {
-    if (this.idVisita === null || this.modoObservacion || this.cambiandoEstado()) {
+    if (this.idVisita === null || this.modoObservacion) {
       return;
     }
-    this.cambioEstadoPorConfirmar.set({ accion, firma });
-  }
-
-  cancelarCambioEstado(): void {
-    this.cambioEstadoPorConfirmar.set(null);
+    this.cambioEstado.pedir(accion, firma);
   }
 
   /**
-   * Ejecuta el cambio confirmado. saul3 valida el estado, el usuario, el permiso y el
-   * barrio/comuna; aquí solo se muestra el resultado. Al terminar se vuelve a consultar
-   * la visita para pintar el estado nuevo.
+   * Ejecuta el cambio confirmado y, si sale bien, muestra el mensaje de saul3 y vuelve a
+   * consultar la visita para pintar el estado nuevo.
    */
   async confirmarCambioEstado(): Promise<void> {
-    const pendiente = this.cambioEstadoPorConfirmar();
+    const pendiente = this.cambioEstado.tomarConfirmado();
     const idVisita = this.idVisita;
-    this.cambioEstadoPorConfirmar.set(null);
-    if (pendiente === null || idVisita === null || this.cambiandoEstado()) {
+    if (pendiente === null || idVisita === null) {
       return;
     }
-    const { accion, firma } = pendiente;
-
-    this.cambiandoEstado.set(true);
     this.mensajeError.set('');
-    try {
-      const respuesta = await firstValueFrom(
-        this.visitaService.cambiarEstado(idVisita, accion, this.comentarioInterno().trim(), firma),
-      );
-      if (!respuesta?.success) {
-        this.mensajeError.set(
-          respuesta?.msg || respuesta?.message || 'No fue posible cambiar el estado de la visita.',
-        );
-        return;
-      }
-      this.comentarioInterno.set('');
-      this.mensajeExito.set(respuesta.msg || respuesta.message || 'El estado de la visita se actualizó.');
+    const error = await this.cambioEstado.ejecutar(idVisita, pendiente, async (mensaje) => {
+      this.mensajeExito.set(mensaje);
       await this.consultarVisita(idVisita);
-    } catch (error) {
-      console.error('No se pudo cambiar el estado de la visita', error);
-      this.mensajeError.set(mensajeErrorCambioEstado(error));
-    } finally {
-      this.cambiandoEstado.set(false);
-    }
-  }
-
-  /** La lista de estados finales solo hace falta cuando el usuario puede firmar esta visita. */
-  private cargarEstadosFinales(visita: VisitaDetalle): void {
-    const codigo = (visita.estado?.codigo ?? '').trim().toLowerCase();
-    if (
-      codigo !== 'preaprobada' ||
-      !this.permisos.tiene(PERMISO_VISITA_FIRMAR) ||
-      this.estadosFinales().length > 0
-    ) {
-      return;
-    }
-    this.visitaService.listarEstadosFinales().subscribe({
-      next: (opciones) => this.estadosFinales.set(opciones),
-      error: (error: unknown) => {
-        console.error('No se pudo consultar el estado final de visita', error);
-        this.mensajeError.set('No se pudo cargar la lista «Estado final de visita». Recargue la página.');
-      },
     });
+    if (error) {
+      this.mensajeError.set(error);
+    }
   }
 
   /** Cambiar el número de radicado de la visita. Pendiente por implementar. */
@@ -664,223 +391,6 @@ export class Gestion implements OnInit, OnDestroy {
     enlace.click();
   }
 
-  onVisualizacionChange(etiqueta: string): void {
-    this.visualizacion = this.modoPorEtiqueta[etiqueta] ?? 'normal';
-    if (this.visualizacion === 'horizontal') {
-      this.categoriaHorizontalIndice = 0;
-    }
-    this.categoriaActivaId = this.categoriaMapaId;
-  }
-
-  estadoPaso(indice: number): EstadoPaso {
-    return calcularEstadoPaso(indice, this.pasoActual(), this.pasosHechos());
-  }
-
-  /** Categoría del paso que pinta la línea de avance; `null` en los pasos que no son categoría. */
-  categoriaDePaso(paso: PasoLineaAvance): VisitaCategoria | null {
-    return this.pasos().find((item) => item.id === paso.id)?.categoria ?? null;
-  }
-
-  /** Qué pinta el paso: el mapa, una categoría, los adjuntos o las observaciones. */
-  tipoDePaso(paso: PasoLineaAvance): TipoPaso {
-    return this.pasos().find((item) => item.id === paso.id)?.tipo ?? 'categoria';
-  }
-
-  /** Abre un paso (cualquiera, en cualquier orden) y lo lleva a la vista. */
-  abrirPaso(indice: number): void {
-    if (indice < 0 || indice >= this.pasos().length) {
-      return;
-    }
-    this.pasoActual.set(indice);
-    this.categoriaActivaId = this.pasos()[indice].id;
-    this.llevarPasoALaVista(indice);
-  }
-
-  /**
-   * «Continuar»: si el paso tiene obligatorios vacíos, los marca en rojo, enfoca el primero
-   * y no avanza. Si está completo, lo marca como hecho y abre el siguiente.
-   */
-  continuarPaso(indice: number): void {
-    const categoria = this.pasos()[indice]?.categoria;
-    if (categoria && !this.validarCategoria(categoria)) {
-      return;
-    }
-    this.pasosHechos.update((hechos) => new Set(hechos).add(indice));
-    this.abrirPaso(indice + 1);
-  }
-
-  private llevarPasoALaVista(indice: number): void {
-    const paso = this.pasos()[indice];
-    // Después de dibujar: el paso anterior se cerró y cambió la altura de la página.
-    setTimeout(() => {
-      document
-        .getElementById(this.idSeccionCategoria(paso.id))
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
-
-  esRequerido(campo: VisitaCampo): boolean {
-    return this.camposRequeridos().has(campo);
-  }
-
-  /** Mostrar el estado de validación aunque el usuario no haya pasado por el campo. */
-  validarCampo(campo: VisitaCampo): boolean {
-    const idCategoria = this.categoriaPorCampo().get(campo);
-    return idCategoria !== undefined && this.categoriasValidadas().has(idCategoria);
-  }
-
-  /** Obligatorios editables y sin valor de una categoría, en orden de aparición. */
-  obligatoriosPendientes(categoria: VisitaCategoria): VisitaCampo[] {
-    return categoria.campos.filter(
-      (campo) => this.esRequerido(campo) && !this.soloLectura(campo) && !this.tieneValor(campo),
-    );
-  }
-
-  /** Valida una categoría: muestra sus errores y enfoca el primer pendiente. `true` si está completa. */
-  validarCategoria(categoria: VisitaCategoria): boolean {
-    this.categoriasValidadas.update((ids) => new Set(ids).add(categoria.id));
-    const primero = this.obligatoriosPendientes(categoria)[0];
-    if (primero) {
-      this.enfocarCampo(primero);
-    }
-    return !primero;
-  }
-
-  /**
-   * Valida todo el formulario (para cerrar o enviar la visita). Abre la categoría del
-   * primer obligatorio pendiente y lo enfoca. `true` solo si no falta ninguno.
-   */
-  validarFormulario(): boolean {
-    const categorias = this.dataForm();
-    this.categoriasValidadas.set(new Set(categorias.map((categoria) => categoria.id)));
-    const conPendientes = categorias.find(
-      (categoria) => this.obligatoriosPendientes(categoria).length > 0,
-    );
-    if (!conPendientes) {
-      return true;
-    }
-    if (this.visualizacion === 'normal') {
-      const indice = this.pasos().findIndex((paso) => paso.id === conPendientes.id);
-      this.pasoActual.set(indice);
-      this.categoriaActivaId = conPendientes.id;
-    } else {
-      this.irACategoria(conPendientes.id);
-    }
-    this.enfocarCampo(this.obligatoriosPendientes(conPendientes)[0]);
-    return false;
-  }
-
-  private tieneValor(campo: VisitaCampo): boolean {
-    if (this.esImagen(campo)) {
-      return this.imagenes.tieneImagen(campo);
-    }
-    const texto = this.valorCampo(campo).trim();
-    return texto.length > 0 && texto !== 'null';
-  }
-
-  /** Después de dibujar: el paso o la categoría pudo haberse abierto en este mismo clic. */
-  private enfocarCampo(campo: VisitaCampo): void {
-    setTimeout(() => {
-      const control = document.getElementById(`campo-${campo.id}`);
-      control?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      control?.focus({ preventScroll: true });
-    });
-  }
-
-  esCategoriaMapa(id: number): boolean {
-    return id === this.categoriaMapaId;
-  }
-
-  idSeccionCategoria(id: number): string {
-    return `gestion-categoria-${id}`;
-  }
-
-  irACategoria(id: number): void {
-    this.categoriaActivaId = id;
-
-    if (this.visualizacion === 'horizontal') {
-      if (this.esCategoriaMapa(id)) {
-        this.categoriaHorizontalIndice = 0;
-      } else {
-        const indice = this.dataForm().findIndex((categoria) => categoria.id === id);
-        if (indice >= 0) {
-          this.categoriaHorizontalIndice = indice + 1;
-        }
-      }
-      return;
-    }
-
-    const seccion = document.getElementById(this.idSeccionCategoria(id));
-    if (seccion instanceof HTMLDetailsElement) {
-      seccion.open = true;
-    }
-
-    seccion?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  irCategoriaAnterior(): void {
-    if (this.puedeIrCategoriaAnterior) {
-      this.categoriaHorizontalIndice -= 1;
-      this.actualizarCategoriaActivaHorizontal();
-    }
-  }
-
-  irCategoriaSiguiente(): void {
-    if (this.puedeIrCategoriaSiguiente) {
-      this.categoriaHorizontalIndice += 1;
-      this.actualizarCategoriaActivaHorizontal();
-    }
-  }
-
-  private actualizarCategoriaActivaHorizontal(): void {
-    if (this.esCategoriaMapaHorizontal) {
-      this.categoriaActivaId = this.categoriaMapaId;
-      return;
-    }
-    this.categoriaActivaId = this.categoriaHorizontalActual?.id ?? null;
-  }
-
-  esSelect(campo: VisitaCampo): boolean {
-    return campo.tipo === 'select-one';
-  }
-
-  esInput(campo: VisitaCampo): boolean {
-    return (
-      !this.esSelect(campo) &&
-      !this.esFecha(campo) &&
-      !this.esImagen(campo) &&
-      !this.esTextoLargo(campo) &&
-      !this.esDireccion(campo)
-    );
-  }
-
-  /**
-   * Campos que usan el plugin de nomenclatura: tipo `direccion` (como en SAUL, registrarVisita) o
-   * campos de texto corto o largo cuyo código contiene «direccion» (v5/v6/v13/v15_direccion_proyecto,
-   * «Dirección del Predio» de Control Preventivo es texto-largo…). Es la misma regla con que el
-   * backend los copia a visita.direccion_queja (AlmacenarVisitaService).
-   */
-  esDireccion(campo: VisitaCampo): boolean {
-    if (campo.tipo === 'direccion') {
-      return true;
-    }
-    const esTexto =
-      !this.esSelect(campo) &&
-      !this.esImagen(campo) &&
-      !this.esFecha(campo) &&
-      this.tipoInput(campo) === 'text';
-    return esTexto && this.sinTildes(campo.codigo ?? '').includes('direccion');
-  }
-
-  /** Guarda la dirección elegida en el plugin (dirección + información adicional, como en SAUL). */
-  seleccionarDireccion(campo: VisitaCampo, valor: string): void {
-    if (this.soloLectura(campo)) {
-      return;
-    }
-    this.actualizarValor(campo, valor);
-    this.saveItem(campo);
-  }
-
   /**
    * Después de elegir la dirección, busca visitas en proceso con esa dirección o ese NPN
    * (saul2: /visita/validar-direccion). Solo avisa: el usuario continúa con «Continuar».
@@ -918,47 +428,24 @@ export class Gestion implements OnInit, OnDestroy {
     this.duplicadosAbiertos.set(null);
   }
 
+  /** Para los obligatorios: una imagen cuenta si tiene archivo; los demás, si tienen texto. */
+  private tieneValor(campo: VisitaCampo): boolean {
+    if (this.esImagen(campo)) {
+      return this.imagenes.tieneImagen(campo);
+    }
+    const texto = this.valorCampo(campo).trim();
+    return texto.length > 0 && texto !== 'null';
+  }
+
   /** Solo lectura del campo (API) o de toda la visita (modo observación). */
   soloLectura(campo: VisitaCampo): boolean {
     return campo.soloLectura || this.modoObservacion;
   }
 
-  /** Input nativo según el tipo de SAUL: `hora` → time, `numero`/`decimal` → number. `fecha` usa app-calendario. */
-  tipoInput(campo: VisitaCampo): 'text' | 'time' | 'number' {
-    switch (campo.tipo) {
-      case 'hora':
-        return 'time';
-      case 'numero':
-      case 'decimal':
-        return 'number';
-      default:
-        return 'text';
-    }
-  }
-
-  /** Valor en el formato que entiende el input nativo de hora ("14:30"). */
-  valorInput(campo: VisitaCampo): string {
-    if (campo.tipo === 'hora') {
-      return horaParaInput(campo.valor);
-    }
-    return this.valorCampo(campo);
-  }
-
-  /** `hora` guarda al cambiar (ng-change en SAUL); los demás inputs guardan al perder el foco. */
-  alCambiarInput(campo: VisitaCampo, valor: string): void {
-    if (campo.tipo !== 'hora') {
-      return;
-    }
-    this.actualizarValor(campo, valor);
+  /** Guarda el campo; al salir de un input de «Dimensiones» calcula el «Área» de su fila. */
+  guardarCampo(campo: VisitaCampo): void {
     this.saveItem(campo);
-  }
-
-  alSalirInput(campo: VisitaCampo): void {
-    if (campo.tipo === 'hora') {
-      return;
-    }
-    this.saveItem(campo);
-    if (this.esDimensionCalculable(campo)) {
+    if (controlCampo(campo) === 'input' && this.esDimensionCalculable(campo)) {
       this.calcularAreaDesde(campo);
     }
   }
@@ -977,13 +464,8 @@ export class Gestion implements OnInit, OnDestroy {
     return this.erroresDimension().get(campo.id) ?? '';
   }
 
-  /** Mensaje bajo el input: el de la calculadora o el de campo requerido. */
-  mensajeCampo(campo: VisitaCampo): string {
-    return this.errorDimension(campo) || MENSAJE_CAMPO_REQUERIDO;
-  }
-
   placeholderCampo(campo: VisitaCampo): string {
-    return this.esDimensionCalculable(campo) ? 'Ej: (11,00 x 59,70) - 2' : '';
+    return this.esDimensionCalculable(campo) ? PLACEHOLDER_DIMENSIONES : '';
   }
 
   /**
@@ -996,21 +478,12 @@ export class Gestion implements OnInit, OnDestroy {
       return;
     }
 
-    const resultado = calcularArea(this.valorCampo(dimension));
-    if (resultado.estado === 'error') {
-      this.marcarErrorDimension(dimension.id, resultado.mensaje);
+    const resultado = areaDesdeDimensiones(dimension, area);
+    this.marcarErrorDimension(dimension.id, resultado.estado === 'error' ? resultado.mensaje : '');
+    if (resultado.estado === 'error' || this.valorCampo(area) === resultado.area) {
       return;
     }
-    this.marcarErrorDimension(dimension.id, '');
-
-    const nuevaArea =
-      resultado.estado === 'vacio'
-        ? ''
-        : formatearArea(resultado.area, this.tipoInput(area) === 'number');
-    if (this.valorCampo(area) === nuevaArea) {
-      return;
-    }
-    this.actualizarValor(area, nuevaArea);
+    this.actualizarValor(area, resultado.area);
     this.saveItem(area);
   }
 
@@ -1029,76 +502,10 @@ export class Gestion implements OnInit, OnDestroy {
     });
   }
 
-  /** Recorre las tablas del formulario y une, fila por fila, «Dimensiones» con «Área». */
-  private emparejarDimensionArea(categorias: VisitaCategoria[]): Map<number, VisitaCampo> {
-    const pares = new Map<number, VisitaCampo>();
-    for (const categoria of categorias) {
-      const tablas = new Set<VisitaTabla>();
-      if (categoria.tabla) {
-        tablas.add(categoria.tabla);
-      }
-      for (const bloque of categoria.bloques ?? []) {
-        if (bloque.tabla) {
-          tablas.add(bloque.tabla);
-        }
-      }
-
-      for (const tabla of tablas) {
-        for (const fila of tabla.filas) {
-          const indiceDimension = fila.celdas.findIndex(
-            (celda, i) =>
-              celda !== null && this.esColumna(celda, tabla, i, CLAVE_COLUMNA_DIMENSIONES),
-          );
-          if (indiceDimension === -1) {
-            continue;
-          }
-          const area = fila.celdas.find(
-            (celda, i) =>
-              celda !== null &&
-              i !== indiceDimension &&
-              this.esColumna(celda, tabla, i, CLAVE_COLUMNA_AREA),
-          );
-          const dimension = fila.celdas[indiceDimension];
-          if (dimension && area) {
-            pares.set(dimension.id, area);
-          }
-        }
-      }
-    }
-    return pares;
-  }
-
-  private esColumna(campo: VisitaCampo, tabla: VisitaTabla, indice: number, clave: string): boolean {
-    return [campo.codigo ?? '', this.etiquetaColumna(tabla, indice)].some((texto) =>
-      this.sinTildes(texto).replace(/[_\s]+/g, ' ').includes(clave),
-    );
-  }
-
   readonly esImagen = esImagen;
-  readonly esCampoBarrio = esCampoBarrio;
-  readonly esTextoLargo = esTextoLargo;
-
-  esFecha(campo: VisitaCampo): boolean {
-    return campo.tipo === 'fecha';
-  }
-
-  /** Valor guardado (ISO o «10/20/2026» de SAUL) → «20/10/2026» para app-calendario. */
-  valorFecha(campo: VisitaCampo): string {
-    return isoACalendario(fechaParaInput(campo.valor));
-  }
-
-  /**
-   * app-calendario avisa en cada cambio. Se guarda solo cuando hay una fecha completa
-   * o cuando se borra; mientras se escribe no se envía nada.
-   */
-  seleccionarFecha(campo: VisitaCampo, texto: string): void {
-    const iso = calendarioAIso(texto);
-    if (iso === null || iso === fechaParaInput(campo.valor)) {
-      return;
-    }
-    this.actualizarValor(campo, iso);
-    this.saveItem(campo);
-  }
+  readonly tipoControl = controlCampo;
+  readonly labelCampo = labelCampo;
+  readonly valorCampo = valorCampo;
 
   /* ---------- Acomodo de campos y tablas (utils/distribucion-campos) ---------- */
 
@@ -1223,7 +630,7 @@ export class Gestion implements OnInit, OnDestroy {
     if (!campo) {
       return '';
     }
-    const aviso = this.esRequerido(campo)
+    const aviso = this.navegacion.esRequerido(campo)
       ? ' El campo es obligatorio: deberá cargar otra imagen antes de continuar.'
       : '';
     return `¿Desea eliminar la imagen de «${this.labelCampo(campo)}»?${aviso}`;
@@ -1281,41 +688,6 @@ export class Gestion implements OnInit, OnDestroy {
     });
   }
 
-  labelCampo(campo: VisitaCampo): string {
-    return (campo.label?.trim() || campo.nombre).trim();
-  }
-
-  valorCampo(campo: VisitaCampo): string {
-    if (campo.valor === null || campo.valor === undefined) {
-      return '';
-    }
-    return String(campo.valor);
-  }
-
-  opcionesSelect(campo: VisitaCampo): SelectOption[] {
-    if (campo.opcionesDominio && campo.opcionesDominio.length > 0) {
-      // Como SAUL: se ve el nombre del dominio y se guarda su id. Un valor guardado que no está en
-      // la lista (dato viejo o de prueba) se conserva para no perderlo al editar; «0» es «sin dato».
-      const valor = this.valorCampo(campo);
-      const existe = campo.opcionesDominio.some((opcion) => opcion.value === valor);
-      return valor && valor !== '0' && !existe
-        ? [{ value: valor, label: valor }, ...campo.opcionesDominio]
-        : campo.opcionesDominio;
-    }
-    if (campo.opciones && campo.opciones.length > 0) {
-      return campo.opciones;
-    }
-    if (campo.dominio === 'siono') {
-      return ['Si', 'No'];
-    }
-    const valor = this.valorCampo(campo);
-    return valor ? [valor] : [];
-  }
-
-  private normalizarTexto(texto: string): string {
-    return normalizarTexto(texto);
-  }
-
   /** Guarda el nombre del barrio y llena «Código de barrio» y «Comuna». */
   seleccionarBarrio(campo: VisitaCampo, seleccion: SeleccionBarrio): void {
     if (this.soloLectura(campo)) {
@@ -1336,12 +708,6 @@ export class Gestion implements OnInit, OnDestroy {
     }
     this.actualizarValor(campo, valor);
     this.saveItem(campo);
-  }
-
-  private sinTildes(texto: string): string {
-    return this.normalizarTexto(texto)
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
   }
 
   actualizarValor(campo: VisitaCampo, texto: string): void {
@@ -1437,21 +803,6 @@ export class Gestion implements OnInit, OnDestroy {
     }
     return texto;
   }
-}
-
-/** Mensaje de saul3 (`{ msg }`) que llega dentro del Blob de error, o uno genérico. */
-/** Mensaje de saul3 (`msg`, o `message` en los errores de validación) o uno genérico. */
-function mensajeErrorCambioEstado(error: unknown): string {
-  if (error instanceof HttpErrorResponse) {
-    const cuerpo = error.error as { msg?: string; message?: string } | null;
-    if (cuerpo?.msg || cuerpo?.message) {
-      return (cuerpo.msg || cuerpo.message) as string;
-    }
-    if (error.status === 403) {
-      return 'No tiene permiso para esta acción.';
-    }
-  }
-  return 'No fue posible cambiar el estado de la visita. Intente de nuevo.';
 }
 
 async function mensajeErrorInforme(error: unknown): Promise<string> {

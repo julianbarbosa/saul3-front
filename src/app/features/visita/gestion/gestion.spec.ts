@@ -16,6 +16,7 @@ import { VisitaLimpiaService } from '../../../core/services/visita-limpia.servic
 import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
+import { CampoVisita } from '../components/campo-visita/campo-visita';
 import { Gestion, ID_VISITA_GESTION_SESION } from './gestion';
 
 const visitaApi = {
@@ -114,6 +115,10 @@ describe('Gestion', () => {
   let component: Gestion;
   let fixture: ComponentFixture<Gestion>;
 
+  /** Primer `app-campo-visita` pintado: así se prueba lo que hace la gestión con sus avisos. */
+  const campoVisita = (): CampoVisita =>
+    fixture.debugElement.query(By.directive(CampoVisita)).componentInstance;
+
   beforeEach(async () => {
     // jsdom no implementa scrollIntoView; la pantalla lo usa al abrir un paso o enfocar un campo.
     Element.prototype.scrollIntoView = vi.fn();
@@ -171,11 +176,11 @@ describe('Gestion', () => {
       expect(textos.some((texto) => texto.includes('¿Confirma que desea enviar la visita a revisión?'))).toBe(
         true,
       );
-      expect(component.confirmacionCambioEstado()?.boton).toBe('Enviar a revisión');
+      expect(component.cambioEstado.confirmacionCambioEstado()?.boton).toBe('Enviar a revisión');
     });
 
     it('al confirmar envía el comentario interno, muestra el mensaje y vuelve a consultar la visita', async () => {
-      component.comentarioInterno.set('  Revisar fotos  ');
+      component.cambioEstado.comentarioInterno.set('  Revisar fotos  ');
       visitaApi.llamadas = [];
 
       component.cambiarEstado('enviar-revision');
@@ -184,21 +189,21 @@ describe('Gestion', () => {
       expect(visitaApi.cambiosEstado).toEqual([
         { idVisita: 3931, accion: 'enviar-revision', comentario: 'Revisar fotos', firma: null },
       ]);
-      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
       expect(component.mensajeExito()).toBe('La visita quedó en estado «Pendiente por verificar».');
-      expect(component.comentarioInterno()).toBe('');
+      expect(component.cambioEstado.comentarioInterno()).toBe('');
       expect(visitaApi.llamadas).toEqual(['findById 3931']);
-      expect(component.cambiandoEstado()).toBe(false);
+      expect(component.cambioEstado.cambiandoEstado()).toBe(false);
     });
 
     it('firmar envía el estado final y la nueva visita, y lo avisa en la confirmación', async () => {
       const firma = { idEstadoFinal: 7, fechaNuevaVisita: '2099-12-31' };
 
       component.cambiarEstado('firmar', firma);
-      expect(component.confirmacionCambioEstado()?.mensaje).toContain(
+      expect(component.cambioEstado.confirmacionCambioEstado()?.mensaje).toContain(
         'Se creará una nueva visita para el 31/12/2099.',
       );
-      expect(component.confirmacionCambioEstado()?.variante).toBe('advertencia');
+      expect(component.cambioEstado.confirmacionCambioEstado()?.variante).toBe('advertencia');
       await component.confirmarCambioEstado();
 
       expect(visitaApi.cambiosEstado[0]).toEqual({
@@ -211,15 +216,15 @@ describe('Gestion', () => {
 
     it('si el usuario cancela, no llama a saul3', async () => {
       component.cambiarEstado('devolver');
-      component.cancelarCambioEstado();
+      component.cambioEstado.cancelar();
       await component.confirmarCambioEstado();
 
-      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
       expect(visitaApi.cambiosEstado).toEqual([]);
     });
 
     it('muestra el mensaje de saul3 cuando no se permite (barrio y comuna)', async () => {
-      component.comentarioInterno.set('No borrar');
+      component.cambioEstado.comentarioInterno.set('No borrar');
       visitaApi.respuestaCambioEstado = new HttpErrorResponse({
         status: 422,
         error: { success: false, msg: 'Debe asignar barrio y comuna a la visita antes de continuar.' },
@@ -231,8 +236,8 @@ describe('Gestion', () => {
       expect(component.mensajeError()).toBe('Debe asignar barrio y comuna a la visita antes de continuar.');
       expect(component.mensajeExito()).toBe('');
       // Si falla, el comentario no se pierde.
-      expect(component.comentarioInterno()).toBe('No borrar');
-      expect(component.cambiandoEstado()).toBe(false);
+      expect(component.cambioEstado.comentarioInterno()).toBe('No borrar');
+      expect(component.cambioEstado.cambiandoEstado()).toBe(false);
     });
 
     it('en modo observación no abre la confirmación', () => {
@@ -240,7 +245,7 @@ describe('Gestion', () => {
 
       component.cambiarEstado('firmar', { idEstadoFinal: 7, fechaNuevaVisita: null });
 
-      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
       expect(visitaApi.cambiosEstado).toEqual([]);
     });
   });
@@ -255,7 +260,7 @@ describe('Gestion', () => {
     });
 
     it('arma un paso por categoría, con el Mapa primero, y abre solo el primero', () => {
-      expect(component.pasos().map((paso) => paso.nombre)).toEqual([
+      expect(component.navegacion.pasos().map((paso) => paso.nombre)).toEqual([
         'Mapa',
         'Datos generales',
         'Licencia',
@@ -269,7 +274,7 @@ describe('Gestion', () => {
         (cuerpo) => !cuerpo.hidden,
       );
       expect(abiertos).toHaveLength(1);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
         'actual',
         'pendiente',
         'pendiente',
@@ -277,20 +282,20 @@ describe('Gestion', () => {
     });
 
     it('Continuar marca el paso como hecho y abre el siguiente', () => {
-      component.continuarPaso(0);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
+      component.navegacion.continuarPaso(0);
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
         'hecho',
         'actual',
         'pendiente',
       ]);
-      expect(component.categoriaActivaId).toBe(11);
+      expect(component.navegacion.categoriaActivaId).toBe(11);
     });
 
     it('se puede volver a un paso anterior sin perder los hechos', () => {
-      component.continuarPaso(0);
-      component.continuarPaso(1);
-      component.abrirPaso(0);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
+      component.navegacion.continuarPaso(0);
+      component.navegacion.continuarPaso(1);
+      component.navegacion.abrirPaso(0);
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
         'actual',
         'hecho',
         'pendiente',
@@ -300,15 +305,16 @@ describe('Gestion', () => {
     it('usa la línea de avance compartida con los id de sección de cada categoría', () => {
       const raiz: HTMLElement = fixture.nativeElement;
       expect(raiz.querySelector('app-linea-de-avance')).not.toBeNull();
-      expect(raiz.querySelector(`#${component.idSeccionCategoria(11)}.paso`)).not.toBeNull();
+      const seccion = `#${component.navegacion.idSeccionCategoria(11)}.paso`;
+      expect(raiz.querySelector(seccion)).not.toBeNull();
       // El paso del Mapa pinta el mapa; los de categoría, sus campos.
-      expect(component.categoriaDePaso(component.pasos()[0])).toBeNull();
-      expect(component.categoriaDePaso(component.pasos()[1])?.id).toBe(11);
+      expect(component.navegacion.categoriaDePaso(component.navegacion.pasos()[0])).toBeNull();
+      expect(component.navegacion.categoriaDePaso(component.navegacion.pasos()[1])?.id).toBe(11);
     });
 
     it('el último paso (Observaciones) no tiene Continuar', () => {
-      const ultimoIndice = component.pasos().length - 1;
-      component.abrirPaso(ultimoIndice);
+      const ultimoIndice = component.navegacion.pasos().length - 1;
+      component.navegacion.abrirPaso(ultimoIndice);
       fixture.detectChanges();
       const pasos = (fixture.nativeElement as HTMLElement).querySelectorAll('.paso');
       const ultimo = pasos[ultimoIndice];
@@ -318,9 +324,10 @@ describe('Gestion', () => {
 
     it('Archivos Adjuntos y Observaciones son pasos de la línea de avance', () => {
       const raiz: HTMLElement = fixture.nativeElement;
-      const adjuntos = raiz.querySelector(`#${component.idSeccionCategoria(component.pasoAdjuntosId)}`);
+      const navegacion = component.navegacion;
+      const adjuntos = raiz.querySelector(`#${navegacion.idSeccionCategoria(navegacion.pasoAdjuntosId)}`);
       const observaciones = raiz.querySelector(
-        `#${component.idSeccionCategoria(component.pasoObservacionesId)}`,
+        `#${navegacion.idSeccionCategoria(navegacion.pasoObservacionesId)}`,
       );
       expect(adjuntos?.querySelector('app-adjuntos-visita')).not.toBeNull();
       expect(observaciones?.querySelector('app-respuesta-visita')).not.toBeNull();
@@ -333,7 +340,7 @@ describe('Gestion', () => {
       component.visitaDetalle.update((visita) =>
         visita ? { ...visita, tipoVisita: { codigo: 'control_lioep_anexo' } } : visita,
       );
-      expect(component.pasos().map((paso) => paso.tipo)).toEqual([
+      expect(component.navegacion.pasos().map((paso) => paso.tipo)).toEqual([
         'mapa',
         'categoria',
         'categoria',
@@ -367,9 +374,9 @@ describe('Gestion', () => {
     const raiz = (): HTMLElement => fixture.nativeElement;
 
     it('marca con * los campos que el API envía como requeridos y no los demás', () => {
-      expect(component.esRequerido(titular)).toBe(true);
-      expect(component.esRequerido(estrato)).toBe(true);
-      expect(component.esRequerido(notas)).toBe(false);
+      expect(component.navegacion.esRequerido(titular)).toBe(true);
+      expect(component.navegacion.esRequerido(estrato)).toBe(true);
+      expect(component.navegacion.esRequerido(notas)).toBe(false);
       expect(raiz().querySelector('label[for="campo-31"] .campo__requerido')).not.toBeNull();
       expect(raiz().querySelector('label[for="campo-33"] .campo__requerido')).toBeNull();
     });
@@ -377,16 +384,16 @@ describe('Gestion', () => {
     it('sin la marca del API no es obligatorio, aunque se llame como un campo obligatorio', () => {
       const comuna = campoTexto(34, 'v5_comuna', 'Comuna', '');
       component.dataForm.set([categoriaRegistro([comuna])]);
-      expect(component.esRequerido(comuna)).toBe(false);
+      expect(component.navegacion.esRequerido(comuna)).toBe(false);
     });
 
     it('Continuar no avanza si faltan obligatorios y muestra «Campo requerido*»', async () => {
-      component.abrirPaso(1);
-      component.continuarPaso(1);
+      component.navegacion.abrirPaso(1);
+      component.navegacion.continuarPaso(1);
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(component.estadoPaso(1)).toBe('actual');
+      expect(component.navegacion.estadoPaso(1)).toBe('actual');
       expect(raiz().querySelectorAll('.campo__mensaje-error')).toHaveLength(2);
       expect(raiz().querySelector('#campo-31')?.getAttribute('aria-invalid')).toBe('true');
     });
@@ -394,25 +401,26 @@ describe('Gestion', () => {
     it('Continuar avanza cuando los obligatorios tienen valor', () => {
       titular.valor = 'Constructora Ejemplo';
       estrato.valor = '3';
-      component.continuarPaso(1);
-      expect([1, 2].map((i) => component.estadoPaso(i))).toEqual(['hecho', 'actual']);
+      component.navegacion.continuarPaso(1);
+      expect([1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual(['hecho', 'actual']);
     });
 
     it('un valor de solo espacios no cuenta como diligenciado', () => {
       titular.valor = '   ';
       estrato.valor = '3';
-      expect(component.obligatoriosPendientes(component.dataForm()[0])).toEqual([titular]);
+      const pendientes = component.navegacion.obligatoriosPendientes(component.dataForm()[0]);
+      expect(pendientes).toEqual([titular]);
     });
 
     it('en modo observación no exige obligatorios', () => {
       component.modoObservacion = true;
-      expect(component.validarFormulario()).toBe(true);
+      expect(component.navegacion.validarFormulario()).toBe(true);
     });
 
     it('validarFormulario abre el paso con pendientes', () => {
-      component.abrirPaso(2);
-      expect(component.validarFormulario()).toBe(false);
-      expect(component.pasoActual()).toBe(1);
+      component.navegacion.abrirPaso(2);
+      expect(component.navegacion.validarFormulario()).toBe(false);
+      expect(component.navegacion.pasoActual()).toBe(1);
     });
   });
 
@@ -672,25 +680,6 @@ describe('Gestion', () => {
     expect(campo.valor).toBe('guardado-servidor');
   });
 
-  it('usa el plugin de dirección en campos de texto cuyo código contiene «direccion»', () => {
-    const direccionProyecto = campoTexto(23, 'v15_direccion_proyecto', 'Dirección proyecto', '');
-    const direccionConTilde = campoTexto(24, 'v13_dirección_proyecto', 'Dirección', '');
-    const observacion = campoTexto(25, 'v15_observacion', 'Observación', '');
-    const fechaDireccion = { ...campoTexto(26, 'v15_direccion_fecha', 'Fecha', ''), tipo: 'fecha' };
-
-    const direccionPredio = {
-      ...campoTexto(27, 'v1_direccion', 'Dirección del Predio', ''),
-      tipo: 'texto-largo',
-    };
-
-    expect(component.esDireccion(direccionPredio)).toBe(true);
-    expect(component.esDireccion(direccionProyecto)).toBe(true);
-    expect(component.esDireccion(direccionConTilde)).toBe(true);
-    expect(component.esDireccion(observacion)).toBe(false);
-    expect(component.esDireccion(fechaDireccion)).toBe(false);
-    expect(component.esInput(direccionProyecto)).toBe(false);
-  });
-
   /** Campo como llega de `itemvisita`: label = parametro.label (puede no venir). */
   const campoItem = (id: number, codigo: string, nombre: string, label: string | null = null) => ({
     ...campoTexto(id, codigo, nombre, ''),
@@ -739,9 +728,8 @@ describe('Gestion', () => {
     const input = raiz.querySelector('#campo-22') as HTMLInputElement;
     expect(input.readOnly).toBe(true);
     expect(input.value).toBe('CL 5 38 20');
-    expect(component.esInput(campo)).toBe(false);
 
-    component.seleccionarDireccion(campo, 'CL 47A OESTE 5C BIS 4 AP 301');
+    campoVisita().cambiarDireccion('CL 47A OESTE 5C BIS 4 AP 301');
 
     expect(visitaApi.enviados).toEqual([
       { codigo: 'v6_direccion', valor: 'CL 47A OESTE 5C BIS 4 AP 301' },
@@ -800,11 +788,12 @@ describe('Gestion', () => {
   it('el calendario guarda solo cuando la fecha está completa', () => {
     const campo = { ...campoTexto(22, 'v_fecha', 'Fecha', ''), tipo: 'fecha' };
     component.dataForm.set([categoriaRegistro([campo])]);
+    fixture.detectChanges();
 
-    component.seleccionarFecha(campo, '20/10/20');
+    campoVisita().cambiarFecha('20/10/20');
     expect(visitaApi.enviados).toEqual([]);
 
-    component.seleccionarFecha(campo, '20/10/2026');
+    campoVisita().cambiarFecha('20/10/2026');
     expect(visitaApi.enviados).toEqual([{ codigo: 'v_fecha', valor: '10/20/2026' }]);
   });
 
