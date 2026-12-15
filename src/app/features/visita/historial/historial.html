@@ -1,0 +1,132 @@
+<div class="container-fluid py-3 historial">
+  <app-page-header
+    titulo="Historial de la solicitud"
+    icono="clock-history"
+    descripcion="Datos del solicitante y movimientos de la solicitud, del más antiguo al más reciente."
+  />
+
+  <div class="historial__volver">
+    <app-button
+      label="Volver a Visitas Pendientes"
+      icono="arrow-left"
+      [compacto]="true"
+      (clicked)="volver()"
+    />
+  </div>
+
+  @if (cargando()) {
+    <app-alerta class="historial__alerta" mensaje="Cargando historial…" [cerrable]="false" />
+  }
+  @if (error()) {
+    <app-alerta class="historial__alerta" [mensaje]="error()" tipo="error" [cerrable]="false" />
+  }
+
+  @if (historial(); as h) {
+    <section class="historial__bloque" aria-labelledby="historial-solicitante">
+      <h2 id="historial-solicitante" class="historial__subtitulo">Solicitante</h2>
+      <dl class="historial__datos">
+        <div>
+          <dt>Identificación</dt>
+          <dd>
+            {{ valor(h.solicitante.tipoIdentificacion + ' ' + h.solicitante.numeroIdentificacion) }}
+          </dd>
+        </div>
+        <div>
+          <dt>Nombre</dt>
+          <dd>{{ valor(h.solicitante.nombre) }}</dd>
+        </div>
+        <div>
+          <dt>Dirección</dt>
+          <dd>{{ valor(h.solicitante.direccion) }}</dd>
+        </div>
+        <div>
+          <dt>Teléfono</dt>
+          <dd>{{ valor(h.solicitante.telefono) }}</dd>
+        </div>
+        <div>
+          <dt>Correo</dt>
+          <dd>{{ valor(h.solicitante.correo) }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="historial__bloque" aria-labelledby="historial-solicitud">
+      <h2 id="historial-solicitud" class="historial__subtitulo">
+        Solicitud {{ h.solicitud.tipo }}
+      </h2>
+      <dl class="historial__datos">
+        <div>
+          <dt>Solicitud</dt>
+          <dd>{{ h.solicitud.idSolicitud }}</dd>
+        </div>
+        <div>
+          <dt>Radicado</dt>
+          <dd>
+            @if (urlRadicado(h.solicitud.radicado); as url) {
+              <a [href]="url" target="_blank" rel="noopener noreferrer">{{
+                h.solicitud.radicado
+              }}</a>
+            } @else {
+              Esta solicitud no tiene radicado
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Estado</dt>
+          <dd><app-etiqueta [texto]="valor(h.solicitud.estado)" /></dd>
+        </div>
+        <div>
+          <dt>Fecha de creación</dt>
+          <dd>{{ valor(h.solicitud.fechaCreacion) }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="historial__bloque" aria-labelledby="historial-movimientos">
+      <h2 id="historial-movimientos" class="historial__subtitulo">
+        Movimientos ({{ h.movimientos.length }})
+      </h2>
+      @if (h.movimientos.length === 0) {
+        <p>La solicitud no tiene movimientos registrados.</p>
+      } @else {
+        <ol class="historial__linea">
+          @for (movimiento of h.movimientos; track movimiento.id) {
+            <li class="historial__movimiento">
+              <div class="historial__encabezado">
+                <h3 class="historial__estado">
+                  <app-etiqueta [texto]="valor(movimiento.estadoActual)" />
+                </h3>
+                <span class="historial__fecha">
+                  <i class="bi bi-clock" aria-hidden="true"></i>
+                  {{ valor(movimiento.fecha) }}
+                </span>
+              </div>
+              @if (
+                movimiento.estadoAnterior && movimiento.estadoAnterior !== movimiento.estadoActual
+              ) {
+                <p class="historial__antes">Estado anterior: {{ movimiento.estadoAnterior }}</p>
+              }
+              @if (movimiento.comentario) {
+                <p class="historial__comentario">{{ movimiento.comentario }}</p>
+              }
+              <p class="historial__pie">
+                <span>
+                  <i class="bi bi-person" aria-hidden="true"></i>
+                  {{ movimiento.funcionario || 'Funcionario no registrado' }}
+                </span>
+                @if (urlRadicado(movimiento.radicado); as url) {
+                  <span>
+                    Radicado
+                    <a [href]="url" target="_blank" rel="noopener noreferrer">{{
+                      movimiento.radicado
+                    }}</a>
+                  </span>
+                }
+              </p>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+  }
+</div>

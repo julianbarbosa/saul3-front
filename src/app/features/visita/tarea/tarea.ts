@@ -17,6 +17,7 @@ import {
   Table,
 } from '../../../shared/components/table/table';
 import { ID_VISITA_GESTION_SESION } from '../gestion/gestion';
+import { ID_SOLICITUD_HISTORIAL_SESION } from '../historial/historial';
 import {
   aFilaVista,
   claseFilaVisita,
@@ -90,8 +91,8 @@ export class Tarea implements OnInit {
   private readonly visitadores = signal<OpcionFiltro[]>([]);
   private readonly estados = signal<OpcionFiltro[]>([]);
   /**
-   * Botones de la columna Acciones. Historial y observaciones los ve quien entra al listado.
-   * El resto solo si el rol y el estado de la visita lo permiten.
+   * Botones de la columna Acciones. «Ver historial» y «Observar visita» los ve quien entra al
+   * listado; el resto solo si el rol y el estado de la visita lo permiten.
    */
   readonly acciones: AccionTabla<VisitaFilaVista>[] = [
     {
@@ -106,13 +107,16 @@ export class Tarea implements OnInit {
       icono: 'clock-history',
       etiqueta: 'Ver historial',
       variante: 'primario',
+      visible: (fila) => !!fila.idsolicitud,
       deshabilitado: () => this.procesando(),
     },
     {
-      id: 'observaciones',
+      // SAUL: «Observar visita» (#!/visita/observar/{id}): la gestión en solo lectura.
+      id: 'observar',
       icono: 'chat-left-text',
-      etiqueta: 'Observaciones',
+      etiqueta: 'Observar visita',
       variante: 'primario',
+      visible: (fila) => !!fila.idvisita,
       deshabilitado: () => this.procesando(),
     },
     {
@@ -191,10 +195,10 @@ export class Tarea implements OnInit {
         this.gestionar(fila);
         break;
       case 'historial':
-        this.abrirEnSaul(`/solicitud/verhistorial/${fila.idsolicitud}`);
+        this.verHistorial(fila);
         break;
-      case 'observaciones':
-        this.abrirEnSaul(`/visita/observar/${fila.idvisita}`);
+      case 'observar':
+        this.observar(fila);
         break;
       case 'control-posterior':
         if (
@@ -220,6 +224,27 @@ export class Tarea implements OnInit {
     void this.router.navigate(['/visita/gestionar'], { state: { idVisita: fila.idvisita } });
   }
 
+  /** «Ver historial»: el id de la solicitud no va en la URL (como en la gestión). */
+  private verHistorial(fila: VisitaFilaVista): void {
+    if (!fila.idsolicitud) {
+      return;
+    }
+    sessionStorage.setItem(ID_SOLICITUD_HISTORIAL_SESION, String(fila.idsolicitud));
+    void this.router.navigate(['/visita/historial'], { state: { idSolicitud: fila.idsolicitud } });
+  }
+
+  /** «Observar visita»: la misma gestión, en solo lectura (`?accion=observar`). */
+  private observar(fila: VisitaFilaVista): void {
+    if (!fila.idvisita) {
+      return;
+    }
+    sessionStorage.setItem(ID_VISITA_GESTION_SESION, String(fila.idvisita));
+    void this.router.navigate(['/visita/gestionar'], {
+      queryParams: { accion: 'observar' },
+      state: { idVisita: fila.idvisita },
+    });
+  }
+
   private ejecutar(peticion: Observable<VisitaAccionRespuesta>, textoExito: string): void {
     this.procesando.set(true);
     this.aviso.set(null);
@@ -240,9 +265,6 @@ export class Tarea implements OnInit {
       },
     });
   }
-
-  /** Historial y observaciones siguen en el front de SAUL; esta pantalla aún no tiene su URL. */
-  private abrirEnSaul(_rutaHash: string): void {}
 
   urlRadicado = urlRadicado;
 

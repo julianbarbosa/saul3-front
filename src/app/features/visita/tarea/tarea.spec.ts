@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -78,9 +78,42 @@ describe('Tarea', () => {
     expect(etiquetasFila(filasTabla[0])).toEqual([
       'Gestionar visita',
       'Ver historial',
-      'Observaciones',
+      'Observar visita',
     ]);
-    expect(etiquetasFila(filasTabla[1])).toEqual(['Ver historial', 'Observaciones']);
+    expect(etiquetasFila(filasTabla[1])).toEqual(['Ver historial', 'Observar visita']);
+  });
+
+  it('«Ver historial» abre la pantalla del historial con la solicitud en el estado', async () => {
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.contenedor-tabla .tabla-accion[aria-label="Ver historial"]',
+      ) as HTMLButtonElement
+    ).click();
+
+    expect(navegar).toHaveBeenCalledWith(['/visita/historial'], { state: { idSolicitud: 1 } });
+  });
+
+  it('«Observar visita» abre la gestión en solo lectura', async () => {
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.contenedor-tabla .tabla-accion[aria-label="Observar visita"]',
+      ) as HTMLButtonElement
+    ).click();
+
+    expect(navegar).toHaveBeenCalledWith(['/visita/gestionar'], {
+      queryParams: { accion: 'observar' },
+      state: { idVisita: 3948 },
+    });
   });
 });
 
@@ -140,7 +173,7 @@ describe('Tarea con roles de acciones', () => {
     expect(botones).toEqual([
       'Gestionar visita',
       'Ver historial',
-      'Observaciones',
+      'Observar visita',
       'Pasar a control posterior',
     ]);
   });

@@ -86,13 +86,11 @@ export class AccionesVisita {
   readonly estadosFinales = input<EstadoFinalVisita[]>([]);
 
   readonly generarPdf = output<void>();
-  readonly guardar = output<void>();
   readonly enviarRevision = output<void>();
   readonly devolver = output<void>();
   readonly pasarFirma = output<void>();
   /** Emite el estado final (obligatorio, como en SAUL) y la fecha de la nueva visita si se pidió. */
   readonly firmar = output<DatosFirmaVisita>();
-  readonly previsualizarRespuesta = output<void>();
   readonly cambiarRadicado = output<void>();
   readonly anularAsignacion = output<void>();
   readonly anularVisita = output<void>();

@@ -284,3 +284,46 @@ export interface ReporteSolicitudesVisitaRespuesta {
     solicitudes: ReporteSolicitudVisita[];
   };
 }
+
+/**
+ * «Ver historial» de la bandeja (saul3: GET /visita/solicitud/{idSolicitud}/historial).
+ * Todo llega en texto plano: se muestra como texto, nunca como HTML.
+ */
+export interface HistorialSolicitudVisita {
+  solicitante: {
+    tipoIdentificacion: string;
+    numeroIdentificacion: string;
+    nombre: string;
+    direccion: string;
+    telefono: string;
+    correo: string;
+  };
+  solicitud: {
+    idSolicitud: number;
+    tipo: string;
+    /** Solo dígitos, o null si no tiene. */
+    radicado: string | null;
+    estado: string;
+    /** `aaaa-mm-dd hh:mm:ss`. */
+    fechaCreacion: string | null;
+  };
+  /** Del más antiguo al más reciente. */
+  movimientos: MovimientoHistorialSolicitud[];
+}
+
+export interface MovimientoHistorialSolicitud {
+  id: number;
+  estadoAnterior: string;
+  estadoActual: string;
+  comentario: string;
+  /** Solo dígitos, o null si no tiene. */
+  radicado: string | null;
+  funcionario: string;
+  fecha: string | null;
+}
+
+export interface HistorialSolicitudVisitaRespuesta {
+  success: boolean;
+  msg?: string;
+  data?: HistorialSolicitudVisita;
+}
