@@ -345,7 +345,7 @@
             [respuestaGuardada]="visita.respuesta ?? null"
             [muestraRespuesta]="muestraAdjuntos()"
             [bloqueado]="modoObservacion || visita.estado?.codigo === 'emitido'"
-            [(comentarioInterno)]="comentarioInterno"
+            [(comentarioInterno)]="cambioEstado.comentarioInterno"
           />
         }
       </ng-template>
@@ -355,9 +355,9 @@
         [estado]="visitaDetalle()?.estado ?? null"
         [idVisitador]="visitaDetalle()?.idVisitador ?? null"
         [generandoInforme]="generandoInforme()"
-        [guardando]="cambiandoEstado()"
+        [guardando]="cambioEstado.cambiandoEstado()"
         [modoObservacion]="modoObservacion"
-        [estadosFinales]="estadosFinales()"
+        [estadosFinales]="cambioEstado.estadosFinales()"
         (generarPdf)="generarInforme()"
         (enviarRevision)="cambiarEstado('enviar-revision')"
         (pasarFirma)="cambiarEstado('pasar-firma')"
@@ -370,7 +370,7 @@
 }
 
 <!-- Confirmación de los botones de estado (Enviar a revisión, Pasar a firma, Devolver, Firmar). -->
-@if (confirmacionCambioEstado(); as confirmacion) {
+@if (cambioEstado.confirmacionCambioEstado(); as confirmacion) {
   <app-modal-mensaje
     [visible]="true"
     [titulo]="confirmacion.titulo"
@@ -378,7 +378,7 @@
     [variante]="confirmacion.variante"
     etiquetaBoton="Cancelar"
     [etiquetaBotonSecundario]="confirmacion.boton"
-    (cerrar)="cancelarCambioEstado()"
+    (cerrar)="cambioEstado.cancelar()"
     (accionSecundaria)="confirmarCambioEstado()"
   />
 }

@@ -176,11 +176,11 @@ describe('Gestion', () => {
       expect(textos.some((texto) => texto.includes('¿Confirma que desea enviar la visita a revisión?'))).toBe(
         true,
       );
-      expect(component.confirmacionCambioEstado()?.boton).toBe('Enviar a revisión');
+      expect(component.cambioEstado.confirmacionCambioEstado()?.boton).toBe('Enviar a revisión');
     });
 
     it('al confirmar envía el comentario interno, muestra el mensaje y vuelve a consultar la visita', async () => {
-      component.comentarioInterno.set('  Revisar fotos  ');
+      component.cambioEstado.comentarioInterno.set('  Revisar fotos  ');
       visitaApi.llamadas = [];
 
       component.cambiarEstado('enviar-revision');
@@ -189,21 +189,21 @@ describe('Gestion', () => {
       expect(visitaApi.cambiosEstado).toEqual([
         { idVisita: 3931, accion: 'enviar-revision', comentario: 'Revisar fotos', firma: null },
       ]);
-      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
       expect(component.mensajeExito()).toBe('La visita quedó en estado «Pendiente por verificar».');
-      expect(component.comentarioInterno()).toBe('');
+      expect(component.cambioEstado.comentarioInterno()).toBe('');
       expect(visitaApi.llamadas).toEqual(['findById 3931']);
-      expect(component.cambiandoEstado()).toBe(false);
+      expect(component.cambioEstado.cambiandoEstado()).toBe(false);
     });
 
     it('firmar envía el estado final y la nueva visita, y lo avisa en la confirmación', async () => {
       const firma = { idEstadoFinal: 7, fechaNuevaVisita: '2099-12-31' };
 
       component.cambiarEstado('firmar', firma);
-      expect(component.confirmacionCambioEstado()?.mensaje).toContain(
+      expect(component.cambioEstado.confirmacionCambioEstado()?.mensaje).toContain(
         'Se creará una nueva visita para el 31/12/2099.',
       );
-      expect(component.confirmacionCambioEstado()?.variante).toBe('advertencia');
+      expect(component.cambioEstado.confirmacionCambioEstado()?.variante).toBe('advertencia');
       await component.confirmarCambioEstado();
 
       expect(visitaApi.cambiosEstado[0]).toEqual({
@@ -216,15 +216,15 @@ describe('Gestion', () => {
 
     it('si el usuario cancela, no llama a saul3', async () => {
       component.cambiarEstado('devolver');
-      component.cancelarCambioEstado();
+      component.cambioEstado.cancelar();
       await component.confirmarCambioEstado();
 
-      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
       expect(visitaApi.cambiosEstado).toEqual([]);
     });
 
     it('muestra el mensaje de saul3 cuando no se permite (barrio y comuna)', async () => {
-      component.comentarioInterno.set('No borrar');
+      component.cambioEstado.comentarioInterno.set('No borrar');
       visitaApi.respuestaCambioEstado = new HttpErrorResponse({
         status: 422,
         error: { success: false, msg: 'Debe asignar barrio y comuna a la visita antes de continuar.' },
@@ -236,8 +236,8 @@ describe('Gestion', () => {
       expect(component.mensajeError()).toBe('Debe asignar barrio y comuna a la visita antes de continuar.');
       expect(component.mensajeExito()).toBe('');
       // Si falla, el comentario no se pierde.
-      expect(component.comentarioInterno()).toBe('No borrar');
-      expect(component.cambiandoEstado()).toBe(false);
+      expect(component.cambioEstado.comentarioInterno()).toBe('No borrar');
+      expect(component.cambioEstado.cambiandoEstado()).toBe(false);
     });
 
     it('en modo observación no abre la confirmación', () => {
@@ -245,7 +245,7 @@ describe('Gestion', () => {
 
       component.cambiarEstado('firmar', { idEstadoFinal: 7, fechaNuevaVisita: null });
 
-      expect(component.cambioEstadoPorConfirmar()).toBeNull();
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
       expect(visitaApi.cambiosEstado).toEqual([]);
     });
   });
