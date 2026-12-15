@@ -1,0 +1,19 @@
+<div
+  class="alerta-govco"
+  [class.alerta-govco--exito]="tipo === 'exito'"
+  [class.alerta-govco--error]="tipo === 'error'"
+  [attr.role]="tipo === 'error' ? 'alert' : 'status'"
+>
+  <i class="bi alerta-govco__icono" [class]="icono()" aria-hidden="true"></i>
+  <p class="alerta-govco__mensaje">{{ mensaje }}</p>
+  @if (cerrable) {
+    <button
+      type="button"
+      class="alerta-govco__cerrar"
+      aria-label="Cerrar alerta"
+      (click)="cerrar.emit()"
+    >
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  }
+</div>

@@ -12,6 +12,7 @@ import { finalize } from 'rxjs';
 
 import { ReporteSolicitudesVisitaRespuesta } from '../../../core/interfaces/visita.interface';
 import { VisitaService } from '../../../core/services/visita.service';
+import { Alerta, AlertaTipo } from '../../../shared/components/alerta/alerta';
 import { Button } from '../../../shared/components/button/button';
 import { Calendario } from '../../../shared/components/calendario/calendario';
 import { PageHeader } from '../../../shared/components/header/header';
@@ -20,7 +21,7 @@ import { calendarioAIso } from '../../../shared/utils/fecha-calendario';
 type CampoFecha = 'fechaInicial' | 'fechaFinal';
 
 interface MensajeReporte {
-  tipo: 'exito' | 'info' | 'error';
+  tipo: AlertaTipo;
   texto: string;
 }
 
@@ -37,7 +38,7 @@ function validarRango(grupo: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'app-reporte-solicitudes',
-  imports: [ReactiveFormsModule, PageHeader, Calendario, Button],
+  imports: [ReactiveFormsModule, PageHeader, Calendario, Button, Alerta],
   templateUrl: './reporte-solicitudes.html',
   styleUrl: './reporte-solicitudes.css',
 })

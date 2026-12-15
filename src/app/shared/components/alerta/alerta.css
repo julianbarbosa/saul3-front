@@ -1,0 +1,87 @@
+/*
+ * Alerta de notificación — Gov.co v5 (layout-govco, src/general/alerta-notificacion.css).
+ * Colores y medidas del componente oficial. El texto puede ocupar varias líneas (el original
+ * lo corta en una) para que los mensajes largos se lean completos en pantallas angostas.
+ */
+
+:host {
+  display: block;
+}
+
+.alerta-govco {
+  --alerta-color: #0943b5;
+  --alerta-fondo: #f4f4f4;
+  --alerta-hover: #4672c8;
+
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 911px;
+  min-height: 48px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--alerta-color);
+  border-radius: 3px;
+  background: var(--alerta-fondo);
+  box-shadow: 0 4px 0 color-mix(in srgb, #0943b5 14%, transparent);
+  color: var(--alerta-color);
+}
+
+.alerta-govco--exito {
+  --alerta-color: #158361;
+  --alerta-fondo: #cde6df;
+  --alerta-hover: #94b2aa;
+}
+
+.alerta-govco--error {
+  --alerta-color: #a80521;
+  --alerta-fondo: #eecdd2;
+  --alerta-hover: #c49198;
+}
+
+.alerta-govco__icono {
+  flex: 0 0 auto;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.alerta-govco__mensaje {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.alerta-govco__cerrar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 1rem;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.alerta-govco__cerrar:hover,
+.alerta-govco__cerrar:focus-visible {
+  color: var(--alerta-hover);
+}
+
+.alerta-govco__cerrar:focus-visible {
+  outline: 0.125rem solid #000;
+  outline-offset: 0.188rem;
+}
+
+@media (max-width: 480px) {
+  .alerta-govco__cerrar {
+    font-size: 1rem;
+  }
+}

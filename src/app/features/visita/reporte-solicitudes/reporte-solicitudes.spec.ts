@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 
 import { VisitaService } from '../../../core/services/visita.service';
 import { ReporteSolicitudes } from './reporte-solicitudes';
@@ -6,11 +7,13 @@ import { ReporteSolicitudes } from './reporte-solicitudes';
 describe('ReporteSolicitudes', () => {
   let fixture: ComponentFixture<ReporteSolicitudes>;
   let component: ReporteSolicitudes;
+  const visitaService = { consultarReporteSolicitudes: vi.fn() };
 
   beforeEach(async () => {
+    visitaService.consultarReporteSolicitudes.mockReset();
     await TestBed.configureTestingModule({
       imports: [ReporteSolicitudes],
-      providers: [{ provide: VisitaService, useValue: { consultarReporteSolicitudes: vi.fn() } }],
+      providers: [{ provide: VisitaService, useValue: visitaService }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ReporteSolicitudes);
@@ -49,5 +52,35 @@ describe('ReporteSolicitudes', () => {
     component.actualizarFecha('fechaFinal', '01/11/2026');
 
     expect(component.rangoInvalido).toBe(true);
+  });
+
+  it('si no hay solicitudes lo avisa con la alerta Gov.co y se puede cerrar', () => {
+    visitaService.consultarReporteSolicitudes.mockReturnValue(
+      of({ success: true, data: { total: 0, solicitudes: [] } }),
+    );
+    component.actualizarFecha('fechaInicial', '01/01/2025');
+    component.actualizarFecha('fechaFinal', '31/12/2025');
+
+    component.descargar();
+    fixture.detectChanges();
+
+    const alerta: HTMLElement = fixture.nativeElement.querySelector('app-alerta .alerta-govco');
+    expect(alerta.textContent).toContain(
+      'No se encontraron solicitudes para el periodo seleccionado.',
+    );
+    expect(alerta.getAttribute('role')).toBe('status');
+
+    (fixture.nativeElement.querySelector('.alerta-govco__cerrar') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-alerta')).toBeNull();
+  });
+
+  it('las fechas incompletas se avisan con la alerta de error', () => {
+    component.descargar();
+    fixture.detectChanges();
+
+    const alerta: HTMLElement = fixture.nativeElement.querySelector('app-alerta .alerta-govco');
+    expect(alerta.classList).toContain('alerta-govco--error');
+    expect(alerta.textContent).toContain('Seleccione la fecha inicial y la fecha final.');
   });
 });
