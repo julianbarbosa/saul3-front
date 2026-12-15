@@ -10,12 +10,16 @@ import {
  * Cada pantalla arma sus propias columnas; aquí solo hay formato y opciones.
  */
 
-/** Tipos de solicitud del filtro en «Visitas Pendientes» (SAUL: listarVisita). */
+/**
+ * Opciones del filtro «Tipo Solicitud» en Visitas Pendientes.
+ * El valor es `tipovisita.nombre`: el listado filtra esa columna con LIKE.
+ */
 export const TIPOS_SOLICITUD_PENDIENTES: OpcionFiltro[] = [
   { label: 'Control Preventivo', value: 'Control Preventivo' },
   { label: 'Visita Control LIOEP', value: 'Visita Control LIOEP' },
   { label: 'Visita Control Ornato', value: 'Visita Control Ornato' },
   { label: 'Control Posterior', value: 'Control Posterior' },
+  { label: 'Visita de Transporte Vertical', value: 'Visita de Transporte Vertical' },
 ];
 
 /** Enlace al documento del radicado en Orfeo, igual que en SAUL. */
