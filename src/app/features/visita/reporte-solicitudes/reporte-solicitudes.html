@@ -48,15 +48,12 @@
   </form>
 
   @if (mensaje(); as aviso) {
-    <div
-      class="alert mt-3"
-      [class.alert-success]="aviso.tipo === 'exito'"
-      [class.alert-info]="aviso.tipo === 'info'"
-      [class.alert-danger]="aviso.tipo === 'error'"
-      [attr.role]="aviso.tipo === 'error' ? 'alert' : 'status'"
-    >
-      {{ aviso.texto }}
-    </div>
+    <app-alerta
+      class="mt-3"
+      [tipo]="aviso.tipo"
+      [mensaje]="aviso.texto"
+      (cerrar)="mensaje.set(null)"
+    />
   }
 
   <p class="reporte__nota">
