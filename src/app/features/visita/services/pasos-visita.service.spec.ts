@@ -87,7 +87,6 @@ describe('PasosVisitaService', () => {
 
     expect(servicio.validarFormulario()).toBe(false);
     expect(servicio.pasoActual()).toBe(2);
-    expect(servicio.categoriaActivaId).toBe(12);
 
     pendiente.valor = 'listo';
     expect(servicio.validarFormulario()).toBe(true);
@@ -103,23 +102,5 @@ describe('PasosVisitaService', () => {
     expect(servicio.pasoActual()).toBe(0);
     expect(servicio.pasosHechos().size).toBe(0);
     expect(servicio.categoriasValidadas().size).toBe(0);
-  });
-
-  it('en modo Horizontal recorre el Mapa y las categorías con Anterior y Siguiente', () => {
-    categorias.set([categoria(11, []), categoria(12, [])]);
-    servicio.onVisualizacionChange('Horizontal');
-
-    expect(servicio.esCategoriaMapaHorizontal).toBe(true);
-    expect(servicio.puedeIrCategoriaAnterior).toBe(false);
-
-    servicio.irCategoriaSiguiente();
-    servicio.irCategoriaSiguiente();
-    expect(servicio.categoriaHorizontalActual?.id).toBe(12);
-    expect(servicio.categoriaActivaId).toBe(12);
-    expect(servicio.puedeIrCategoriaSiguiente).toBe(false);
-    expect(servicio.indiceCategoriaHorizontalVisible).toBe(3);
-
-    servicio.irACategoria(servicio.categoriaMapaId);
-    expect(servicio.esCategoriaMapaHorizontal).toBe(true);
   });
 });

@@ -269,7 +269,6 @@ describe('Gestion', () => {
       ]);
       const raiz: HTMLElement = fixture.nativeElement;
       expect(raiz.querySelectorAll('.paso')).toHaveLength(5);
-      expect(raiz.querySelector('.gestion-sidebar')).toBeNull();
       const abiertos = [...raiz.querySelectorAll<HTMLElement>('.paso__cuerpo')].filter(
         (cuerpo) => !cuerpo.hidden,
       );
@@ -288,7 +287,6 @@ describe('Gestion', () => {
         'actual',
         'pendiente',
       ]);
-      expect(component.navegacion.categoriaActivaId).toBe(11);
     });
 
     it('se puede volver a un paso anterior sin perder los hechos', () => {
@@ -331,9 +329,6 @@ describe('Gestion', () => {
       );
       expect(adjuntos?.querySelector('app-adjuntos-visita')).not.toBeNull();
       expect(observaciones?.querySelector('app-respuesta-visita')).not.toBeNull();
-      // Ya no se repiten como secciones aparte debajo del formulario.
-      expect(raiz.querySelector('.gestion-revision app-adjuntos-visita')).toBeNull();
-      expect(raiz.querySelector('.gestion-revision app-respuesta-visita')).toBeNull();
     });
 
     it('sin Archivos Adjuntos en una visita anexo de LIOEP, Observaciones sigue como paso', () => {

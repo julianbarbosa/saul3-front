@@ -9,11 +9,6 @@
   container-name: gestion;
 }
 
-.gestion-toolbar {
-  max-width: 20rem;
-  margin-bottom: 1.5rem;
-}
-
 .gestion-layout {
   display: flex;
   gap: 1.5rem;
@@ -25,85 +20,16 @@
   min-width: 0;
 }
 
-.gestion-sidebar {
-  position: sticky;
-  top: calc(var(--ssj-header-alto, 0px) + var(--ssj-banner-alto, 0px) + 1rem);
-  flex: 0 0 15rem;
-  max-height: calc(100vh - var(--ssj-header-alto, 0px) - var(--ssj-banner-alto, 0px) - 2rem);
-  overflow-y: auto;
-  padding: 0.75rem;
-  border: 1px solid #e0e0e0;
-  border-radius: 0.75rem;
-  background: var(--ssj-blanco, #fff);
-}
-
-.gestion-sidebar__title {
-  margin: 0 0 0.75rem;
-  color: var(--ssj-negro, #000);
-  font-size: 0.875rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.gestion-sidebar__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.gestion-sidebar__link {
-  display: block;
-  width: 100%;
-  margin-bottom: 0.35rem;
-  padding: 0.5rem 0.625rem;
-  border: none;
-  border-radius: 0.25rem;
-  background: transparent;
-  color: var(--ssj-azul, #0943b5);
-  font-size: 0.875rem;
-  line-height: 1.35;
-  text-align: left;
-  cursor: pointer;
-}
-
-.gestion-sidebar__link:hover {
-  background: var(--ssj-azul-claro, #b5c7e9);
-}
-
-.gestion-sidebar__link:focus-visible {
-  outline: 2px solid var(--ssj-negro, #000);
-  outline-offset: 1px;
-}
-
-.gestion-sidebar__link--active,
-.gestion-sidebar__link--active:hover {
-  background: var(--ssj-azul, #0943b5);
-  color: #fff;
-}
-
 .gestion-categoria {
   min-width: 0;
   scroll-margin-top: 1rem;
 }
 
-.gestion-accordion__item {
-  min-width: 0;
-  scroll-margin-top: 1rem;
-}
-
-/* Menos de 900px de contenido: las categorías pasan arriba y el formulario usa todo el ancho. */
+/* Menos de 900px de contenido: el formulario usa todo el ancho. */
 @container gestion (max-width: 899.98px) {
   .gestion-layout {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .gestion-sidebar {
-    position: static;
-    flex: 1 1 auto;
-    width: 100%;
-    max-height: 12rem;
   }
 }
 
@@ -334,67 +260,6 @@
   }
 }
 
-.gestion-horizontal-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
-}
-
-.gestion-horizontal-nav__contador {
-  min-width: 4.5rem;
-  text-align: center;
-  color: var(--ssj-gris-texto, #4b4b4b);
-  font-weight: 600;
-}
-
-.gestion-categoria__fields--horizontal {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 1rem 1.25rem;
-  max-width: none;
-}
-
-.gestion-page--acordion {
-  gap: 0.75rem;
-}
-
-.gestion-accordion__item {
-  border: 1px solid #e0e0e0;
-  border-radius: 0.75rem;
-  background: #fff;
-}
-
-.gestion-accordion__summary {
-  padding: 0.875rem 1rem;
-  color: var(--ssj-negro, #000);
-  font-size: 1.125rem;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-
-.gestion-accordion__summary::-webkit-details-marker {
-  display: none;
-}
-
-.gestion-accordion__summary::before {
-  content: '▸';
-  display: inline-block;
-  margin-right: 0.5rem;
-  transition: transform 0.15s ease;
-}
-
-.gestion-accordion__item[open] .gestion-accordion__summary::before {
-  transform: rotate(90deg);
-}
-
-.gestion-accordion__body {
-  padding: 0 1rem 1rem;
-  border-top: 1px solid #eee;
-}
-
 /* Encabezado según VIS_TABL: H1 «Registro de visita», H2 y la lista dato / valor. */
 .gestion-encabezado {
   margin-bottom: 2rem;
@@ -413,37 +278,6 @@
   display: block;
   margin: 0;
 }
-
-/* «Revisión de la Visita»: título arriba y debajo los botones a la derecha (Generar PDF y los que vengan). */
-.gestion-revision {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin: 2.5rem 0 3rem;
-  padding: 1.25rem 1.5rem;
-  /* Tarjeta de información Gov.co: línea clara. */
-  border: 1px solid #e5eefb;
-  border-radius: 0.625rem;
-}
-
-.gestion-revision__titulo {
-  margin: 0;
-}
-
-.gestion-revision__acciones {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-/* Contenido angosto: botones uno debajo del otro. */
-@container gestion (max-width: 575.98px) {
-  .gestion-revision__acciones {
-    flex-direction: column;
-  }
-}
-
 
 /* ---------- Modo Normal: pasos numerados (KIT UI SAUL3, pág. 12) ---------- */
 
@@ -477,4 +311,4 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
+}

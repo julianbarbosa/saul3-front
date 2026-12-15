@@ -27,7 +27,6 @@ import { FormatoTextoService } from '../../../core/services/formato-texto.servic
 import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.service';
-import { Button } from '../../../shared/components/button/button';
 import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
@@ -85,7 +84,6 @@ export const ID_VISITA_GESTION_SESION = 'ssj-visita-gestion-id';
     SharedModule,
     AccionesVisita,
     AdjuntosVisita,
-    Button,
     CampoImagen,
     CampoVisita,
     FormViewer,
@@ -273,7 +271,6 @@ export class Gestion implements OnInit, OnDestroy {
         );
       }
     }
-    this.navegacion.volverAlMapa();
     // Después de generar (haya salido bien o no), se consultan los datos de la visita.
     await this.consultarVisita(idVisita);
   }
