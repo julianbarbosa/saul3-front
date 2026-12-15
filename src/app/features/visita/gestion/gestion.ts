@@ -60,6 +60,7 @@ import {
   ImagenesVisitaService,
   puedeEliminarImagenesVisita,
 } from '../services/imagenes-visita.service';
+import { PasosVisitaService } from '../services/pasos-visita.service';
 import { calcularArea, formatearArea } from './calculadora-dimensiones';
 import { fechaParaSaul, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
@@ -78,8 +79,6 @@ import {
 } from '../utils/distribucion-campos';
 import { esCampoCodigoBarrio, esCampoComuna, SeleccionBarrio } from '../utils/barrio-visita';
 import { controlCampo, labelCampo, sinTildes, tipoInput, valorCampo } from '../utils/campo-visita';
-
-export type ModoVisualizacion = 'normal' | 'acordion' | 'horizontal';
 
 /** Centro del mapa cuando la visita no trae coordenadas válidas (Cali, igual que `MapComponent`). */
 const UBICACION_POR_DEFECTO: UbicacionVisita = { latitud: 3.4516, longitud: -76.5225 };
@@ -140,19 +139,6 @@ interface CambioEstadoPendiente {
 const CLAVE_COLUMNA_DIMENSIONES = 'dimension';
 const CLAVE_COLUMNA_AREA = 'area';
 
-/** Qué pinta cada paso de la línea de avance. */
-export type TipoPaso = 'mapa' | 'categoria' | 'adjuntos' | 'observaciones';
-
-/**
- * Paso del modo Normal (KIT UI SAUL3, pág. 12): el Mapa, cada categoría y al final
- * Archivos Adjuntos y Observaciones.
- */
-export interface PasoFormulario extends PasoLineaAvance {
-  id: number;
-  tipo: TipoPaso;
-  categoria: VisitaCategoria | null;
-}
-
 
 @Component({
   selector: 'app-gestion',
@@ -172,16 +158,9 @@ export interface PasoFormulario extends PasoLineaAvance {
   ],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
-  providers: [ImagenesVisitaService],
+  providers: [ImagenesVisitaService, PasosVisitaService],
 })
 export class Gestion implements OnInit, OnDestroy {
-  /** Id reservado para la categoría fija «Mapa» (no viene del API). */
-  readonly categoriaMapaId = 0;
-  readonly categoriaMapaNombre = 'Mapa';
-  /** Ids reservados de los pasos fijos del final (negativos: no chocan con las categorías). */
-  readonly pasoAdjuntosId = -1;
-  readonly pasoObservacionesId = -2;
-
   /** Estructura del formulario con sus valores (GET /visita/generar/{id}). */
   readonly dataForm = signal<VisitaCategoria[]>([]);
   /** Datos generales de la visita (GET /visita/{id}). null mientras carga o si falla. */
@@ -246,89 +225,6 @@ export class Gestion implements OnInit, OnDestroy {
   /** Lo que se pinta en el mapa: la ubicación de la visita o, si no hay, Cali. */
   readonly centroMapa = computed<UbicacionVisita>(() => this.ubicacion() ?? UBICACION_POR_DEFECTO);
 
-  /**
-   * Campos obligatorios: los que el API marca con `requerido`
-   * (columna `itemvisita.requerido` = 1 en la base de datos).
-   */
-  readonly camposRequeridos = computed<ReadonlySet<VisitaCampo>>(
-    () =>
-      new Set(
-        this.dataForm()
-          .flatMap((categoria) => categoria.campos)
-          .filter((campo) => campo.requerido === true),
-      ),
-  );
-
-  /** Categoría a la que pertenece cada campo (para validar por paso). */
-  private readonly categoriaPorCampo = computed<ReadonlyMap<VisitaCampo, number>>(
-    () =>
-      new Map(
-        this.dataForm().flatMap((categoria) =>
-          categoria.campos.map((campo) => [campo, categoria.id]),
-        ),
-      ),
-  );
-
-  /** Categorías en las que ya se pidió validar: sus obligatorios vacíos se muestran en rojo. */
-  readonly categoriasValidadas = signal<ReadonlySet<number>>(new Set());
-
-  /**
-   * Pasos del modo Normal: el Mapa, las categorías en su orden y al final
-   * Archivos Adjuntos (no aplica a las visitas anexo de LIOEP) y Observaciones.
-   */
-  readonly pasos = computed<PasoFormulario[]>(() => {
-    const pasos: PasoFormulario[] = [
-      { id: this.categoriaMapaId, nombre: this.categoriaMapaNombre, tipo: 'mapa', categoria: null },
-      ...this.dataForm().map((categoria) => ({
-        id: categoria.id,
-        nombre: categoria.nombre,
-        tipo: 'categoria' as const,
-        categoria,
-      })),
-    ];
-    if (this.muestraAdjuntos()) {
-      pasos.push({
-        id: this.pasoAdjuntosId,
-        nombre: 'Archivos Adjuntos',
-        tipo: 'adjuntos',
-        categoria: null,
-      });
-    }
-    if (this.visitaDetalle() !== null) {
-      pasos.push({
-        id: this.pasoObservacionesId,
-        nombre: 'Observaciones',
-        tipo: 'observaciones',
-        categoria: null,
-      });
-    }
-    return pasos;
-  });
-  /** Paso abierto (índice en `pasos`). Solo uno a la vez, como en el KIT. */
-  readonly pasoActual = signal(0);
-  /**
-   * Pasos que el usuario ya dejó con «Continuar». SAUL no guarda este estado: se pierde al recargar.
-   * Los valores sí quedan guardados, porque cada campo se guarda al salir de él.
-   */
-  readonly pasosHechos = signal<ReadonlySet<number>>(new Set());
-
-  visualizacion: ModoVisualizacion = 'normal';
-  readonly visualizaciones = ['Normal', 'Acordion', 'Horizontal'];
-  categoriaHorizontalIndice = 0;
-  categoriaActivaId: number | null = null;
-
-  private readonly etiquetaPorModo: Record<ModoVisualizacion, string> = {
-    normal: 'Normal',
-    acordion: 'Acordion',
-    horizontal: 'Horizontal',
-  };
-
-  private readonly modoPorEtiqueta: Record<string, ModoVisualizacion> = {
-    Normal: 'normal',
-    Acordion: 'acordion',
-    Horizontal: 'horizontal',
-  };
-
   private readonly visitaService = inject(VisitaService);
   private readonly visitaLimpiaService = inject(VisitaLimpiaService);
   private readonly formatoTextoService = inject(FormatoTextoService);
@@ -338,6 +234,8 @@ export class Gestion implements OnInit, OnDestroy {
   private readonly permisos = inject(PermisosService);
   /** Fotos de los campos: pendientes, vistas previas, guardadas, editor y eliminar. */
   readonly imagenes = inject(ImagenesVisitaService);
+  /** Pasos, menú de categorías y obligatorios del formulario. */
+  readonly navegacion = inject(PasosVisitaService);
 
   /** Barrios de catastro para el campo «Barrio o Urbanización». */
   readonly barrios = signal<Barrio[]>([]);
@@ -396,40 +294,14 @@ export class Gestion implements OnInit, OnDestroy {
     { campo: VisitaCampo; etiqueta: string; ocultarEtiqueta: boolean }
   >();
 
-  get visualizacionSeleccionada(): string {
-    return this.etiquetaPorModo[this.visualizacion];
-  }
-
-  get esCategoriaMapaHorizontal(): boolean {
-    return this.categoriaHorizontalIndice === 0;
-  }
-
-  get categoriaHorizontalActual(): VisitaCategoria | null {
-    if (this.esCategoriaMapaHorizontal) {
-      return null;
-    }
-    const categorias = this.dataForm();
-    const indiceDatos = this.categoriaHorizontalIndice - 1;
-    if (indiceDatos < 0 || indiceDatos >= categorias.length) {
-      return null;
-    }
-    return categorias[indiceDatos];
-  }
-
-  get totalCategoriasHorizontal(): number {
-    return this.dataForm().length + 1;
-  }
-
-  get indiceCategoriaHorizontalVisible(): number {
-    return this.totalCategoriasHorizontal === 0 ? 0 : this.categoriaHorizontalIndice + 1;
-  }
-
-  get puedeIrCategoriaAnterior(): boolean {
-    return this.categoriaHorizontalIndice > 0;
-  }
-
-  get puedeIrCategoriaSiguiente(): boolean {
-    return this.categoriaHorizontalIndice < this.totalCategoriasHorizontal - 1;
+  constructor() {
+    this.navegacion.conectar({
+      categorias: this.dataForm,
+      muestraAdjuntos: this.muestraAdjuntos,
+      muestraObservaciones: computed(() => this.visitaDetalle() !== null),
+      soloLectura: (campo) => this.soloLectura(campo),
+      tieneValor: (campo) => this.tieneValor(campo),
+    });
   }
 
   ngOnInit(): void {
@@ -462,9 +334,7 @@ export class Gestion implements OnInit, OnDestroy {
 
   private async cargarFormulario(idVisita: number): Promise<void> {
     // Otra visita: se empieza desde el primer paso.
-    this.pasoActual.set(0);
-    this.pasosHechos.set(new Set());
-    this.categoriasValidadas.set(new Set());
+    this.navegacion.reiniciar();
     this.imagenes.liberarTodo();
     this.idVisita = idVisita;
     this.visitaDetalle.set(null);
@@ -486,8 +356,7 @@ export class Gestion implements OnInit, OnDestroy {
         );
       }
     }
-    this.categoriaHorizontalIndice = 0;
-    this.categoriaActivaId = this.categoriaMapaId;
+    this.navegacion.volverAlMapa();
     // Después de generar (haya salido bien o no), se consultan los datos de la visita.
     await this.consultarVisita(idVisita);
   }
@@ -645,182 +514,6 @@ export class Gestion implements OnInit, OnDestroy {
     enlace.click();
   }
 
-  onVisualizacionChange(etiqueta: string): void {
-    this.visualizacion = this.modoPorEtiqueta[etiqueta] ?? 'normal';
-    if (this.visualizacion === 'horizontal') {
-      this.categoriaHorizontalIndice = 0;
-    }
-    this.categoriaActivaId = this.categoriaMapaId;
-  }
-
-  estadoPaso(indice: number): EstadoPaso {
-    return calcularEstadoPaso(indice, this.pasoActual(), this.pasosHechos());
-  }
-
-  /** Categoría del paso que pinta la línea de avance; `null` en los pasos que no son categoría. */
-  categoriaDePaso(paso: PasoLineaAvance): VisitaCategoria | null {
-    return this.pasos().find((item) => item.id === paso.id)?.categoria ?? null;
-  }
-
-  /** Qué pinta el paso: el mapa, una categoría, los adjuntos o las observaciones. */
-  tipoDePaso(paso: PasoLineaAvance): TipoPaso {
-    return this.pasos().find((item) => item.id === paso.id)?.tipo ?? 'categoria';
-  }
-
-  /** Abre un paso (cualquiera, en cualquier orden) y lo lleva a la vista. */
-  abrirPaso(indice: number): void {
-    if (indice < 0 || indice >= this.pasos().length) {
-      return;
-    }
-    this.pasoActual.set(indice);
-    this.categoriaActivaId = this.pasos()[indice].id;
-    this.llevarPasoALaVista(indice);
-  }
-
-  /**
-   * «Continuar»: si el paso tiene obligatorios vacíos, los marca en rojo, enfoca el primero
-   * y no avanza. Si está completo, lo marca como hecho y abre el siguiente.
-   */
-  continuarPaso(indice: number): void {
-    const categoria = this.pasos()[indice]?.categoria;
-    if (categoria && !this.validarCategoria(categoria)) {
-      return;
-    }
-    this.pasosHechos.update((hechos) => new Set(hechos).add(indice));
-    this.abrirPaso(indice + 1);
-  }
-
-  private llevarPasoALaVista(indice: number): void {
-    const paso = this.pasos()[indice];
-    // Después de dibujar: el paso anterior se cerró y cambió la altura de la página.
-    setTimeout(() => {
-      document
-        .getElementById(this.idSeccionCategoria(paso.id))
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
-
-  esRequerido(campo: VisitaCampo): boolean {
-    return this.camposRequeridos().has(campo);
-  }
-
-  /** Mostrar el estado de validación aunque el usuario no haya pasado por el campo. */
-  validarCampo(campo: VisitaCampo): boolean {
-    const idCategoria = this.categoriaPorCampo().get(campo);
-    return idCategoria !== undefined && this.categoriasValidadas().has(idCategoria);
-  }
-
-  /** Obligatorios editables y sin valor de una categoría, en orden de aparición. */
-  obligatoriosPendientes(categoria: VisitaCategoria): VisitaCampo[] {
-    return categoria.campos.filter(
-      (campo) => this.esRequerido(campo) && !this.soloLectura(campo) && !this.tieneValor(campo),
-    );
-  }
-
-  /** Valida una categoría: muestra sus errores y enfoca el primer pendiente. `true` si está completa. */
-  validarCategoria(categoria: VisitaCategoria): boolean {
-    this.categoriasValidadas.update((ids) => new Set(ids).add(categoria.id));
-    const primero = this.obligatoriosPendientes(categoria)[0];
-    if (primero) {
-      this.enfocarCampo(primero);
-    }
-    return !primero;
-  }
-
-  /**
-   * Valida todo el formulario (para cerrar o enviar la visita). Abre la categoría del
-   * primer obligatorio pendiente y lo enfoca. `true` solo si no falta ninguno.
-   */
-  validarFormulario(): boolean {
-    const categorias = this.dataForm();
-    this.categoriasValidadas.set(new Set(categorias.map((categoria) => categoria.id)));
-    const conPendientes = categorias.find(
-      (categoria) => this.obligatoriosPendientes(categoria).length > 0,
-    );
-    if (!conPendientes) {
-      return true;
-    }
-    if (this.visualizacion === 'normal') {
-      const indice = this.pasos().findIndex((paso) => paso.id === conPendientes.id);
-      this.pasoActual.set(indice);
-      this.categoriaActivaId = conPendientes.id;
-    } else {
-      this.irACategoria(conPendientes.id);
-    }
-    this.enfocarCampo(this.obligatoriosPendientes(conPendientes)[0]);
-    return false;
-  }
-
-  private tieneValor(campo: VisitaCampo): boolean {
-    if (this.esImagen(campo)) {
-      return this.imagenes.tieneImagen(campo);
-    }
-    const texto = this.valorCampo(campo).trim();
-    return texto.length > 0 && texto !== 'null';
-  }
-
-  /** Después de dibujar: el paso o la categoría pudo haberse abierto en este mismo clic. */
-  private enfocarCampo(campo: VisitaCampo): void {
-    setTimeout(() => {
-      const control = document.getElementById(`campo-${campo.id}`);
-      control?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      control?.focus({ preventScroll: true });
-    });
-  }
-
-  esCategoriaMapa(id: number): boolean {
-    return id === this.categoriaMapaId;
-  }
-
-  idSeccionCategoria(id: number): string {
-    return `gestion-categoria-${id}`;
-  }
-
-  irACategoria(id: number): void {
-    this.categoriaActivaId = id;
-
-    if (this.visualizacion === 'horizontal') {
-      if (this.esCategoriaMapa(id)) {
-        this.categoriaHorizontalIndice = 0;
-      } else {
-        const indice = this.dataForm().findIndex((categoria) => categoria.id === id);
-        if (indice >= 0) {
-          this.categoriaHorizontalIndice = indice + 1;
-        }
-      }
-      return;
-    }
-
-    const seccion = document.getElementById(this.idSeccionCategoria(id));
-    if (seccion instanceof HTMLDetailsElement) {
-      seccion.open = true;
-    }
-
-    seccion?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  irCategoriaAnterior(): void {
-    if (this.puedeIrCategoriaAnterior) {
-      this.categoriaHorizontalIndice -= 1;
-      this.actualizarCategoriaActivaHorizontal();
-    }
-  }
-
-  irCategoriaSiguiente(): void {
-    if (this.puedeIrCategoriaSiguiente) {
-      this.categoriaHorizontalIndice += 1;
-      this.actualizarCategoriaActivaHorizontal();
-    }
-  }
-
-  private actualizarCategoriaActivaHorizontal(): void {
-    if (this.esCategoriaMapaHorizontal) {
-      this.categoriaActivaId = this.categoriaMapaId;
-      return;
-    }
-    this.categoriaActivaId = this.categoriaHorizontalActual?.id ?? null;
-  }
-
   /**
    * Después de elegir la dirección, busca visitas en proceso con esa dirección o ese NPN
    * (saul2: /visita/validar-direccion). Solo avisa: el usuario continúa con «Continuar».
@@ -856,6 +549,15 @@ export class Gestion implements OnInit, OnDestroy {
 
   cerrarDuplicados(): void {
     this.duplicadosAbiertos.set(null);
+  }
+
+  /** Para los obligatorios: una imagen cuenta si tiene archivo; los demás, si tienen texto. */
+  private tieneValor(campo: VisitaCampo): boolean {
+    if (this.esImagen(campo)) {
+      return this.imagenes.tieneImagen(campo);
+    }
+    const texto = this.valorCampo(campo).trim();
+    return texto.length > 0 && texto !== 'null';
   }
 
   /** Solo lectura del campo (API) o de toda la visita (modo observación). */
@@ -1105,7 +807,7 @@ export class Gestion implements OnInit, OnDestroy {
     if (!campo) {
       return '';
     }
-    const aviso = this.esRequerido(campo)
+    const aviso = this.navegacion.esRequerido(campo)
       ? ' El campo es obligatorio: deberá cargar otra imagen antes de continuar.'
       : '';
     return `¿Desea eliminar la imagen de «${this.labelCampo(campo)}»?${aviso}`;

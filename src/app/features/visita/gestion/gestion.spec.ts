@@ -260,7 +260,7 @@ describe('Gestion', () => {
     });
 
     it('arma un paso por categoría, con el Mapa primero, y abre solo el primero', () => {
-      expect(component.pasos().map((paso) => paso.nombre)).toEqual([
+      expect(component.navegacion.pasos().map((paso) => paso.nombre)).toEqual([
         'Mapa',
         'Datos generales',
         'Licencia',
@@ -274,7 +274,7 @@ describe('Gestion', () => {
         (cuerpo) => !cuerpo.hidden,
       );
       expect(abiertos).toHaveLength(1);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
         'actual',
         'pendiente',
         'pendiente',
@@ -282,20 +282,20 @@ describe('Gestion', () => {
     });
 
     it('Continuar marca el paso como hecho y abre el siguiente', () => {
-      component.continuarPaso(0);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
+      component.navegacion.continuarPaso(0);
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
         'hecho',
         'actual',
         'pendiente',
       ]);
-      expect(component.categoriaActivaId).toBe(11);
+      expect(component.navegacion.categoriaActivaId).toBe(11);
     });
 
     it('se puede volver a un paso anterior sin perder los hechos', () => {
-      component.continuarPaso(0);
-      component.continuarPaso(1);
-      component.abrirPaso(0);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
+      component.navegacion.continuarPaso(0);
+      component.navegacion.continuarPaso(1);
+      component.navegacion.abrirPaso(0);
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
         'actual',
         'hecho',
         'pendiente',
@@ -305,15 +305,16 @@ describe('Gestion', () => {
     it('usa la línea de avance compartida con los id de sección de cada categoría', () => {
       const raiz: HTMLElement = fixture.nativeElement;
       expect(raiz.querySelector('app-linea-de-avance')).not.toBeNull();
-      expect(raiz.querySelector(`#${component.idSeccionCategoria(11)}.paso`)).not.toBeNull();
+      const seccion = `#${component.navegacion.idSeccionCategoria(11)}.paso`;
+      expect(raiz.querySelector(seccion)).not.toBeNull();
       // El paso del Mapa pinta el mapa; los de categoría, sus campos.
-      expect(component.categoriaDePaso(component.pasos()[0])).toBeNull();
-      expect(component.categoriaDePaso(component.pasos()[1])?.id).toBe(11);
+      expect(component.navegacion.categoriaDePaso(component.navegacion.pasos()[0])).toBeNull();
+      expect(component.navegacion.categoriaDePaso(component.navegacion.pasos()[1])?.id).toBe(11);
     });
 
     it('el último paso (Observaciones) no tiene Continuar', () => {
-      const ultimoIndice = component.pasos().length - 1;
-      component.abrirPaso(ultimoIndice);
+      const ultimoIndice = component.navegacion.pasos().length - 1;
+      component.navegacion.abrirPaso(ultimoIndice);
       fixture.detectChanges();
       const pasos = (fixture.nativeElement as HTMLElement).querySelectorAll('.paso');
       const ultimo = pasos[ultimoIndice];
@@ -323,9 +324,10 @@ describe('Gestion', () => {
 
     it('Archivos Adjuntos y Observaciones son pasos de la línea de avance', () => {
       const raiz: HTMLElement = fixture.nativeElement;
-      const adjuntos = raiz.querySelector(`#${component.idSeccionCategoria(component.pasoAdjuntosId)}`);
+      const navegacion = component.navegacion;
+      const adjuntos = raiz.querySelector(`#${navegacion.idSeccionCategoria(navegacion.pasoAdjuntosId)}`);
       const observaciones = raiz.querySelector(
-        `#${component.idSeccionCategoria(component.pasoObservacionesId)}`,
+        `#${navegacion.idSeccionCategoria(navegacion.pasoObservacionesId)}`,
       );
       expect(adjuntos?.querySelector('app-adjuntos-visita')).not.toBeNull();
       expect(observaciones?.querySelector('app-respuesta-visita')).not.toBeNull();
@@ -338,7 +340,7 @@ describe('Gestion', () => {
       component.visitaDetalle.update((visita) =>
         visita ? { ...visita, tipoVisita: { codigo: 'control_lioep_anexo' } } : visita,
       );
-      expect(component.pasos().map((paso) => paso.tipo)).toEqual([
+      expect(component.navegacion.pasos().map((paso) => paso.tipo)).toEqual([
         'mapa',
         'categoria',
         'categoria',
@@ -372,9 +374,9 @@ describe('Gestion', () => {
     const raiz = (): HTMLElement => fixture.nativeElement;
 
     it('marca con * los campos que el API envía como requeridos y no los demás', () => {
-      expect(component.esRequerido(titular)).toBe(true);
-      expect(component.esRequerido(estrato)).toBe(true);
-      expect(component.esRequerido(notas)).toBe(false);
+      expect(component.navegacion.esRequerido(titular)).toBe(true);
+      expect(component.navegacion.esRequerido(estrato)).toBe(true);
+      expect(component.navegacion.esRequerido(notas)).toBe(false);
       expect(raiz().querySelector('label[for="campo-31"] .campo__requerido')).not.toBeNull();
       expect(raiz().querySelector('label[for="campo-33"] .campo__requerido')).toBeNull();
     });
@@ -382,16 +384,16 @@ describe('Gestion', () => {
     it('sin la marca del API no es obligatorio, aunque se llame como un campo obligatorio', () => {
       const comuna = campoTexto(34, 'v5_comuna', 'Comuna', '');
       component.dataForm.set([categoriaRegistro([comuna])]);
-      expect(component.esRequerido(comuna)).toBe(false);
+      expect(component.navegacion.esRequerido(comuna)).toBe(false);
     });
 
     it('Continuar no avanza si faltan obligatorios y muestra «Campo requerido*»', async () => {
-      component.abrirPaso(1);
-      component.continuarPaso(1);
+      component.navegacion.abrirPaso(1);
+      component.navegacion.continuarPaso(1);
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(component.estadoPaso(1)).toBe('actual');
+      expect(component.navegacion.estadoPaso(1)).toBe('actual');
       expect(raiz().querySelectorAll('.campo__mensaje-error')).toHaveLength(2);
       expect(raiz().querySelector('#campo-31')?.getAttribute('aria-invalid')).toBe('true');
     });
@@ -399,25 +401,26 @@ describe('Gestion', () => {
     it('Continuar avanza cuando los obligatorios tienen valor', () => {
       titular.valor = 'Constructora Ejemplo';
       estrato.valor = '3';
-      component.continuarPaso(1);
-      expect([1, 2].map((i) => component.estadoPaso(i))).toEqual(['hecho', 'actual']);
+      component.navegacion.continuarPaso(1);
+      expect([1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual(['hecho', 'actual']);
     });
 
     it('un valor de solo espacios no cuenta como diligenciado', () => {
       titular.valor = '   ';
       estrato.valor = '3';
-      expect(component.obligatoriosPendientes(component.dataForm()[0])).toEqual([titular]);
+      const pendientes = component.navegacion.obligatoriosPendientes(component.dataForm()[0]);
+      expect(pendientes).toEqual([titular]);
     });
 
     it('en modo observación no exige obligatorios', () => {
       component.modoObservacion = true;
-      expect(component.validarFormulario()).toBe(true);
+      expect(component.navegacion.validarFormulario()).toBe(true);
     });
 
     it('validarFormulario abre el paso con pendientes', () => {
-      component.abrirPaso(2);
-      expect(component.validarFormulario()).toBe(false);
-      expect(component.pasoActual()).toBe(1);
+      component.navegacion.abrirPaso(2);
+      expect(component.navegacion.validarFormulario()).toBe(false);
+      expect(component.navegacion.pasoActual()).toBe(1);
     });
   });
 
