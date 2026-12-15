@@ -9,6 +9,7 @@ import {
   AdjuntoVisita,
   DatosFirmaVisita,
   EstadoFinalVisita,
+  HistorialSolicitudVisitaRespuesta,
   VisitaCambioEstadoRespuesta,
   PersonaSaulRaw,
   VisitaAccionRespuesta,
@@ -235,6 +236,13 @@ export class VisitaService {
     return this.http.post<VisitaCambioEstadoRespuesta>(
       `${this.baseUrl}/visita/${idVisita}/anular-asignacion`,
       { motivo },
+    );
+  }
+
+  /** GET `/visita/solicitud/{idSolicitud}/historial`: solicitante, solicitud y sus movimientos. */
+  consultarHistorialSolicitud(idSolicitud: number): Observable<HistorialSolicitudVisitaRespuesta> {
+    return this.http.get<HistorialSolicitudVisitaRespuesta>(
+      `${this.baseUrl}/visita/solicitud/${idSolicitud}/historial`,
     );
   }
 

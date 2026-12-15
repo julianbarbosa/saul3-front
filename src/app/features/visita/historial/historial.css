@@ -1,0 +1,103 @@
+/* Historial de la solicitud: tarjetas Gov.co (línea clara) y línea de tiempo. */
+.historial__volver,
+.historial__alerta {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.historial__bloque {
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #e6e6e6;
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+}
+
+.historial__subtitulo {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #0943b5;
+}
+
+.historial__datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+}
+
+.historial__datos dt {
+  font-weight: 600;
+  color: #4b4b4b;
+}
+
+.historial__datos dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.historial__linea {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.25rem;
+  border-left: 3px solid #d7e3f8;
+}
+
+.historial__movimiento {
+  position: relative;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e6e6e6;
+  border-radius: 0.5rem;
+}
+
+/* Punto sobre la línea de tiempo. */
+.historial__movimiento::before {
+  content: '';
+  position: absolute;
+  top: 1rem;
+  left: calc(-1.25rem - 9px);
+  width: 15px;
+  height: 15px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background-color: #0943b5;
+}
+
+.historial__encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.historial__estado {
+  margin: 0;
+  font-size: inherit;
+}
+
+.historial__fecha,
+.historial__antes,
+.historial__pie {
+  color: #4b4b4b;
+  font-size: 0.875rem;
+}
+
+.historial__antes {
+  margin: 0.25rem 0 0;
+}
+
+/* Los comentarios conservan sus saltos de línea. */
+.historial__comentario {
+  margin: 0.5rem 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.historial__pie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.5rem 0 0;
+}
