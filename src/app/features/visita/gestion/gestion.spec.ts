@@ -16,6 +16,7 @@ import { VisitaLimpiaService } from '../../../core/services/visita-limpia.servic
 import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
+import { CampoVisita } from '../components/campo-visita/campo-visita';
 import { Gestion, ID_VISITA_GESTION_SESION } from './gestion';
 
 const visitaApi = {
@@ -113,6 +114,10 @@ const visitaApi = {
 describe('Gestion', () => {
   let component: Gestion;
   let fixture: ComponentFixture<Gestion>;
+
+  /** Primer `app-campo-visita` pintado: así se prueba lo que hace la gestión con sus avisos. */
+  const campoVisita = (): CampoVisita =>
+    fixture.debugElement.query(By.directive(CampoVisita)).componentInstance;
 
   beforeEach(async () => {
     // jsdom no implementa scrollIntoView; la pantalla lo usa al abrir un paso o enfocar un campo.
@@ -672,25 +677,6 @@ describe('Gestion', () => {
     expect(campo.valor).toBe('guardado-servidor');
   });
 
-  it('usa el plugin de dirección en campos de texto cuyo código contiene «direccion»', () => {
-    const direccionProyecto = campoTexto(23, 'v15_direccion_proyecto', 'Dirección proyecto', '');
-    const direccionConTilde = campoTexto(24, 'v13_dirección_proyecto', 'Dirección', '');
-    const observacion = campoTexto(25, 'v15_observacion', 'Observación', '');
-    const fechaDireccion = { ...campoTexto(26, 'v15_direccion_fecha', 'Fecha', ''), tipo: 'fecha' };
-
-    const direccionPredio = {
-      ...campoTexto(27, 'v1_direccion', 'Dirección del Predio', ''),
-      tipo: 'texto-largo',
-    };
-
-    expect(component.esDireccion(direccionPredio)).toBe(true);
-    expect(component.esDireccion(direccionProyecto)).toBe(true);
-    expect(component.esDireccion(direccionConTilde)).toBe(true);
-    expect(component.esDireccion(observacion)).toBe(false);
-    expect(component.esDireccion(fechaDireccion)).toBe(false);
-    expect(component.esInput(direccionProyecto)).toBe(false);
-  });
-
   /** Campo como llega de `itemvisita`: label = parametro.label (puede no venir). */
   const campoItem = (id: number, codigo: string, nombre: string, label: string | null = null) => ({
     ...campoTexto(id, codigo, nombre, ''),
@@ -739,9 +725,8 @@ describe('Gestion', () => {
     const input = raiz.querySelector('#campo-22') as HTMLInputElement;
     expect(input.readOnly).toBe(true);
     expect(input.value).toBe('CL 5 38 20');
-    expect(component.esInput(campo)).toBe(false);
 
-    component.seleccionarDireccion(campo, 'CL 47A OESTE 5C BIS 4 AP 301');
+    campoVisita().cambiarDireccion('CL 47A OESTE 5C BIS 4 AP 301');
 
     expect(visitaApi.enviados).toEqual([
       { codigo: 'v6_direccion', valor: 'CL 47A OESTE 5C BIS 4 AP 301' },
@@ -800,11 +785,12 @@ describe('Gestion', () => {
   it('el calendario guarda solo cuando la fecha está completa', () => {
     const campo = { ...campoTexto(22, 'v_fecha', 'Fecha', ''), tipo: 'fecha' };
     component.dataForm.set([categoriaRegistro([campo])]);
+    fixture.detectChanges();
 
-    component.seleccionarFecha(campo, '20/10/20');
+    campoVisita().cambiarFecha('20/10/20');
     expect(visitaApi.enviados).toEqual([]);
 
-    component.seleccionarFecha(campo, '20/10/2026');
+    campoVisita().cambiarFecha('20/10/2026');
     expect(visitaApi.enviados).toEqual([{ codigo: 'v_fecha', valor: '10/20/2026' }]);
   });
 

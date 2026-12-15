@@ -30,21 +30,13 @@ import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
 import { aEncabezadoVisita, VisitaService } from '../../../core/services/visita.service';
 import { Button } from '../../../shared/components/button/button';
-import { Calendario } from '../../../shared/components/calendario/calendario';
 import {
   ModalMensajeComponent,
   ModalMensajeVariante,
 } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
-import { InputDireccion } from '../../../shared/components/input-direccion/input-direccion';
-import {
-  InputText,
-  MENSAJE_CAMPO_REQUERIDO,
-} from '../../../shared/components/input-text/input-text';
 import { MapComponent } from '../../../shared/components/map/map';
-import { Select, SelectOption } from '../../../shared/components/select/select';
-import { Textarea } from '../../../shared/components/textarea/textarea';
 import {
   calcularEstadoPaso,
   EstadoPaso,
@@ -52,7 +44,7 @@ import {
   LineaDeAvance,
 } from '../../../shared/components/linea-de-avance/linea-de-avance';
 import { SharedModule } from '../../../shared/shared-module';
-import { calendarioAIso, isoACalendario } from '../../../shared/utils/fecha-calendario';
+import { isoACalendario } from '../../../shared/utils/fecha-calendario';
 import {
   AccionesVisita,
   PERMISO_VISITA_FIRMAR,
@@ -60,8 +52,8 @@ import {
   PERMISO_VISITA_REVISAR,
 } from '../components/acciones-visita/acciones-visita';
 import { AdjuntosVisita } from '../components/adjuntos-visita/adjuntos-visita';
-import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
 import { CampoImagen } from '../components/campo-imagen/campo-imagen';
+import { CampoVisita } from '../components/campo-visita/campo-visita';
 import { RespuestaVisita } from '../components/respuesta-visita/respuesta-visita';
 import { VisitasDuplicadas } from '../components/visitas-duplicadas/visitas-duplicadas';
 import {
@@ -69,7 +61,7 @@ import {
   puedeEliminarImagenesVisita,
 } from '../services/imagenes-visita.service';
 import { calcularArea, formatearArea } from './calculadora-dimensiones';
-import { fechaParaInput, fechaParaSaul, horaParaInput, horaParaSaul } from './fecha-hora-visita';
+import { fechaParaSaul, horaParaSaul } from './fecha-hora-visita';
 import { configuracionVisita } from './configuracion-visita';
 import {
   bloquesCampos,
@@ -79,19 +71,13 @@ import {
   encabezadosVisibles,
   esImagen,
   esTablaCompacta,
-  esTextoLargo,
   etiquetaAccesible,
   etiquetaAdicional,
   etiquetaColumna,
   memorizar,
-  normalizarTexto,
 } from '../utils/distribucion-campos';
-import {
-  esCampoBarrio,
-  esCampoCodigoBarrio,
-  esCampoComuna,
-  SeleccionBarrio,
-} from '../utils/barrio-visita';
+import { esCampoCodigoBarrio, esCampoComuna, SeleccionBarrio } from '../utils/barrio-visita';
+import { controlCampo, labelCampo, sinTildes, tipoInput, valorCampo } from '../utils/campo-visita';
 
 export type ModoVisualizacion = 'normal' | 'acordion' | 'horizontal';
 
@@ -175,18 +161,13 @@ export interface PasoFormulario extends PasoLineaAvance {
     AccionesVisita,
     AdjuntosVisita,
     Button,
-    Calendario,
-    CampoBarrioVisita,
     CampoImagen,
+    CampoVisita,
     FormViewer,
-    InputDireccion,
-    InputText,
     MapComponent,
     ModalMensajeComponent,
     RespuestaVisita,
-    Select,
     LineaDeAvance,
-    Textarea,
     VisitasDuplicadas,
   ],
   templateUrl: './gestion.html',
@@ -840,47 +821,6 @@ export class Gestion implements OnInit, OnDestroy {
     this.categoriaActivaId = this.categoriaHorizontalActual?.id ?? null;
   }
 
-  esSelect(campo: VisitaCampo): boolean {
-    return campo.tipo === 'select-one';
-  }
-
-  esInput(campo: VisitaCampo): boolean {
-    return (
-      !this.esSelect(campo) &&
-      !this.esFecha(campo) &&
-      !this.esImagen(campo) &&
-      !this.esTextoLargo(campo) &&
-      !this.esDireccion(campo)
-    );
-  }
-
-  /**
-   * Campos que usan el plugin de nomenclatura: tipo `direccion` (como en SAUL, registrarVisita) o
-   * campos de texto corto o largo cuyo código contiene «direccion» (v5/v6/v13/v15_direccion_proyecto,
-   * «Dirección del Predio» de Control Preventivo es texto-largo…). Es la misma regla con que el
-   * backend los copia a visita.direccion_queja (AlmacenarVisitaService).
-   */
-  esDireccion(campo: VisitaCampo): boolean {
-    if (campo.tipo === 'direccion') {
-      return true;
-    }
-    const esTexto =
-      !this.esSelect(campo) &&
-      !this.esImagen(campo) &&
-      !this.esFecha(campo) &&
-      this.tipoInput(campo) === 'text';
-    return esTexto && this.sinTildes(campo.codigo ?? '').includes('direccion');
-  }
-
-  /** Guarda la dirección elegida en el plugin (dirección + información adicional, como en SAUL). */
-  seleccionarDireccion(campo: VisitaCampo, valor: string): void {
-    if (this.soloLectura(campo)) {
-      return;
-    }
-    this.actualizarValor(campo, valor);
-    this.saveItem(campo);
-  }
-
   /**
    * Después de elegir la dirección, busca visitas en proceso con esa dirección o ese NPN
    * (saul2: /visita/validar-direccion). Solo avisa: el usuario continúa con «Continuar».
@@ -923,42 +863,10 @@ export class Gestion implements OnInit, OnDestroy {
     return campo.soloLectura || this.modoObservacion;
   }
 
-  /** Input nativo según el tipo de SAUL: `hora` → time, `numero`/`decimal` → number. `fecha` usa app-calendario. */
-  tipoInput(campo: VisitaCampo): 'text' | 'time' | 'number' {
-    switch (campo.tipo) {
-      case 'hora':
-        return 'time';
-      case 'numero':
-      case 'decimal':
-        return 'number';
-      default:
-        return 'text';
-    }
-  }
-
-  /** Valor en el formato que entiende el input nativo de hora ("14:30"). */
-  valorInput(campo: VisitaCampo): string {
-    if (campo.tipo === 'hora') {
-      return horaParaInput(campo.valor);
-    }
-    return this.valorCampo(campo);
-  }
-
-  /** `hora` guarda al cambiar (ng-change en SAUL); los demás inputs guardan al perder el foco. */
-  alCambiarInput(campo: VisitaCampo, valor: string): void {
-    if (campo.tipo !== 'hora') {
-      return;
-    }
-    this.actualizarValor(campo, valor);
+  /** Guarda el campo; al salir de un input de «Dimensiones» calcula el «Área» de su fila. */
+  guardarCampo(campo: VisitaCampo): void {
     this.saveItem(campo);
-  }
-
-  alSalirInput(campo: VisitaCampo): void {
-    if (campo.tipo === 'hora') {
-      return;
-    }
-    this.saveItem(campo);
-    if (this.esDimensionCalculable(campo)) {
+    if (controlCampo(campo) === 'input' && this.esDimensionCalculable(campo)) {
       this.calcularAreaDesde(campo);
     }
   }
@@ -975,11 +883,6 @@ export class Gestion implements OnInit, OnDestroy {
 
   errorDimension(campo: VisitaCampo): string {
     return this.erroresDimension().get(campo.id) ?? '';
-  }
-
-  /** Mensaje bajo el input: el de la calculadora o el de campo requerido. */
-  mensajeCampo(campo: VisitaCampo): string {
-    return this.errorDimension(campo) || MENSAJE_CAMPO_REQUERIDO;
   }
 
   placeholderCampo(campo: VisitaCampo): string {
@@ -1006,7 +909,7 @@ export class Gestion implements OnInit, OnDestroy {
     const nuevaArea =
       resultado.estado === 'vacio'
         ? ''
-        : formatearArea(resultado.area, this.tipoInput(area) === 'number');
+        : formatearArea(resultado.area, tipoInput(area) === 'number');
     if (this.valorCampo(area) === nuevaArea) {
       return;
     }
@@ -1070,35 +973,14 @@ export class Gestion implements OnInit, OnDestroy {
 
   private esColumna(campo: VisitaCampo, tabla: VisitaTabla, indice: number, clave: string): boolean {
     return [campo.codigo ?? '', this.etiquetaColumna(tabla, indice)].some((texto) =>
-      this.sinTildes(texto).replace(/[_\s]+/g, ' ').includes(clave),
+      sinTildes(texto).replace(/[_\s]+/g, ' ').includes(clave),
     );
   }
 
   readonly esImagen = esImagen;
-  readonly esCampoBarrio = esCampoBarrio;
-  readonly esTextoLargo = esTextoLargo;
-
-  esFecha(campo: VisitaCampo): boolean {
-    return campo.tipo === 'fecha';
-  }
-
-  /** Valor guardado (ISO o «10/20/2026» de SAUL) → «20/10/2026» para app-calendario. */
-  valorFecha(campo: VisitaCampo): string {
-    return isoACalendario(fechaParaInput(campo.valor));
-  }
-
-  /**
-   * app-calendario avisa en cada cambio. Se guarda solo cuando hay una fecha completa
-   * o cuando se borra; mientras se escribe no se envía nada.
-   */
-  seleccionarFecha(campo: VisitaCampo, texto: string): void {
-    const iso = calendarioAIso(texto);
-    if (iso === null || iso === fechaParaInput(campo.valor)) {
-      return;
-    }
-    this.actualizarValor(campo, iso);
-    this.saveItem(campo);
-  }
+  readonly tipoControl = controlCampo;
+  readonly labelCampo = labelCampo;
+  readonly valorCampo = valorCampo;
 
   /* ---------- Acomodo de campos y tablas (utils/distribucion-campos) ---------- */
 
@@ -1281,41 +1163,6 @@ export class Gestion implements OnInit, OnDestroy {
     });
   }
 
-  labelCampo(campo: VisitaCampo): string {
-    return (campo.label?.trim() || campo.nombre).trim();
-  }
-
-  valorCampo(campo: VisitaCampo): string {
-    if (campo.valor === null || campo.valor === undefined) {
-      return '';
-    }
-    return String(campo.valor);
-  }
-
-  opcionesSelect(campo: VisitaCampo): SelectOption[] {
-    if (campo.opcionesDominio && campo.opcionesDominio.length > 0) {
-      // Como SAUL: se ve el nombre del dominio y se guarda su id. Un valor guardado que no está en
-      // la lista (dato viejo o de prueba) se conserva para no perderlo al editar; «0» es «sin dato».
-      const valor = this.valorCampo(campo);
-      const existe = campo.opcionesDominio.some((opcion) => opcion.value === valor);
-      return valor && valor !== '0' && !existe
-        ? [{ value: valor, label: valor }, ...campo.opcionesDominio]
-        : campo.opcionesDominio;
-    }
-    if (campo.opciones && campo.opciones.length > 0) {
-      return campo.opciones;
-    }
-    if (campo.dominio === 'siono') {
-      return ['Si', 'No'];
-    }
-    const valor = this.valorCampo(campo);
-    return valor ? [valor] : [];
-  }
-
-  private normalizarTexto(texto: string): string {
-    return normalizarTexto(texto);
-  }
-
   /** Guarda el nombre del barrio y llena «Código de barrio» y «Comuna». */
   seleccionarBarrio(campo: VisitaCampo, seleccion: SeleccionBarrio): void {
     if (this.soloLectura(campo)) {
@@ -1336,12 +1183,6 @@ export class Gestion implements OnInit, OnDestroy {
     }
     this.actualizarValor(campo, valor);
     this.saveItem(campo);
-  }
-
-  private sinTildes(texto: string): string {
-    return this.normalizarTexto(texto)
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
   }
 
   actualizarValor(campo: VisitaCampo, texto: string): void {

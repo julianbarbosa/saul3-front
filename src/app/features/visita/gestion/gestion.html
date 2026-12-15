@@ -24,50 +24,7 @@
   let-etiqueta="etiqueta"
   let-ocultarEtiqueta="ocultarEtiqueta"
 >
-  @if (esCampoBarrio(campo)) {
-    <app-campo-barrio-visita
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [class.select-sin-etiqueta]="!!ocultarEtiqueta"
-      [barrios]="barrios()"
-      [value]="valorCampo(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (seleccion)="seleccionarBarrio(campo, $event)"
-    />
-  } @else if (esDireccion(campo)) {
-    <app-input-direccion
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [ocultarEtiqueta]="!!ocultarEtiqueta"
-      [value]="valorCampo(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (valueChange)="seleccionarDireccion(campo, $event)"
-      (seleccion)="validarDuplicados(campo, $event)"
-    />
-    @if (duplicadosDe(campo).length > 0) {
-      <button type="button" class="btn btn-link btn-sm px-0" (click)="verDuplicados(campo)">
-        <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
-        Ver duplicados ({{ duplicadosDe(campo).length }})
-      </button>
-    }
-  } @else if (esSelect(campo)) {
-    <app-select
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [class.select-sin-etiqueta]="!!ocultarEtiqueta"
-      [options]="opcionesSelect(campo)"
-      [value]="valorCampo(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (valueChange)="actualizarValor(campo, $event)"
-      (focusout)="saveItem(campo)"
-    />
-  } @else if (esImagen(campo)) {
+  @if (tipoControl(campo) === 'imagen') {
     <app-campo-imagen
       [campo]="campo"
       [etiqueta]="etiqueta"
@@ -91,46 +48,24 @@
       (edicionCancelada)="imagenes.cerrarEditor()"
       (eliminar)="pedirEliminarImagen(campo)"
     />
-  } @else if (esFecha(campo)) {
-    <app-calendario
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [class.calendario-sin-etiqueta]="!!ocultarEtiqueta"
-      [value]="valorFecha(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      (valueChange)="seleccionarFecha(campo, $event)"
-    />
-  } @else if (esTextoLargo(campo)) {
-    <app-textarea
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
+  } @else {
+    <app-campo-visita
+      [campo]="campo"
+      [etiqueta]="etiqueta"
       [ocultarEtiqueta]="!!ocultarEtiqueta"
-      [value]="valorCampo(campo)"
-      [readOnly]="soloLectura(campo)"
-      [required]="esRequerido(campo)"
+      [soloLectura]="soloLectura(campo)"
+      [requerido]="esRequerido(campo)"
       [validar]="validarCampo(campo)"
-      (valueChange)="actualizarValor(campo, $event)"
-      (blurred)="saveItem(campo)"
-    />
-  } @else if (esInput(campo)) {
-    <app-input
-      [id]="'campo-' + campo.id"
-      [label]="etiqueta"
-      [ocultarEtiqueta]="!!ocultarEtiqueta"
-      [type]="tipoInput(campo)"
-      [step]="tipoInput(campo) === 'number' ? '0.01' : null"
+      [barrios]="barrios()"
+      [totalDuplicados]="duplicadosDe(campo).length"
+      [calculado]="esAreaCalculada(campo)"
+      [error]="errorDimension(campo)"
       [placeholder]="placeholderCampo(campo)"
-      [value]="valorInput(campo)"
-      [readOnly]="soloLectura(campo) || esAreaCalculada(campo)"
-      [required]="esRequerido(campo)"
-      [validar]="validarCampo(campo)"
-      [invalidoExterno]="!!errorDimension(campo)"
-      [mensajeError]="mensajeCampo(campo)"
-      (valueChange)="actualizarValor(campo, $event)"
-      (changed)="alCambiarInput(campo, $event)"
-      (blurred)="alSalirInput(campo)"
+      (valorChange)="actualizarValor(campo, $event)"
+      (guardar)="guardarCampo(campo)"
+      (barrioElegido)="seleccionarBarrio(campo, $event)"
+      (direccionElegida)="validarDuplicados(campo, $event)"
+      (verDuplicados)="verDuplicados(campo)"
     />
   }
 </ng-template>

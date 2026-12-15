@@ -1,0 +1,92 @@
+@switch (control()) {
+  @case ('barrio') {
+    <app-campo-barrio-visita
+      [id]="id()"
+      [label]="etiqueta()"
+      [class.select-sin-etiqueta]="ocultarEtiqueta()"
+      [barrios]="barrios()"
+      [value]="valorCampo(campo())"
+      [readOnly]="soloLectura()"
+      [required]="requerido()"
+      [validar]="validar()"
+      (seleccion)="barrioElegido.emit($event)"
+    />
+  }
+  @case ('direccion') {
+    <app-input-direccion
+      [id]="id()"
+      [label]="etiqueta()"
+      [ocultarEtiqueta]="ocultarEtiqueta()"
+      [value]="valorCampo(campo())"
+      [readOnly]="soloLectura()"
+      [required]="requerido()"
+      [validar]="validar()"
+      (valueChange)="cambiarDireccion($event)"
+      (seleccion)="direccionElegida.emit($event)"
+    />
+    @if (totalDuplicados() > 0) {
+      <button type="button" class="btn btn-link btn-sm px-0" (click)="verDuplicados.emit()">
+        <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
+        Ver duplicados ({{ totalDuplicados() }})
+      </button>
+    }
+  }
+  @case ('select') {
+    <app-select
+      [id]="id()"
+      [label]="etiqueta()"
+      [class.select-sin-etiqueta]="ocultarEtiqueta()"
+      [options]="opcionesSelect(campo())"
+      [value]="valorCampo(campo())"
+      [readOnly]="soloLectura()"
+      [required]="requerido()"
+      [validar]="validar()"
+      (valueChange)="valorChange.emit($event)"
+      (focusout)="guardar.emit()"
+    />
+  }
+  @case ('fecha') {
+    <app-calendario
+      [id]="id()"
+      [label]="etiqueta()"
+      [class.calendario-sin-etiqueta]="ocultarEtiqueta()"
+      [value]="valorFecha(campo())"
+      [readOnly]="soloLectura()"
+      [required]="requerido()"
+      [validar]="validar()"
+      (valueChange)="cambiarFecha($event)"
+    />
+  }
+  @case ('texto-largo') {
+    <app-textarea
+      [id]="id()"
+      [label]="etiqueta()"
+      [ocultarEtiqueta]="ocultarEtiqueta()"
+      [value]="valorCampo(campo())"
+      [readOnly]="soloLectura()"
+      [required]="requerido()"
+      [validar]="validar()"
+      (valueChange)="valorChange.emit($event)"
+      (blurred)="guardar.emit()"
+    />
+  }
+  @case ('input') {
+    <app-input
+      [id]="id()"
+      [label]="etiqueta()"
+      [ocultarEtiqueta]="ocultarEtiqueta()"
+      [type]="tipoInput(campo())"
+      [step]="tipoInput(campo()) === 'number' ? '0.01' : null"
+      [placeholder]="placeholder()"
+      [value]="valorInput(campo())"
+      [readOnly]="soloLectura() || calculado()"
+      [required]="requerido()"
+      [validar]="validar()"
+      [invalidoExterno]="!!error()"
+      [mensajeError]="mensajeError()"
+      (valueChange)="valorChange.emit($event)"
+      (changed)="cambiarInput($event)"
+      (blurred)="salirInput()"
+    />
+  }
+}
