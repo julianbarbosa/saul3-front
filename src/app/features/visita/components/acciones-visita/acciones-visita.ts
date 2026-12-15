@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 
 import {
+  AccionAdministrativaVisita,
   DatosFirmaVisita,
   EstadoFinalVisita,
 } from '../../../../core/interfaces/visita.interface';
@@ -14,11 +15,51 @@ import { calendarioAIso } from '../../../../shared/utils/fecha-calendario';
 export const PERMISO_VISITA_GESTIONAR = 'visita_gestionar';
 export const PERMISO_VISITA_REVISAR = 'visita_revisar';
 export const PERMISO_VISITA_FIRMAR = 'visita_firmar';
+export const PERMISO_VISITA_EDITAR_RADICADO = 'visita_editar_radicado';
+export const PERMISO_VISITA_ANULAR_ASIGNACION = 'visita_anular_asignacion';
+export const PERMISO_VISITA_ANULAR_VISITA = 'visita_anular_visita';
 
+/**
+ * Estados del proceso en que aplica cada acción administrativa (mismas reglas de saul2):
+ * - Anular asignación: solo mientras la visita espera al visitador.
+ * - Cambiar radicado y Anular visita: en cualquier estado, menos si ya está emitida o anulada.
+ */
+export const ESTADOS_ANULAR_ASIGNACION: readonly string[] = [
+  'pendientevisita',
+  'pendienteprogramar',
+];
+export const ESTADOS_SIN_ACCIONES_ADMINISTRATIVAS: readonly string[] = ['emitido', 'anulada'];
+
+/** Permiso de saul3 de cada acción administrativa (el mismo que exige su ruta). */
+export const PERMISO_ACCION_ADMINISTRATIVA: Readonly<Record<AccionAdministrativaVisita, string>> = {
+  'cambiar-radicado': PERMISO_VISITA_EDITAR_RADICADO,
+  'anular-asignacion': PERMISO_VISITA_ANULAR_ASIGNACION,
+  'anular-visita': PERMISO_VISITA_ANULAR_VISITA,
+};
+
+const PERMISOS_ADMINISTRATIVOS = Object.values(PERMISO_ACCION_ADMINISTRATIVA);
+
+/**
+ * La acción aplica en el estado del proceso de la visita (misma regla de saul3).
+ * La usan la gestión (este recuadro) y la bandeja «Visitas Pendientes».
+ */
+export function accionAdministrativaAplica(
+  accion: AccionAdministrativaVisita,
+  codigoEstado: string | null | undefined,
+): boolean {
+  const codigo = normalizar(codigoEstado);
+  if (accion === 'anular-asignacion') {
+    return ESTADOS_ANULAR_ASIGNACION.includes(codigo);
+  }
+  return codigo !== '' && !ESTADOS_SIN_ACCIONES_ADMINISTRATIVAS.includes(codigo);
+}
+
+/** Con cualquiera de estos permisos se muestra la sección (aunque sea solo un botón administrativo). */
 const PERMISOS_VISITA = [
   PERMISO_VISITA_GESTIONAR,
   PERMISO_VISITA_REVISAR,
   PERMISO_VISITA_FIRMAR,
+  ...PERMISOS_ADMINISTRATIVOS,
 ] as const;
 
 export interface EstadoVisitaAccion {
@@ -106,19 +147,18 @@ export class AccionesVisita {
     return 'Acciones de la Visita';
   });
 
-  /** Estados en los que se permiten las acciones administrativas (radicado y anulaciones). */
-  readonly estadosAdministrativos: readonly string[] = [
-    'preaprobada',
-    'pendienteverificar',
-    'devuelto',
-    'pendientevisita',
-  ];
+  /** Cada botón administrativo: permiso propio + estado del proceso en que aplica. */
+  readonly puedeCambiarRadicado = computed(() =>
+    this.puedeAccionAdministrativa('cambiar-radicado'),
+  );
+  readonly puedeAnularAsignacion = computed(() =>
+    this.puedeAccionAdministrativa('anular-asignacion'),
+  );
+  readonly puedeAnularVisita = computed(() => this.puedeAccionAdministrativa('anular-visita'));
 
   /** Hay al menos una acción administrativa para mostrar (recuadro «Acciones de la visita»). */
-  readonly tieneAccionesAdministrativas = computed(() =>
-    ['visita_editar_radicado', 'visita_anular_asignacion', 'visita_anular_visita'].some((permiso) =>
-      this.puedeActuar(permiso, this.estadosAdministrativos),
-    ),
+  readonly tieneAccionesAdministrativas = computed(
+    () => this.puedeCambiarRadicado() || this.puedeAnularAsignacion() || this.puedeAnularVisita(),
   );
 
   cambiarRequiereNuevaVisita(evento: Event): void {
@@ -177,9 +217,21 @@ export class AccionesVisita {
     if (this.modoObservacion() || !this.permisos.tiene(permiso)) {
       return false;
     }
-    const codigo = (this.estado()?.codigo ?? '').trim().toLowerCase();
-    return codigosEstado.some((permitido) => codigo === permitido.trim().toLowerCase());
+    const codigo = normalizar(this.estado()?.codigo);
+    return codigosEstado.some((permitido) => codigo === normalizar(permitido));
   }
+
+  private puedeAccionAdministrativa(accion: AccionAdministrativaVisita): boolean {
+    return (
+      !this.modoObservacion() &&
+      this.permisos.tiene(PERMISO_ACCION_ADMINISTRATIVA[accion]) &&
+      accionAdministrativaAplica(accion, this.estado()?.codigo)
+    );
+  }
+}
+
+function normalizar(codigo: string | null | undefined): string {
+  return (codigo ?? '').trim().toLowerCase();
 }
 
 /** Fecha local del navegador en formato aaaa-mm-dd (toISOString usaría UTC y en Colombia cambia el día de noche). */

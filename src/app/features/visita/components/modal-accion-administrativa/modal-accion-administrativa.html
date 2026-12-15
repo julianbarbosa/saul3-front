@@ -1,0 +1,39 @@
+@if (acciones.configuracion(); as accion) {
+  <app-modal-mensaje
+    [visible]="true"
+    variante="contenido"
+    [titulo]="accion.titulo"
+    [mensaje]="accion.mensaje"
+    etiquetaBoton="Cancelar"
+    [etiquetaBotonSecundario]="acciones.ejecutando() ? 'Guardando…' : accion.boton"
+    [varianteBotonSecundario]="accion.variante"
+    (cerrar)="acciones.cancelar()"
+    (accionSecundaria)="confirmar.emit()"
+  >
+    @if (accion.pideRadicado) {
+      <app-input
+        id="nuevo-radicado-visita"
+        label="Nuevo número de radicado"
+        placeholder="Solo números, de 16 a 18 dígitos"
+        autocomplete="off"
+        [value]="acciones.radicado()"
+        [required]="true"
+        [validar]="acciones.validar()"
+        [invalidoExterno]="acciones.validar() && acciones.errorRadicado() !== ''"
+        [mensajeError]="acciones.errorRadicado()"
+        (valueChange)="acciones.radicado.set($event)"
+      />
+    }
+    <app-textarea
+      id="motivo-accion-visita"
+      label="Motivo"
+      placeholder="Explique por qué hace esta acción. Queda en el historial de la solicitud."
+      [value]="acciones.motivo()"
+      [required]="true"
+      [validar]="acciones.validar()"
+      [invalidoExterno]="acciones.validar() && acciones.errorMotivo() !== ''"
+      [mensajeError]="acciones.errorMotivo()"
+      (valueChange)="acciones.motivo.set($event)"
+    />
+  </app-modal-mensaje>
+}

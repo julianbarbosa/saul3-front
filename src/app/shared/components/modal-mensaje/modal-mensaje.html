@@ -21,6 +21,10 @@
               <p class="modal-subtitulo">{{ subtitulo }}</p>
             }
             <p class="modal-text-govco modal-texto-contenido">{{ mensaje }}</p>
+            <!-- Campos del contenedor (p. ej. un motivo); solo en la variante «contenido». -->
+            <div class="modal-campos-contenido">
+              <ng-content />
+            </div>
             <div class="modal-footer-govco modal-footer-contenido">
               <ng-container [ngTemplateOutlet]="acciones" />
             </div>
@@ -49,7 +53,11 @@
   <div class="modal-acciones" [class.modal-acciones--solo]="!conBotonSecundario">
     <app-button [label]="etiquetaBoton" [relleno]="true" (clicked)="solicitarCierre()" />
     @if (conBotonSecundario) {
-      <app-button [label]="etiquetaBotonSecundario" (clicked)="solicitarSecundaria()" />
+      <app-button
+        [label]="etiquetaBotonSecundario"
+        [variante]="varianteBotonSecundario"
+        (clicked)="solicitarSecundaria()"
+      />
     }
   </div>
 </ng-template>

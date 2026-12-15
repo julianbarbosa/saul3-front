@@ -29,16 +29,11 @@ import {
   VisitaFilaVista,
 } from '../utils/listado-visita.util';
 
-/** Roles de SAUL que habilitan cada acción (los mismos que valida el backend). */
-const ROL_ANULAR_VISITA = 'controlconstrucciones_anularvisita';
-const ROL_ANULAR_ASIGNACION = 'controlconstrucciones_anularasignacion';
+/**
+ * Rol de SAUL de «Pasar a control posterior». Cambiar radicado y las anulaciones no van en la
+ * bandeja: se hacen desde la gestión de la visita (recuadro «Acciones de la visita»).
+ */
 const ROL_PASAR_CONTROL_POSTERIOR = 'controlconstrucciones_pasarcontrolposterior';
-/** En SAUL, editar el radicado usa el mismo rol de anular visita. */
-const ROL_EDITAR_RADICADO = ROL_ANULAR_VISITA;
-
-function esVisitaEmitida(visita: VisitaFilaVista): boolean {
-  return visita.nombreEstado === 'Emitido' || (visita.codigoEstado ?? '').toLowerCase() === 'emitido';
-}
 
 /** En pendientes no se filtra por visitas ya emitidas. */
 function opcionesEstadoSinEmitido(opciones: OpcionFiltro[]): OpcionFiltro[] {
@@ -52,14 +47,6 @@ function puedeGestionarVisita(visita: VisitaFilaVista): boolean {
   return !!visita.ruta;
 }
 
-function puedeEditarRadicadoVisita(visita: VisitaFilaVista, roles: ReadonlySet<string>): boolean {
-  return !esVisitaEmitida(visita) && roles.has(ROL_EDITAR_RADICADO);
-}
-
-function puedeAnularAsignacionVisita(roles: ReadonlySet<string>): boolean {
-  return roles.has(ROL_ANULAR_ASIGNACION);
-}
-
 function puedePasarControlPosteriorVisita(visita: VisitaFilaVista, roles: ReadonlySet<string>): boolean {
   const pendiente =
     visita.nombreEstado === 'Pendiente por visita' ||
@@ -69,10 +56,6 @@ function puedePasarControlPosteriorVisita(visita: VisitaFilaVista, roles: Readon
     visita.nombreTipoSolicitud === 'Control Preventivo' &&
     roles.has(ROL_PASAR_CONTROL_POSTERIOR)
   );
-}
-
-function puedeAnularVisitaFila(visita: VisitaFilaVista, roles: ReadonlySet<string>): boolean {
-  return !esVisitaEmitida(visita) && roles.has(ROL_ANULAR_VISITA);
 }
 
 /** Visitas Pendientes: Visitas que el usuario tiene por gestionar (SAUL: listarVisita). */
@@ -133,34 +116,10 @@ export class Tarea implements OnInit {
       deshabilitado: () => this.procesando(),
     },
     {
-      id: 'editar-radicado',
-      icono: 'pencil',
-      etiqueta: 'Editar número de radicado',
-      variante: 'primario',
-      visible: (fila) => puedeEditarRadicadoVisita(fila, this.roles),
-      deshabilitado: () => this.procesando(),
-    },
-    {
-      id: 'anular-asignacion',
-      icono: 'person-x',
-      etiqueta: 'Anular asignación',
-      variante: 'peligro',
-      visible: () => puedeAnularAsignacionVisita(this.roles),
-      deshabilitado: () => this.procesando(),
-    },
-    {
       id: 'control-posterior',
       icono: 'arrow-right-circle',
       etiqueta: 'Pasar a control posterior',
       visible: (fila) => puedePasarControlPosteriorVisita(fila, this.roles),
-      deshabilitado: () => this.procesando(),
-    },
-    {
-      id: 'anular-visita',
-      icono: 'x-lg',
-      etiqueta: 'Anular visita',
-      variante: 'peligro',
-      visible: (fila) => puedeAnularVisitaFila(fila, this.roles),
       deshabilitado: () => this.procesando(),
     },
   ];
@@ -237,14 +196,6 @@ export class Tarea implements OnInit {
       case 'observaciones':
         this.abrirEnSaul(`/visita/observar/${fila.idvisita}`);
         break;
-      case 'editar-radicado':
-        this.editarRadicado(fila);
-        break;
-      case 'anular-asignacion':
-        if (confirm('¿Está seguro que desea anular la asignación de esta visita?')) {
-          this.ejecutar(this.visitaService.anularAsignacion(fila.idvisita), 'Asignación anulada.');
-        }
-        break;
       case 'control-posterior':
         if (
           confirm(
@@ -258,11 +209,6 @@ export class Tarea implements OnInit {
           );
         }
         break;
-      case 'anular-visita':
-        if (confirm('¿Está seguro que desea anular esta visita?')) {
-          this.ejecutar(this.visitaService.anularVisita(fila.idvisita), 'Visita anulada.');
-        }
-        break;
     }
   }
 
@@ -272,19 +218,6 @@ export class Tarea implements OnInit {
     }
     sessionStorage.setItem(ID_VISITA_GESTION_SESION, String(fila.idvisita));
     void this.router.navigate(['/visita/gestionar'], { state: { idVisita: fila.idvisita } });
-  }
-
-  private editarRadicado(fila: VisitaFilaVista): void {
-    const ingresado = prompt('Nuevo radicado', fila.radicado ?? '');
-    if (ingresado == null) {
-      return;
-    }
-    const radicado = ingresado.trim();
-    if (!radicado) {
-      this.aviso.set({ tipo: 'danger', texto: 'Debe ingresar el número de radicado.' });
-      return;
-    }
-    this.ejecutar(this.visitaService.editarRadicado(fila.idvisita, radicado), 'Radicado actualizado.');
   }
 
   private ejecutar(peticion: Observable<VisitaAccionRespuesta>, textoExito: string): void {

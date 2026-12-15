@@ -97,11 +97,7 @@ describe('Tarea con roles de acciones', () => {
           provide: AuthService,
           useValue: {
             obtenerUsuario: () => ({
-              roles: [
-                'controlconstrucciones_anularvisita',
-                'controlconstrucciones_anularasignacion',
-                'controlconstrucciones_pasarcontrolposterior',
-              ],
+              roles: ['controlconstrucciones_pasarcontrolposterior'],
             }),
           },
         },
@@ -116,6 +112,7 @@ describe('Tarea con roles de acciones', () => {
                     idvisita: 10,
                     idsolicitud: 20,
                     nombreEstado: 'Pendiente por visita',
+                    codigoEstado: 'pendientevisita',
                     nombreTipoSolicitud: 'Control Preventivo',
                     ruta: '/visita/registrar/',
                   },
@@ -131,7 +128,7 @@ describe('Tarea con roles de acciones', () => {
     await fixture.whenStable();
   });
 
-  it('muestra en la columna Acciones los botones que habilita el rol', async () => {
+  it('no muestra radicado ni anulaciones aunque el usuario tenga los roles', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -144,10 +141,7 @@ describe('Tarea con roles de acciones', () => {
       'Gestionar visita',
       'Ver historial',
       'Observaciones',
-      'Editar número de radicado',
-      'Anular asignación',
       'Pasar a control posterior',
-      'Anular visita',
     ]);
   });
 });

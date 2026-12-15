@@ -195,6 +195,14 @@
   text-align: left;
 }
 
+.app-modal-mensaje .modal-campos-contenido {
+  text-align: left;
+}
+
+.app-modal-mensaje .modal-campos-contenido:empty {
+  display: none;
+}
+
 @media (max-width: 480px) {
   .app-modal-mensaje .modal-content-govco {
     padding: 2rem 1.25rem 1.5rem !important;
