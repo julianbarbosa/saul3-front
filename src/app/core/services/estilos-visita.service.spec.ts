@@ -7,6 +7,7 @@ import {
   EstilosVisitaService,
   TITULOS_SSJ,
   TONOS_ESTADO,
+  estadoVisitaCorto,
   tonoEstadoVisita,
 } from './estilos-visita.service';
 
@@ -108,6 +109,21 @@ describe('EstilosVisitaService', () => {
     expect(tonoEstadoVisita(estado)).toBe(tono);
   });
 
+  it.each([
+    ['Pendiente por visita', 'Por visitar'],
+    ['pendientevisita', 'Por visitar'],
+    ['pendienteprogramar', 'Por programar'],
+    ['Pendiente por asignar', 'Por asignar'],
+    ['pendienteverificar', 'Por verificar'],
+    ['preaprobada', 'Preaprobada'],
+    ['Emitido', 'Emitido'],
+    ['ANULADO', 'Anulado'],
+    ['otro estado', 'Otro estado'],
+    [null, ''],
+  ])('el estado «%s» se muestra resumido como «%s»', (estado, corto) => {
+    expect(estadoVisitaCorto(estado)).toBe(corto);
+  });
+
   it('todas las etiquetas de estado cumplen contraste AA (4.5:1)', () => {
     for (const { fondo, texto } of Object.values(TONOS_ESTADO)) {
       expect(contraste(texto, fondo)).toBeGreaterThanOrEqual(4.5);
@@ -116,6 +132,9 @@ describe('EstilosVisitaService', () => {
 
   it('claseEstado y claseBoton arman las clases de la guía', () => {
     expect(servicio.claseEstado('Vencida')).toBe('ssj-estado ssj-estado--peligro');
+    expect(servicio.varianteEtiquetaEstado('Vencida')).toBe('error');
+    expect(servicio.varianteEtiquetaEstado('Visitada')).toBe('completado');
+    expect(servicio.varianteEtiquetaEstado('Pendiente por visita')).toBe('pendiente');
     expect(servicio.claseBoton()).toBe('ssj-boton');
     expect(servicio.claseBoton({ variante: 'peligro', relleno: true, pequeno: true })).toBe(
       'ssj-boton ssj-boton--peligro ssj-boton--relleno ssj-boton--pequeno',
@@ -129,7 +148,7 @@ describe('EstilosVisitaService', () => {
     servicio.sincronizar('/visita/gestionar/7279?x=1');
     expect(document.body.classList.contains(CLASE_VISITAS)).toBe(true);
 
-    servicio.sincronizar('/gestion-acceso-justicia/comparendo/descargar');
+    servicio.sincronizar('/gestion-acceso-justicia/comparendo/sincronizar');
     expect(document.body.classList.contains(CLASE_VISITAS)).toBe(false);
 
     // Una ruta que solo empieza igual no cuenta.

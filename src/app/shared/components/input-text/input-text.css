@@ -1,0 +1,128 @@
+/*
+ * Input text — estados visuales (Default · Focus · Disabled · Error · Success).
+ * Tokens alineados con la guía (borde plano en focus, sin glow).
+ */
+
+:host {
+  --input-borde: #d8dde3;
+  --input-texto: #4b4b4b;
+  --input-placeholder: #9aa3af;
+  --input-foco: #0943b5;
+  --input-deshabilitado-fondo: #ededed;
+  --input-deshabilitado-texto: #9b9b9b;
+  --input-error: #c7374f;
+  --input-exito: #069169;
+}
+
+:host .campo__label {
+  margin-bottom: 0.35rem;
+  font-weight: 400;
+}
+
+:host .campo__requerido {
+  color: var(--input-texto);
+}
+
+/* Default */
+:host .campo__control {
+  min-height: 2.75rem;
+  border: 1px solid var(--input-borde);
+  border-radius: 0.5rem;
+  background-color: #fff;
+  color: var(--input-texto);
+  font-size: 1rem;
+  box-shadow: none;
+}
+
+:host .campo__control::placeholder {
+  color: var(--input-placeholder);
+}
+
+/* Focus */
+:host .campo__control:focus,
+:host .campo__control:focus-visible {
+  border-color: var(--input-foco);
+  box-shadow: none;
+  outline: none;
+}
+
+/* Disabled */
+:host .campo--deshabilitado .campo__label {
+  color: var(--input-deshabilitado-texto);
+}
+
+:host .campo--deshabilitado .campo__control,
+:host .campo__control:disabled,
+:host .campo__control[readonly] {
+  border-color: #e8e8e8;
+  background-color: var(--input-deshabilitado-fondo);
+  color: var(--input-deshabilitado-texto);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+:host .campo--deshabilitado .campo__control::placeholder {
+  color: var(--input-deshabilitado-texto);
+}
+
+/* Error */
+:host .campo--error .campo__control {
+  border-color: var(--input-error);
+  background-color: #fff;
+}
+
+:host .campo--error .campo__control:focus,
+:host .campo--error .campo__control:focus-visible {
+  border-color: var(--input-error);
+  box-shadow: none;
+}
+
+:host .campo__mensaje-error {
+  margin-top: 0.35rem;
+  color: var(--input-error);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+/* Success */
+:host .campo--exito .campo__control {
+  border-color: var(--input-exito);
+  background-color: #fff;
+}
+
+:host .campo--exito .campo__control:focus,
+:host .campo--exito .campo__control:focus-visible {
+  border-color: var(--input-exito);
+  box-shadow: none;
+}
+
+:host .campo__password {
+  position: relative;
+}
+
+:host .campo__password .campo__control {
+  padding-right: 2.75rem;
+}
+
+:host .campo__password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  transform: translateY(-50%);
+}
+
+:host .campo__password-toggle:hover:not(:disabled) {
+  color: var(--input-foco);
+}
+
+:host .campo__password-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

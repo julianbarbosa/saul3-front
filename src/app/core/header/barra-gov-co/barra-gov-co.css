@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600&family=Work+Sans:wght@400;500;600&display=swap');
+/* Montserrat y Work Sans: @font-face autoalojados en src/styles.css */
 
 :host {
   display: block;

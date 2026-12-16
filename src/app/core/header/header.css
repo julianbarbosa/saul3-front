@@ -1,8 +1,17 @@
+:host {
+  display: block;
+  position: sticky;
+  top: var(--ssj-banner-alto, 0px);
+  z-index: 1030;
+  background: #fff;
+}
+
 .header-sombreado {
   background: #fff;
-  box-shadow: 0 4px 10px 0 rgba(0, 0, 0, 0.08);
+  box-shadow: none;
   position: relative;
-  z-index: 10;
+  z-index: 1;
+  border-bottom: 1px solid #e0e0e0;
 }
 
 .logo-header {
@@ -12,4 +21,30 @@
 .logo-header app-bloque-logo {
   display: block;
   max-width: 100%;
+}
+
+.header-usuario {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 16rem;
+  color: var(--ssj-gris-texto, #4b4b4b);
+  font-family: 'Nunito Sans', sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.header-usuario .bi {
+  flex: 0 0 auto;
+  color: var(--ssj-azul, #0943b5);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.header-usuario__nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

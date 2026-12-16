@@ -1,20 +1,46 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
-import { Descargar } from './descargar/descargar';
+import { Sincronizar } from './sincronizar/sincronizar';
+import { ListaProgramacionPedagogia } from '../pedagogia/lista-programacion-pedagogia/lista-programacion-pedagogia';
+import { RegistrarAsistenciaPedagogia } from '../pedagogia/registrar-asistencia-pedagogia/registrar-asistencia-pedagogia';
+import { Consulta } from '../comparendo-expediente/consulta/consulta';
+import { BandejaObjeciones } from './objeciones/bandeja-objeciones';
+import { permissionGuard } from '../../core/guards/permission.guard';
 
 const routes: Routes = [
   {
-    path: 'gestion-ciudadano',
-    loadChildren: () =>
-      import('./gestion-ciudadano/codigo-policia.module').then((m) => m.CodigoPoliciaModule),
+    path: 'expedientes/bandeja',
+    component: Consulta,
+    canActivate: [permissionGuard],
+    data: { permission: 'comparendoexpediente_reporte_expedientes_generados' },
+    title: 'Expedientes electrónicos generados',
   },
   {
-    path: 'descargar',
-    component: Descargar,
+    path: 'objeciones/bandeja',
+    component: BandejaObjeciones,
+    canActivate: [permissionGuard],
+    data: { permission: 'objecion_listar' },
+    title: 'Bandeja de Objeciones',
+  },
+  {
+    path: 'sincronizar',
+    component: Sincronizar,
+  },
+  {
+    path: 'pedagogia/asistencia',
+    component: RegistrarAsistenciaPedagogia,
+  },
+  {
+    path: 'pedagogia/:id/asistencia',
+    component: RegistrarAsistenciaPedagogia,
+  },
+  {
+    path: 'pedagogia',
+    component: ListaProgramacionPedagogia,
   },
   {
     path: '',
-    redirectTo: 'descargar',
+    redirectTo: 'sincronizar',
     pathMatch: 'full',
   },
 ];

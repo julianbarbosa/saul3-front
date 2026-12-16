@@ -1,171 +1,239 @@
-import { Component, EventEmitter, inject, Input, OnChanges, Output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 
-import { environment } from '../../../../../environments/environment';
 import {
-  VisitaAccionRespuesta,
-  VisitaListadoFila,
+  AccionAdministrativaVisita,
+  DatosFirmaVisita,
+  EstadoFinalVisita,
 } from '../../../../core/interfaces/visita.interface';
-import { AuthService } from '../../../../core/services/auth.service';
-import { VisitaService } from '../../../../core/services/visita.service';
-import { ID_VISITA_GESTION_SESION } from '../../gestion/gestion';
+import { PermisosService } from '../../../../core/services/permisos.service';
+import { Button } from '../../../../shared/components/button/button';
+import { Calendario } from '../../../../shared/components/calendario/calendario';
+import { Select, SelectOption } from '../../../../shared/components/select/select';
+import { MENSAJE_CAMPO_REQUERIDO } from '../../../../shared/components/validacion-campo';
+import { calendarioAIso } from '../../../../shared/utils/fecha-calendario';
 
-/** Roles de SAUL que habilitan cada acción (los mismos que valida el backend). */
-const ROL_ANULAR_VISITA = 'controlconstrucciones_anularvisita';
-const ROL_ANULAR_ASIGNACION = 'controlconstrucciones_anularasignacion';
-const ROL_PASAR_CONTROL_POSTERIOR = 'controlconstrucciones_pasarcontrolposterior';
-/** En SAUL, editar el radicado usa el mismo rol de anular visita. */
-const ROL_EDITAR_RADICADO = ROL_ANULAR_VISITA;
+export const PERMISO_VISITA_GESTIONAR = 'visita_gestionar';
+export const PERMISO_VISITA_REVISAR = 'visita_revisar';
+export const PERMISO_VISITA_FIRMAR = 'visita_firmar';
+export const PERMISO_VISITA_EDITAR_RADICADO = 'visita_editar_radicado';
+export const PERMISO_VISITA_ANULAR_ASIGNACION = 'visita_anular_asignacion';
+export const PERMISO_VISITA_ANULAR_VISITA = 'visita_anular_visita';
 
 /**
- * Modal «Acciones» de una visita. Lo usan las tres pantallas de listado.
- * Hace las llamadas al backend y avisa con `actualizado` para que la pantalla recargue.
+ * Estados del proceso en que aplica cada acción administrativa (mismas reglas de saul2):
+ * - Anular asignación: solo mientras la visita espera al visitador.
+ * - Cambiar radicado y Anular visita: en cualquier estado, menos si ya está emitida o anulada.
  */
+export const ESTADOS_ANULAR_ASIGNACION: readonly string[] = [
+  'pendientevisita',
+  'pendienteprogramar',
+];
+export const ESTADOS_SIN_ACCIONES_ADMINISTRATIVAS: readonly string[] = ['emitido', 'anulada'];
+
+/** Permiso de saul3 de cada acción administrativa (el mismo que exige su ruta). */
+export const PERMISO_ACCION_ADMINISTRATIVA: Readonly<Record<AccionAdministrativaVisita, string>> = {
+  'cambiar-radicado': PERMISO_VISITA_EDITAR_RADICADO,
+  'anular-asignacion': PERMISO_VISITA_ANULAR_ASIGNACION,
+  'anular-visita': PERMISO_VISITA_ANULAR_VISITA,
+};
+
+const PERMISOS_ADMINISTRATIVOS = Object.values(PERMISO_ACCION_ADMINISTRATIVA);
+
+/**
+ * La acción aplica en el estado del proceso de la visita (misma regla de saul3).
+ * La usan la gestión (este recuadro) y la bandeja «Visitas Pendientes».
+ */
+export function accionAdministrativaAplica(
+  accion: AccionAdministrativaVisita,
+  codigoEstado: string | null | undefined,
+): boolean {
+  const codigo = normalizar(codigoEstado);
+  if (accion === 'anular-asignacion') {
+    return ESTADOS_ANULAR_ASIGNACION.includes(codigo);
+  }
+  return codigo !== '' && !ESTADOS_SIN_ACCIONES_ADMINISTRATIVAS.includes(codigo);
+}
+
+/** Con cualquiera de estos permisos se muestra la sección (aunque sea solo un botón administrativo). */
+const PERMISOS_VISITA = [
+  PERMISO_VISITA_GESTIONAR,
+  PERMISO_VISITA_REVISAR,
+  PERMISO_VISITA_FIRMAR,
+  ...PERMISOS_ADMINISTRATIVOS,
+] as const;
+
+export interface EstadoVisitaAccion {
+  codigo?: string | null;
+  nombre?: string | null;
+}
+
 @Component({
   selector: 'app-acciones-visita',
-  imports: [FormsModule],
+  imports: [Button, Calendario, Select],
   templateUrl: './acciones-visita.html',
   styleUrl: './acciones-visita.css',
 })
-export class AccionesVisita implements OnChanges {
-  private readonly visitaService = inject(VisitaService);
-  private readonly authService = inject(AuthService);
-  private readonly router = inject(Router);
+export class AccionesVisita {
+  private readonly permisos = inject(PermisosService);
 
-  /** Visita seleccionada. `null` = modal cerrado. */
-  @Input() visita: VisitaListadoFila | null = null;
-  @Output() cerrar = new EventEmitter<void>();
-  @Output() actualizado = new EventEmitter<void>();
+  readonly estado = input<EstadoVisitaAccion | null>(null);
+  /** Usuario asignado como visitador de la visita (`idVisitador` del GET /visita/{id}). */
+  readonly idVisitador = input<number | null>(null);
+  readonly generandoInforme = input(false);
+  readonly guardando = input(false);
+  readonly modoObservacion = input(false);
+  /** Opciones de «Estado final de visita» (solo se usan al firmar). */
+  readonly estadosFinales = input<EstadoFinalVisita[]>([]);
 
-  readonly procesando = signal(false);
-  readonly mensaje = signal<{ tipo: 'success' | 'danger'; texto: string } | null>(null);
-  readonly editandoRadicado = signal(false);
-  nuevoRadicado = '';
+  readonly generarPdf = output<void>();
+  readonly enviarRevision = output<void>();
+  readonly devolver = output<void>();
+  readonly pasarFirma = output<void>();
+  /** Emite el estado final (obligatorio, como en SAUL) y la fecha de la nueva visita si se pidió. */
+  readonly firmar = output<DatosFirmaVisita>();
+  readonly cambiarRadicado = output<void>();
+  readonly anularAsignacion = output<void>();
+  readonly anularVisita = output<void>();
 
-  private readonly roles = new Set(this.authService.obtenerUsuario()?.roles ?? []);
+  readonly opcionesEstadoFinal = computed<SelectOption[]>(() =>
+    this.estadosFinales().map((opcion) => ({ value: String(opcion.id), label: opcion.nombre })),
+  );
+  /** Estado final elegido; se limpia si cambia el estado de la visita. */
+  readonly idEstadoFinal = linkedSignal<EstadoVisitaAccion | null, string>({
+    source: this.estado,
+    computation: () => '',
+  });
+  /** Se activa al pulsar «Firmar» sin estado final, para marcar el campo en rojo. */
+  readonly validarEstadoFinal = linkedSignal<EstadoVisitaAccion | null, boolean>({
+    source: this.estado,
+    computation: () => false,
+  });
+  /** Casilla «¿Requiere una nueva visita?» (SAUL: nuevaVisita.requiereVisita). */
+  readonly requiereNuevaVisita = linkedSignal<EstadoVisitaAccion | null, boolean>({
+    source: this.estado,
+    computation: () => false,
+  });
+  /** Fecha de la nueva visita tal como la muestra app-calendario (dd/mm/aaaa). */
+  readonly fechaNuevaVisita = linkedSignal<EstadoVisitaAccion | null, string>({
+    source: this.estado,
+    computation: () => '',
+  });
+  /** Error de la fecha al pulsar «Firmar»; '' = sin error. */
+  readonly errorFechaNuevaVisita = linkedSignal<EstadoVisitaAccion | null, string>({
+    source: this.estado,
+    computation: () => '',
+  });
+  /** La nueva visita no se puede programar antes de hoy (saul3 lo valida también). */
+  readonly fechaMinimaNuevaVisita = fechaIsoLocal(new Date());
+  readonly mensajeCampoRequerido = MENSAJE_CAMPO_REQUERIDO;
 
-  ngOnChanges(): void {
-    this.mensaje.set(null);
-    this.editandoRadicado.set(false);
-    this.nuevoRadicado = this.visita?.radicado ?? '';
+  readonly tieneAlgunPermiso = computed(() => this.permisos.tieneAlguno(PERMISOS_VISITA));
+
+  readonly tituloSeccion = computed(() => {
+    if (
+      this.puedeActuar(PERMISO_VISITA_GESTIONAR, ['pendientevisita', 'devuelto']) &&
+      this.esUsuarioVisitador()
+    ) {
+      return 'Gestión de la Visita';
+    }
+    if (this.puedeActuar(PERMISO_VISITA_REVISAR, ['pendienteverificar'])) {
+      return 'Revisión de la Visita';
+    }
+    if (this.puedeActuar(PERMISO_VISITA_FIRMAR, ['preaprobada'])) {
+      return 'Firma de Visita';
+    }
+    return 'Acciones de la Visita';
+  });
+
+  /** Cada botón administrativo: permiso propio + estado del proceso en que aplica. */
+  readonly puedeCambiarRadicado = computed(() =>
+    this.puedeAccionAdministrativa('cambiar-radicado'),
+  );
+  readonly puedeAnularAsignacion = computed(() =>
+    this.puedeAccionAdministrativa('anular-asignacion'),
+  );
+  readonly puedeAnularVisita = computed(() => this.puedeAccionAdministrativa('anular-visita'));
+
+  /** Hay al menos una acción administrativa para mostrar (recuadro «Acciones de la visita»). */
+  readonly tieneAccionesAdministrativas = computed(
+    () => this.puedeCambiarRadicado() || this.puedeAnularAsignacion() || this.puedeAnularVisita(),
+  );
+
+  cambiarRequiereNuevaVisita(evento: Event): void {
+    const marcada = (evento.target as HTMLInputElement).checked;
+    this.requiereNuevaVisita.set(marcada);
+    if (!marcada) {
+      this.fechaNuevaVisita.set('');
+      this.errorFechaNuevaVisita.set('');
+    }
   }
 
-  get esEmitida(): boolean {
-    const v = this.visita;
-    return v?.nombreEstado === 'Emitido' || (v?.codigoEstado ?? '').toLowerCase() === 'emitido';
+  cambiarFechaNuevaVisita(texto: string): void {
+    this.fechaNuevaVisita.set(texto);
+    this.errorFechaNuevaVisita.set('');
   }
 
-  get puedeEditarRadicado(): boolean {
-    return !this.esEmitida && this.roles.has(ROL_EDITAR_RADICADO);
+  /**
+   * «Firmar» solo sale con estado final elegido y, si se marcó la casilla, con una fecha
+   * válida de hoy en adelante (SAUL: «La fecha de nueva visita es obligatoria»).
+   * Si falta algo, se marcan los campos y no se emite.
+   */
+  alFirmar(): void {
+    const id = Number(this.idEstadoFinal());
+    const estadoFinalValido = Number.isInteger(id) && id > 0;
+    this.validarEstadoFinal.set(!estadoFinalValido);
+
+    let fechaNuevaVisita: string | null = null;
+    if (this.requiereNuevaVisita()) {
+      const iso = calendarioAIso(this.fechaNuevaVisita());
+      if (!iso) {
+        this.errorFechaNuevaVisita.set(
+          iso === '' ? 'La fecha de la nueva visita es obligatoria.' : 'La fecha no es válida.',
+        );
+      } else if (iso < this.fechaMinimaNuevaVisita) {
+        this.errorFechaNuevaVisita.set('La fecha no puede ser anterior a hoy.');
+      } else {
+        fechaNuevaVisita = iso;
+      }
+    }
+
+    if (!estadoFinalValido || this.errorFechaNuevaVisita() !== '') {
+      return;
+    }
+    this.firmar.emit({ idEstadoFinal: id, fechaNuevaVisita });
   }
 
-  get puedeAnularAsignacion(): boolean {
-    return this.roles.has(ROL_ANULAR_ASIGNACION);
+  /** El visitador asignado a la visita coincide con el usuario autenticado. */
+  esUsuarioVisitador(): boolean {
+    const usuarioId = this.permisos.userId();
+    const visitadorId = this.idVisitador();
+    return usuarioId != null && visitadorId != null && usuarioId === visitadorId;
   }
 
-  get puedePasarControlPosterior(): boolean {
-    const v = this.visita;
-    const pendiente =
-      v?.nombreEstado === 'Pendiente por visita' ||
-      (v?.codigoEstado ?? '').toLowerCase() === 'pendientevisita';
+  /** Permiso y código de estado: el código se compara sin importar mayúsculas ni espacios. */
+  puedeActuar(permiso: string, codigosEstado: readonly string[]): boolean {
+    if (this.modoObservacion() || !this.permisos.tiene(permiso)) {
+      return false;
+    }
+    const codigo = normalizar(this.estado()?.codigo);
+    return codigosEstado.some((permitido) => codigo === normalizar(permitido));
+  }
+
+  private puedeAccionAdministrativa(accion: AccionAdministrativaVisita): boolean {
     return (
-      pendiente &&
-      v?.nombreTipoSolicitud === 'Control Preventivo' &&
-      this.roles.has(ROL_PASAR_CONTROL_POSTERIOR)
+      !this.modoObservacion() &&
+      this.permisos.tiene(PERMISO_ACCION_ADMINISTRATIVA[accion]) &&
+      accionAdministrativaAplica(accion, this.estado()?.codigo)
     );
   }
+}
 
-  get puedeAnularVisita(): boolean {
-    return !this.esEmitida && this.roles.has(ROL_ANULAR_VISITA);
-  }
+function normalizar(codigo: string | null | undefined): string {
+  return (codigo ?? '').trim().toLowerCase();
+}
 
-  /** Abre la gestión de la visita en ssjfront (`/visita/gestionar`, sin id en la URL). */
-  gestionar(): void {
-    const v = this.visita;
-    if (!v?.idvisita) {
-      return;
-    }
-    sessionStorage.setItem(ID_VISITA_GESTION_SESION, String(v.idvisita));
-    void this.router.navigate(['/visita/gestionar'], { state: { idVisita: v.idvisita } });
-    this.cerrar.emit();
-  }
-
-  verHistorial(): void {
-    if (this.visita) {
-      this.abrirEnSaul(`/solicitud/verhistorial/${this.visita.idsolicitud}`);
-    }
-  }
-
-  observar(): void {
-    if (this.visita) {
-      this.abrirEnSaul(`/visita/observar/${this.visita.idvisita}`);
-    }
-  }
-
-  guardarRadicado(): void {
-    const radicado = this.nuevoRadicado.trim();
-    if (!this.visita || !radicado) {
-      this.mensaje.set({ tipo: 'danger', texto: 'Debe ingresar el número de radicado.' });
-      return;
-    }
-    this.ejecutar(
-      this.visitaService.editarRadicado(this.visita.idvisita, radicado),
-      'Radicado actualizado.',
-    );
-  }
-
-  anularAsignacion(): void {
-    if (this.visita && confirm('¿Está seguro que desea anular la asignación de esta visita?')) {
-      this.ejecutar(
-        this.visitaService.anularAsignacion(this.visita.idvisita),
-        'Asignación anulada.',
-      );
-    }
-  }
-
-  pasarControlPosterior(): void {
-    const aviso =
-      '¿Está seguro que desea pasar esta visita a control posterior? ' +
-      'Este cambio es irreversible y perderá toda la información de la visita de control preventivo.';
-    if (this.visita && confirm(aviso)) {
-      this.ejecutar(
-        this.visitaService.pasarControlPosterior(this.visita.idvisita),
-        'La visita se cambió a control posterior.',
-      );
-    }
-  }
-
-  anularVisita(): void {
-    if (this.visita && confirm('¿Está seguro que desea anular esta visita?')) {
-      this.ejecutar(this.visitaService.anularVisita(this.visita.idvisita), 'Visita anulada.');
-    }
-  }
-
-  private ejecutar(peticion: Observable<VisitaAccionRespuesta>, textoExito: string): void {
-    this.procesando.set(true);
-    this.mensaje.set(null);
-    peticion.subscribe({
-      next: (r) => {
-        this.procesando.set(false);
-        if (r?.success) {
-          this.mensaje.set({ tipo: 'success', texto: r.message || r.msg || textoExito });
-          this.editandoRadicado.set(false);
-          this.actualizado.emit();
-        } else {
-          this.mensaje.set({ tipo: 'danger', texto: r?.message || r?.msg || 'Error desconocido.' });
-        }
-      },
-      error: (e) => {
-        this.procesando.set(false);
-        const texto = e?.error?.msg || e?.error?.message || 'Ocurrió un error. Intente nuevamente.';
-        this.mensaje.set({ tipo: 'danger', texto });
-      },
-    });
-  }
-
-  private abrirEnSaul(rutaHash: string): void {
-    // window.open(`${environment.SAUL1_URL}#!${rutaHash}`, '_blank', 'noopener');
-  }
+/** Fecha local del navegador en formato aaaa-mm-dd (toISOString usaría UTC y en Colombia cambia el día de noche). */
+function fechaIsoLocal(fecha: Date): string {
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`;
 }

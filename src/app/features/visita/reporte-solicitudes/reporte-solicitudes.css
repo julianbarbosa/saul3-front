@@ -1,0 +1,29 @@
+.reporte {
+  max-width: 40rem;
+}
+
+.reporte__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reporte__leyenda {
+  grid-column: 1 / -1;
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.reporte__acciones {
+  margin-top: 0.5rem;
+}
+
+.reporte__nota {
+  margin-top: 1rem;
+  color: var(--ssj-gris-texto, #4b4b4b);
+  font-size: 0.875rem;
+}

@@ -25,8 +25,8 @@ const PALABRAS_ENLACE = new Set([
 /** Siglas que se escriben siempre como aparecen aquí. */
 export const SIGLAS_TITULO: readonly string[] = ['SAUL', 'DANE', 'NIT', 'ID', 'POT', 'VIP', 'UAR'];
 
-/** Unidades de medida: siempre en minúscula ("(MTS)" → "(mts)"). */
-const UNIDADES = new Set(['m', 'mt', 'mts', 'm2', 'mt2', 'mts2', 'm3', 'cm', 'km', 'ha']);
+/** Unidades de medida: siempre en minúscula ("(MTS)" → "(mts)", "(mL)" → "(ml)", metros lineales). */
+const UNIDADES = new Set(['m', 'mt', 'mts', 'm2', 'mt2', 'mts2', 'm3', 'ml', 'cm', 'km', 'ha']);
 
 /** "No." de número: se escribe siempre "No.". */
 const ABREVIATURA_NUMERO = 'no';

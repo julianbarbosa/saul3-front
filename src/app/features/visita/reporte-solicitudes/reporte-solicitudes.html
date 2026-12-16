@@ -1,0 +1,63 @@
+<div class="container-fluid py-3">
+  <app-page-header [titulo]="titulo" [descripcion]="descripcion" />
+
+  <form
+    class="reporte"
+    [formGroup]="formulario"
+    (ngSubmit)="descargar()"
+    novalidate
+    [attr.aria-busy]="descargando()"
+  >
+    <fieldset class="reporte__campos" [disabled]="descargando()">
+      <legend class="reporte__leyenda">Parámetros de consulta</legend>
+
+      <app-calendario
+        id="reporte-fecha-inicial"
+        label="Fecha inicial"
+        [value]="textoFecha().fechaInicial"
+        [required]="true"
+        [validar]="validar()"
+        [disabled]="descargando()"
+        (valueChange)="actualizarFecha('fechaInicial', $event)"
+      />
+
+      <app-calendario
+        id="reporte-fecha-final"
+        label="Fecha final"
+        [value]="textoFecha().fechaFinal"
+        [min]="formulario.controls.fechaInicial.value || null"
+        [required]="true"
+        [validar]="validar()"
+        [disabled]="descargando()"
+        [invalidoExterno]="validar() && rangoInvalido"
+        [mensajeError]="
+          rangoInvalido ? 'Debe ser igual o posterior a la fecha inicial.' : 'Campo requerido*'
+        "
+        (valueChange)="actualizarFecha('fechaFinal', $event)"
+      />
+    </fieldset>
+
+    <div class="reporte__acciones">
+      <app-button
+        type="submit"
+        [relleno]="true"
+        [disabled]="descargando()"
+        [label]="descargando() ? 'Generando reporte…' : 'Descargar JSON'"
+      />
+    </div>
+  </form>
+
+  @if (mensaje(); as aviso) {
+    <app-alerta
+      class="mt-3"
+      [tipo]="aviso.tipo"
+      [mensaje]="aviso.texto"
+      (cerrar)="mensaje.set(null)"
+    />
+  }
+
+  <p class="reporte__nota">
+    El archivo contiene las solicitudes pendientes por asignar cuya fecha de solicitud está dentro
+    del periodo seleccionado (ambas fechas incluidas).
+  </p>
+</div>

@@ -1,131 +1,143 @@
-@if (visita; as v) {
-  <div
-    class="modal d-block"
-    tabindex="-1"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="titulo-acciones-visita"
-  >
-    <div
-      class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down"
-    >
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="titulo-acciones-visita">
-            Acciones visita No. {{ v.idvisita }}
-          </h5>
-          <button
-            type="button"
-            class="btn-close"
-            aria-label="Cerrar"
-            (click)="cerrar.emit()"
-          ></button>
-        </div>
-        <div class="modal-body">
-          @if (v.direccion) {
-            <p class="mb-1"><strong>Dirección:</strong> {{ v.direccion }}</p>
-          }
-          @if (v.nombreEstado) {
-            <p class="mb-3"><strong>Estado:</strong> {{ v.nombreEstado }}</p>
+@if (tieneAlgunPermiso()) {
+  <section class="acciones-visita" [attr.aria-label]="tituloSeccion()">
+  
+    @if (tieneAccionesAdministrativas()) {
+      <div class="acciones-visita__tarjeta" role="group" aria-labelledby="acciones-visita-titulo">
+        <h2 id="acciones-visita-titulo" class="acciones-visita__titulo">Acciones de la visita</h2>
+        <div class="acciones-visita__botones">
+          @if (puedeCambiarRadicado()) {
+            <app-button
+              label="Cambiar radicado"
+              icono="pencil-square"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="cambiarRadicado.emit()"
+            />
           }
 
-          @if (mensaje(); as m) {
-            <div
-              class="alert py-2"
-              [class.alert-success]="m.tipo === 'success'"
-              [class.alert-danger]="m.tipo === 'danger'"
-            >
-              {{ m.texto }}
-            </div>
+          @if (puedeAnularAsignacion()) {
+            <app-button
+              label="Anular asignación"
+              icono="person-x"
+              variante="advertencia"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="anularAsignacion.emit()"
+            />
           }
 
-          <div class="list-group">
-            @if (v.ruta) {
-              <button
-                type="button"
-                class="list-group-item list-group-item-action"
-                (click)="gestionar()"
-              >
-                Gestionar visita
-              </button>
-            }
-            <button
-              type="button"
-              class="list-group-item list-group-item-action"
-              (click)="verHistorial()"
-            >
-              Ver historial <small class="text-muted">(abre SAUL)</small>
-            </button>
-            <button
-              type="button"
-              class="list-group-item list-group-item-action"
-              (click)="observar()"
-            >
-              Observaciones <small class="text-muted">(abre SAUL)</small>
-            </button>
-
-            @if (puedeEditarRadicado) {
-              <button
-                type="button"
-                class="list-group-item list-group-item-action"
-                (click)="editandoRadicado.set(!editandoRadicado())"
-              >
-                Editar número de radicado
-              </button>
-              @if (editandoRadicado()) {
-                <div class="list-group-item">
-                  <label class="form-label" for="nuevo-radicado">Nuevo radicado</label>
-                  <div class="d-flex gap-2">
-                    <input id="nuevo-radicado" class="form-control" [(ngModel)]="nuevoRadicado" />
-                    <button
-                      type="button"
-                      class="btn ssj-boton ssj-boton--relleno"
-                      [disabled]="procesando()"
-                      (click)="guardarRadicado()"
-                    >
-                      Guardar
-                    </button>
-                  </div>
-                </div>
-              }
-            }
-            @if (puedeAnularAsignacion) {
-              <button
-                type="button"
-                class="list-group-item list-group-item-action"
-                [disabled]="procesando()"
-                (click)="anularAsignacion()"
-              >
-                Anular asignación
-              </button>
-            }
-            @if (puedePasarControlPosterior) {
-              <button
-                type="button"
-                class="list-group-item list-group-item-action"
-                [disabled]="procesando()"
-                (click)="pasarControlPosterior()"
-              >
-                Pasar a control posterior
-              </button>
-            }
-            @if (puedeAnularVisita) {
-              <button
-                type="button"
-                class="list-group-item list-group-item-action text-danger"
-                [disabled]="procesando()"
-                (click)="anularVisita()"
-              >
-                Anular visita
-              </button>
-            }
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn ssj-boton" (click)="cerrar.emit()">Cerrar</button>
+          @if (puedeAnularVisita()) {
+            <app-button
+              label="Anular visita"
+              icono="x-circle"
+              variante="peligro"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="anularVisita.emit()"
+            />
+          }
         </div>
       </div>
+    }
+
+    <!-- «Firma de Visita» de SAUL: estado final y, si se pide, la fecha de la nueva visita. -->
+    @if (puedeActuar('visita_firmar', ['preaprobada'])) {
+      <div class="acciones-visita__firma" role="group" aria-labelledby="firma-visita-titulo">
+        <h2 id="firma-visita-titulo" class="acciones-visita__titulo">Firma de la visita</h2>
+        <div class="acciones-visita__firma-campos">
+          <app-select
+            id="estado-final-visita"
+            label="Estado final de visita"
+            [options]="opcionesEstadoFinal()"
+            [value]="idEstadoFinal()"
+            [required]="true"
+            [validar]="validarEstadoFinal()"
+            [disabled]="guardando()"
+            (valueChange)="idEstadoFinal.set($event)"
+          />
+
+          <div class="form-check acciones-visita__nueva-visita">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="requiere-nueva-visita"
+              [checked]="requiereNuevaVisita()"
+              [disabled]="guardando()"
+              (change)="cambiarRequiereNuevaVisita($event)"
+            />
+            <label class="form-check-label" for="requiere-nueva-visita">
+              ¿Requiere una nueva visita?
+            </label>
+          </div>
+
+          @if (requiereNuevaVisita()) {
+            <app-calendario
+              class="acciones-visita__fecha-nueva-visita"
+              id="fecha-nueva-visita"
+              label="Fecha de la nueva visita"
+              [value]="fechaNuevaVisita()"
+              [min]="fechaMinimaNuevaVisita"
+              [required]="true"
+              [invalidoExterno]="errorFechaNuevaVisita() !== ''"
+              [mensajeError]="errorFechaNuevaVisita() || mensajeCampoRequerido"
+              [disabled]="guardando()"
+              (valueChange)="cambiarFechaNuevaVisita($event)"
+            />
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Debajo y fuera del recuadro, a la derecha: informe y cambios de estado de la visita. -->
+    <div class="acciones-visita__flujo" role="group" aria-label="Informe y estado de la visita">
+      <app-button
+        [label]="generandoInforme() ? 'Generando PDF…' : 'Generar PDF'"
+        [relleno]="true"
+        [disabled]="generandoInforme()"
+        (clicked)="generarPdf.emit()"
+      />
+
+      @if (
+        puedeActuar('visita_gestionar', ['pendientevisita', 'devuelto']) && esUsuarioVisitador()
+      ) {
+        <app-button
+          label="Enviar a revisión"
+          [relleno]="true"
+          [disabled]="guardando()"
+          (clicked)="enviarRevision.emit()"
+        />
+      }
+
+      @if (puedeActuar('visita_revisar', ['pendienteverificar'])) {
+        <app-button
+          label="Devolver"
+          variante="peligro"
+          [disabled]="guardando()"
+          (clicked)="devolver.emit()"
+        />
+        <app-button
+          label="Pasar a firma"
+          [relleno]="true"
+          [disabled]="guardando()"
+          (clicked)="pasarFirma.emit()"
+        />
+      }
+
+      @if (puedeActuar('visita_firmar', ['preaprobada'])) {
+        <app-button
+          label="Devolver"
+          variante="peligro"
+          [disabled]="guardando()"
+          (clicked)="devolver.emit()"
+        />
+        <app-button
+          label="Firmar"
+          variante="exito"
+          [relleno]="true"
+          [disabled]="guardando()"
+          (clicked)="alFirmar()"
+        />
+      }
     </div>
-  </div>
-  <div class="modal-backdrop show"></div>
+  </section>
 }

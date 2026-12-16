@@ -1,0 +1,36 @@
+<app-carga-archivo
+  id="adjuntos-visita"
+  label="Archivo"
+  [multiple]="true"
+  [extensiones]="extensiones"
+  [pesoMaximo]="pesoMaximo"
+  [cantidadMaxima]="cantidadMaxima"
+  [soloLectura]="bloqueado"
+  [existentes]="tarjetas()"
+  [alCargar]="subir"
+  [alAbrir]="abrir"
+  [alQuitarExistente]="pedirQuitar"
+  [errorEnLinea]="false"
+  (errorArchivo)="mensajeError.set($event)"
+/>
+
+<!-- Confirmar antes de eliminar. -->
+<app-modal-mensaje
+  [visible]="adjuntoPorEliminar() !== null"
+  titulo="Eliminar adjunto"
+  [mensaje]="mensajeEliminar()"
+  variante="advertencia"
+  etiquetaBoton="Cancelar"
+  etiquetaBotonSecundario="Eliminar"
+  (cerrar)="cancelarEliminar()"
+  (accionSecundaria)="eliminar()"
+/>
+
+<!-- Errores al elegir (peso, formato, cantidad), consultar, subir, descargar o eliminar. -->
+<app-modal-mensaje
+  [visible]="mensajeError() !== ''"
+  titulo="No fue posible completar la operación"
+  [mensaje]="mensajeError()"
+  variante="error"
+  (cerrar)="mensajeError.set('')"
+/>

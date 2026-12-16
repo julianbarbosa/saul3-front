@@ -20,6 +20,16 @@ describe('InputText', () => {
     expect(component).toBeTruthy();
   });
 
+  it('aplica el límite máximo al control numérico', async () => {
+    fixture.componentRef.setInput('label', 'Cupo');
+    fixture.componentRef.setInput('type', 'number');
+    fixture.componentRef.setInput('max', '100');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement.querySelector('input') as HTMLInputElement).max).toBe('100');
+  });
+
   describe('estados KIT UI SAUL3', () => {
     const raiz = (): HTMLElement => fixture.nativeElement;
     const control = (): HTMLInputElement => raiz().querySelector('input')!;

@@ -1,10 +1,22 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import { VisitaCampo, VisitaDetalle } from '../../../core/interfaces/visita.interface';
+import {
+  AccionEstadoVisita,
+  DatosFirmaVisita,
+  VisitaCambioEstadoRespuesta,
+  VisitaCampo,
+  VisitaDetalle,
+  VisitaDuplicada,
+} from '../../../core/interfaces/visita.interface';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
+import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
+import { CampoBarrioVisita } from '../components/campo-barrio-visita/campo-barrio-visita';
+import { CampoVisita } from '../components/campo-visita/campo-visita';
 import { Gestion, ID_VISITA_GESTION_SESION } from './gestion';
 
 const visitaApi = {
@@ -16,6 +28,34 @@ const visitaApi = {
   fallaDetalle: false,
   /** true: generar (obtenerFormulario) responde con error, como pasa en algunas visitas. */
   fallaFormulario: false,
+  /** Cambios de estado pedidos (Enviar a revisión, Devolver, Pasar a firma, Firmar). */
+  cambiosEstado: [] as {
+    idVisita: number;
+    accion: AccionEstadoVisita;
+    comentario: string;
+    firma: DatosFirmaVisita | null;
+  }[],
+  /** Respuesta de saul3 al cambio de estado; un HttpErrorResponse simula el error. */
+  respuestaCambioEstado: { success: true, msg: 'La visita quedó en estado «Pendiente por verificar».' } as
+    | VisitaCambioEstadoRespuesta
+    | HttpErrorResponse,
+  cambiarEstado: (
+    idVisita: number,
+    accion: AccionEstadoVisita,
+    comentario: string,
+    firma: DatosFirmaVisita | null = null,
+  ) => {
+    visitaApi.cambiosEstado.push({ idVisita, accion, comentario, firma });
+    const respuesta = visitaApi.respuestaCambioEstado;
+    return respuesta instanceof HttpErrorResponse ? throwError(() => respuesta) : of(respuesta);
+  },
+  /** Visitas en proceso que responde /visita/validar-direccion. */
+  duplicadas: [] as VisitaDuplicada[],
+  consultasDuplicadas: [] as { direccion: string; npn: string | null; excluir: number | null }[],
+  buscarVisitasDuplicadas: (direccion: string, npn: string | null, excluir: number | null) => {
+    visitaApi.consultasDuplicadas.push({ direccion, npn, excluir });
+    return of(visitaApi.duplicadas);
+  },
   obtenerFormulario: (idVisita: number) => {
     visitaApi.llamadas.push(`generar ${idVisita}`);
     if (visitaApi.fallaFormulario) {
@@ -54,18 +94,48 @@ const visitaApi = {
     return of({ success: false, msg: 'no guardada' });
   },
   urlDocumento: (nombre: string) => `http://saul.local/upload/documentos/${nombre}`,
+  descargarDocumento: () => of(new Blob(['img'], { type: 'image/png' })),
+  listarAdjuntos: () => of([]),
+  imagenesEliminadas: [] as { idVisita: number; codigo: string }[],
+  /** Mensaje con el que saul3 rechaza «Eliminar imagen»; '' = la acepta. */
+  rechazaEliminarImagen: '',
+  eliminarImagen: (idVisita: number, codigo: string) => {
+    if (visitaApi.rechazaEliminarImagen) {
+      return throwError(() => ({
+        status: 422,
+        error: { success: false, msg: visitaApi.rechazaEliminarImagen },
+      }));
+    }
+    visitaApi.imagenesEliminadas.push({ idVisita, codigo });
+    return of({ success: true, msg: 'Imagen eliminada.' });
+  },
 };
 
 describe('Gestion', () => {
   let component: Gestion;
   let fixture: ComponentFixture<Gestion>;
 
+  /** Primer `app-campo-visita` pintado: así se prueba lo que hace la gestión con sus avisos. */
+  const campoVisita = (): CampoVisita =>
+    fixture.debugElement.query(By.directive(CampoVisita)).componentInstance;
+
   beforeEach(async () => {
+    // jsdom no implementa scrollIntoView; la pantalla lo usa al abrir un paso o enfocar un campo.
+    Element.prototype.scrollIntoView = vi.fn();
     visitaApi.enviados = [];
+    visitaApi.duplicadas = [];
+    visitaApi.consultasDuplicadas = [];
     visitaApi.imagenes = 0;
+    visitaApi.imagenesEliminadas = [];
+    visitaApi.rechazaEliminarImagen = '';
     visitaApi.llamadas = [];
     visitaApi.fallaDetalle = false;
     visitaApi.fallaFormulario = false;
+    visitaApi.cambiosEstado = [];
+    visitaApi.respuestaCambioEstado = {
+      success: true,
+      msg: 'La visita quedó en estado «Pendiente por verificar».',
+    };
     // El id de la visita ya no va en la URL: el componente lo lee de history.state o de la sesión del tab.
     sessionStorage.setItem(ID_VISITA_GESTION_SESION, '3931');
     await TestBed.configureTestingModule({
@@ -93,6 +163,93 @@ describe('Gestion', () => {
     await new Promise((resolver) => setTimeout(resolver));
   });
 
+  describe('botones de estado (Enviar a revisión, Devolver, Pasar a firma, Firmar)', () => {
+    it('pide confirmación con el modal de mensajes antes de llamar a saul3', () => {
+      component.cambiarEstado('enviar-revision');
+      fixture.detectChanges();
+
+      expect(visitaApi.cambiosEstado).toEqual([]);
+      // La pantalla tiene varios app-modal-mensaje; solo el de confirmación tiene contenido.
+      const textos = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('app-modal-mensaje'),
+      ].map((modal) => modal.textContent ?? '');
+      expect(textos.some((texto) => texto.includes('¿Confirma que desea enviar la visita a revisión?'))).toBe(
+        true,
+      );
+      expect(component.cambioEstado.confirmacionCambioEstado()?.boton).toBe('Enviar a revisión');
+    });
+
+    it('al confirmar envía el comentario interno, muestra el mensaje y vuelve a consultar la visita', async () => {
+      component.cambioEstado.comentarioInterno.set('  Revisar fotos  ');
+      visitaApi.llamadas = [];
+
+      component.cambiarEstado('enviar-revision');
+      await component.confirmarCambioEstado();
+
+      expect(visitaApi.cambiosEstado).toEqual([
+        { idVisita: 3931, accion: 'enviar-revision', comentario: 'Revisar fotos', firma: null },
+      ]);
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
+      expect(component.mensajeExito()).toBe('La visita quedó en estado «Pendiente por verificar».');
+      expect(component.cambioEstado.comentarioInterno()).toBe('');
+      expect(visitaApi.llamadas).toEqual(['findById 3931']);
+      expect(component.cambioEstado.cambiandoEstado()).toBe(false);
+    });
+
+    it('firmar envía el estado final y la nueva visita, y lo avisa en la confirmación', async () => {
+      const firma = { idEstadoFinal: 7, fechaNuevaVisita: '2099-12-31' };
+
+      component.cambiarEstado('firmar', firma);
+      expect(component.cambioEstado.confirmacionCambioEstado()?.mensaje).toContain(
+        'Se creará una nueva visita para el 31/12/2099.',
+      );
+      expect(component.cambioEstado.confirmacionCambioEstado()?.variante).toBe('advertencia');
+      await component.confirmarCambioEstado();
+
+      expect(visitaApi.cambiosEstado[0]).toEqual({
+        idVisita: 3931,
+        accion: 'firmar',
+        comentario: '',
+        firma,
+      });
+    });
+
+    it('si el usuario cancela, no llama a saul3', async () => {
+      component.cambiarEstado('devolver');
+      component.cambioEstado.cancelar();
+      await component.confirmarCambioEstado();
+
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
+      expect(visitaApi.cambiosEstado).toEqual([]);
+    });
+
+    it('muestra el mensaje de saul3 cuando no se permite (barrio y comuna)', async () => {
+      component.cambioEstado.comentarioInterno.set('No borrar');
+      visitaApi.respuestaCambioEstado = new HttpErrorResponse({
+        status: 422,
+        error: { success: false, msg: 'Debe asignar barrio y comuna a la visita antes de continuar.' },
+      });
+
+      component.cambiarEstado('pasar-firma');
+      await component.confirmarCambioEstado();
+
+      expect(component.mensajeError()).toBe('Debe asignar barrio y comuna a la visita antes de continuar.');
+      expect(component.mensajeExito()).toBe('');
+      // Si falla, el comentario no se pierde.
+      expect(component.cambioEstado.comentarioInterno()).toBe('No borrar');
+      expect(component.cambioEstado.cambiandoEstado()).toBe(false);
+    });
+
+    it('en modo observación no abre la confirmación', () => {
+      component.modoObservacion = true;
+
+      component.cambiarEstado('firmar', { idEstadoFinal: 7, fechaNuevaVisita: null });
+
+      expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
+      expect(visitaApi.cambiosEstado).toEqual([]);
+    });
+  });
+
   describe('modo Normal: pasos numerados (KIT UI SAUL3, pág. 12)', () => {
     beforeEach(() => {
       component.dataForm.set([
@@ -103,19 +260,20 @@ describe('Gestion', () => {
     });
 
     it('arma un paso por categoría, con el Mapa primero, y abre solo el primero', () => {
-      expect(component.pasos().map((paso) => paso.nombre)).toEqual([
+      expect(component.navegacion.pasos().map((paso) => paso.nombre)).toEqual([
         'Mapa',
         'Datos generales',
         'Licencia',
+        'Archivos Adjuntos',
+        'Observaciones',
       ]);
       const raiz: HTMLElement = fixture.nativeElement;
-      expect(raiz.querySelectorAll('.paso')).toHaveLength(3);
-      expect(raiz.querySelector('.gestion-sidebar')).toBeNull();
+      expect(raiz.querySelectorAll('.paso')).toHaveLength(5);
       const abiertos = [...raiz.querySelectorAll<HTMLElement>('.paso__cuerpo')].filter(
         (cuerpo) => !cuerpo.hidden,
       );
       expect(abiertos).toHaveLength(1);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
         'actual',
         'pendiente',
         'pendiente',
@@ -123,46 +281,82 @@ describe('Gestion', () => {
     });
 
     it('Continuar marca el paso como hecho y abre el siguiente', () => {
-      component.continuarPaso(0);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
+      component.navegacion.continuarPaso(0);
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
         'hecho',
         'actual',
-        'pendiente',
-      ]);
-      expect(component.categoriaActivaId).toBe(11);
-    });
-
-    it('se puede volver a un paso anterior sin perder los hechos', () => {
-      component.continuarPaso(0);
-      component.continuarPaso(1);
-      component.abrirPaso(0);
-      expect([0, 1, 2].map((i) => component.estadoPaso(i))).toEqual([
-        'actual',
-        'hecho',
         'pendiente',
       ]);
     });
 
-    it('el último paso no tiene Continuar', () => {
-      component.abrirPaso(2);
+    it('se puede volver a un paso anterior sin perder los hechos', () => {
+      component.navegacion.continuarPaso(0);
+      component.navegacion.continuarPaso(1);
+      component.navegacion.abrirPaso(0);
+      expect([0, 1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual([
+        'actual',
+        'hecho',
+        'pendiente',
+      ]);
+    });
+
+    it('usa la línea de avance compartida con los id de sección de cada categoría', () => {
+      const raiz: HTMLElement = fixture.nativeElement;
+      expect(raiz.querySelector('app-linea-de-avance')).not.toBeNull();
+      const seccion = `#${component.navegacion.idSeccionCategoria(11)}.paso`;
+      expect(raiz.querySelector(seccion)).not.toBeNull();
+      // El paso del Mapa pinta el mapa; los de categoría, sus campos.
+      expect(component.navegacion.categoriaDePaso(component.navegacion.pasos()[0])).toBeNull();
+      expect(component.navegacion.categoriaDePaso(component.navegacion.pasos()[1])?.id).toBe(11);
+    });
+
+    it('el último paso (Observaciones) no tiene Continuar', () => {
+      const ultimoIndice = component.navegacion.pasos().length - 1;
+      component.navegacion.abrirPaso(ultimoIndice);
       fixture.detectChanges();
-      const ultimo = (fixture.nativeElement as HTMLElement).querySelectorAll('.paso')[2];
+      const pasos = (fixture.nativeElement as HTMLElement).querySelectorAll('.paso');
+      const ultimo = pasos[ultimoIndice];
+      expect(ultimo.querySelector('app-respuesta-visita')).not.toBeNull();
       expect(ultimo.querySelector('.paso__acciones')).toBeNull();
+    });
+
+    it('Archivos Adjuntos y Observaciones son pasos de la línea de avance', () => {
+      const raiz: HTMLElement = fixture.nativeElement;
+      const navegacion = component.navegacion;
+      const adjuntos = raiz.querySelector(`#${navegacion.idSeccionCategoria(navegacion.pasoAdjuntosId)}`);
+      const observaciones = raiz.querySelector(
+        `#${navegacion.idSeccionCategoria(navegacion.pasoObservacionesId)}`,
+      );
+      expect(adjuntos?.querySelector('app-adjuntos-visita')).not.toBeNull();
+      expect(observaciones?.querySelector('app-respuesta-visita')).not.toBeNull();
+    });
+
+    it('sin Archivos Adjuntos en una visita anexo de LIOEP, Observaciones sigue como paso', () => {
+      component.visitaDetalle.update((visita) =>
+        visita ? { ...visita, tipoVisita: { codigo: 'control_lioep_anexo' } } : visita,
+      );
+      expect(component.navegacion.pasos().map((paso) => paso.tipo)).toEqual([
+        'mapa',
+        'categoria',
+        'categoria',
+        'observaciones',
+      ]);
     });
   });
 
   describe('campos obligatorios (KIT UI SAUL3: Input / Select)', () => {
-    // La visita de prueba es «Control Posterior» (findById).
+    // Los obligatorios vienen del API (`requerido`, columna itemvisita.requerido).
     let titular: VisitaCampo;
     let estrato: VisitaCampo;
     let notas: VisitaCampo;
 
     beforeEach(() => {
-      titular = campoTexto(31, 'v_titular', 'Nombre titular', '');
+      titular = { ...campoTexto(31, 'v_titular', 'Nombre titular', ''), requerido: true };
       estrato = {
         ...campoTexto(32, 'v_estrato', 'Estrato', ''),
         tipo: 'select-one',
         opciones: ['1', '2', '3'],
+        requerido: true,
       };
       notas = campoTexto(33, 'v_notas', 'Notas internas', '');
       component.dataForm.set([
@@ -174,27 +368,27 @@ describe('Gestion', () => {
 
     const raiz = (): HTMLElement => fixture.nativeElement;
 
-    it('marca con * los campos de la lista del tipo de control y no los demás', () => {
-      expect(component.esRequerido(titular)).toBe(true);
-      expect(component.esRequerido(estrato)).toBe(true);
-      expect(component.esRequerido(notas)).toBe(false);
+    it('marca con * los campos que el API envía como requeridos y no los demás', () => {
+      expect(component.navegacion.esRequerido(titular)).toBe(true);
+      expect(component.navegacion.esRequerido(estrato)).toBe(true);
+      expect(component.navegacion.esRequerido(notas)).toBe(false);
       expect(raiz().querySelector('label[for="campo-31"] .campo__requerido')).not.toBeNull();
       expect(raiz().querySelector('label[for="campo-33"] .campo__requerido')).toBeNull();
     });
 
-    it('la marca requerido del API también cuenta', () => {
-      const conMarca = { ...notas, requerido: true };
-      component.dataForm.set([categoriaRegistro([conMarca])]);
-      expect(component.esRequerido(conMarca)).toBe(true);
+    it('sin la marca del API no es obligatorio, aunque se llame como un campo obligatorio', () => {
+      const comuna = campoTexto(34, 'v5_comuna', 'Comuna', '');
+      component.dataForm.set([categoriaRegistro([comuna])]);
+      expect(component.navegacion.esRequerido(comuna)).toBe(false);
     });
 
     it('Continuar no avanza si faltan obligatorios y muestra «Campo requerido*»', async () => {
-      component.abrirPaso(1);
-      component.continuarPaso(1);
+      component.navegacion.abrirPaso(1);
+      component.navegacion.continuarPaso(1);
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(component.estadoPaso(1)).toBe('actual');
+      expect(component.navegacion.estadoPaso(1)).toBe('actual');
       expect(raiz().querySelectorAll('.campo__mensaje-error')).toHaveLength(2);
       expect(raiz().querySelector('#campo-31')?.getAttribute('aria-invalid')).toBe('true');
     });
@@ -202,25 +396,26 @@ describe('Gestion', () => {
     it('Continuar avanza cuando los obligatorios tienen valor', () => {
       titular.valor = 'Constructora Ejemplo';
       estrato.valor = '3';
-      component.continuarPaso(1);
-      expect([1, 2].map((i) => component.estadoPaso(i))).toEqual(['hecho', 'actual']);
+      component.navegacion.continuarPaso(1);
+      expect([1, 2].map((i) => component.navegacion.estadoPaso(i))).toEqual(['hecho', 'actual']);
     });
 
     it('un valor de solo espacios no cuenta como diligenciado', () => {
       titular.valor = '   ';
       estrato.valor = '3';
-      expect(component.obligatoriosPendientes(component.dataForm()[0])).toEqual([titular]);
+      const pendientes = component.navegacion.obligatoriosPendientes(component.dataForm()[0]);
+      expect(pendientes).toEqual([titular]);
     });
 
     it('en modo observación no exige obligatorios', () => {
       component.modoObservacion = true;
-      expect(component.validarFormulario()).toBe(true);
+      expect(component.navegacion.validarFormulario()).toBe(true);
     });
 
     it('validarFormulario abre el paso con pendientes', () => {
-      component.abrirPaso(2);
-      expect(component.validarFormulario()).toBe(false);
-      expect(component.pasoActual()).toBe(1);
+      component.navegacion.abrirPaso(2);
+      expect(component.navegacion.validarFormulario()).toBe(false);
+      expect(component.navegacion.pasoActual()).toBe(1);
     });
   });
 
@@ -254,7 +449,7 @@ describe('Gestion', () => {
     expect(raiz.querySelector('.gestion-encabezado h1')?.textContent?.trim()).toBe(
       'Registro de Visita',
     );
-    expect(raiz.querySelector('.gestion-error')?.textContent).toContain(
+    expect(raiz.querySelector('app-modal-mensaje .modal-text-govco')?.textContent).toContain(
       'No se pudo cargar el formulario',
     );
     otro.destroy();
@@ -283,9 +478,56 @@ describe('Gestion', () => {
       'No se pudo consultar la información de la visita. Intente recargar la página.',
     );
     expect(component.encabezado()).toBeNull();
-    expect(fixture.nativeElement.querySelector('.gestion-error')?.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('app-modal-mensaje .modal-text-govco')?.textContent).toContain(
       'No se pudo consultar la información de la visita',
     );
+  });
+
+  it('si Generar PDF funciona, avisa en el modal de éxito', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pdf');
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    (visitaApi as Record<string, unknown>)['generarInforme'] = () =>
+      of(new Blob(['%PDF'], { type: 'application/pdf' }));
+
+    await component.generarInforme();
+    fixture.detectChanges();
+
+    expect(clic).toHaveBeenCalled();
+    expect(component.mensajeExito()).toBe('El PDF de la visita se generó correctamente.');
+    expect(fixture.nativeElement.querySelector('app-modal-mensaje .modal-text-govco')?.textContent).toContain(
+      'se generó correctamente',
+    );
+  });
+
+  it('si falla Generar PDF, el error se muestra en el modal', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    (visitaApi as Record<string, unknown>)['generarInforme'] = () =>
+      throwError(() => new Error('500'));
+
+    await component.generarInforme();
+    fixture.detectChanges();
+
+    const modal: HTMLElement | null = fixture.nativeElement.querySelector(
+      'app-modal-mensaje .modal-text-govco',
+    );
+    expect(modal?.textContent).toContain('No fue posible generar el PDF de la visita');
+    expect(component.generandoInforme()).toBe(false);
+  });
+
+  it('muestra la sección «Archivos Adjuntos» de la visita', () => {
+    fixture.detectChanges();
+    const seccion = fixture.nativeElement.querySelector('app-adjuntos-visita');
+    expect(seccion).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Archivos Adjuntos');
+  });
+
+  it('no muestra «Archivos Adjuntos» en una visita anexo de LIOEP (como SAUL)', () => {
+    component.visitaDetalle.update((visita) =>
+      visita ? { ...visita, tipoVisita: { codigo: 'control_lioep_anexo' } } : visita,
+    );
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-adjuntos-visita')).toBeNull();
   });
 
   it('muestra el encabezado «Registro de Visita» con los datos de GET /visita/{id}', () => {
@@ -293,11 +535,11 @@ describe('Gestion', () => {
     const raiz: HTMLElement = fixture.nativeElement;
     const encabezado = raiz.querySelector('.gestion-encabezado');
     expect(encabezado?.querySelector('h1')?.textContent?.trim()).toBe('Registro de Visita');
-    const datos = [...(encabezado?.querySelectorAll('dl > div') ?? [])].map((fila) =>
-      [
-        fila.querySelector('dt')?.textContent?.trim(),
-        fila.querySelector('dd')?.textContent?.trim(),
-      ].join(': '),
+    const datosHost = encabezado?.querySelector('app-form-viewer .form-viewer__datos');
+    const etiquetas = [...(datosHost?.querySelectorAll('dt') ?? [])] as HTMLElement[];
+    const valores = [...(datosHost?.querySelectorAll('dd') ?? [])] as HTMLElement[];
+    const datos = etiquetas.map((etiqueta, indice) =>
+      [etiqueta.textContent?.trim(), valores[indice]?.textContent?.trim()].join(': '),
     );
     expect(datos).toEqual([
       'Consecutivo: 3931',
@@ -421,16 +663,133 @@ describe('Gestion', () => {
   });
 
   it('guarda el texto al perder el foco y aplica el valor devuelto', () => {
-    const campo = campoTexto(20, 'v6_direccion', 'Dirección', '');
+    const campo = campoTexto(20, 'v6_propietario', 'Propietario', '');
     component.dataForm.set([categoriaRegistro([campo])]);
     fixture.detectChanges();
 
     const input = fixture.nativeElement.querySelector('#campo-20') as HTMLInputElement;
-    input.value = 'Calle 20';
+    input.value = 'Ana Pérez';
     input.dispatchEvent(new Event('blur'));
 
-    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_direccion', valor: 'Calle 20' }]);
+    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_propietario', valor: 'Ana Pérez' }]);
     expect(campo.valor).toBe('guardado-servidor');
+  });
+
+  /** Campo como llega de `itemvisita`: label = parametro.label (puede no venir). */
+  const campoItem = (id: number, codigo: string, nombre: string, label: string | null = null) => ({
+    ...campoTexto(id, codigo, nombre, ''),
+    nombre,
+    label,
+  });
+
+  it('pinta el campo de barrio con la lista de catastro y guarda lo elegido', () => {
+    const barrio = campoItem(40, 'v6_nombre_barrio', 'Nombre barrio');
+    component.barrios.set([{ idbarrio: 1, nombre: 'San Fernando', codigo: '1904' }]);
+    component.dataForm.set([categoriaRegistro([barrio])]);
+    fixture.detectChanges();
+
+    const lista = fixture.debugElement.query(By.directive(CampoBarrioVisita));
+    expect(lista).not.toBeNull();
+    lista.componentInstance.elegir('San Fernando');
+
+    expect(visitaApi.enviados).toEqual([{ codigo: 'v6_nombre_barrio', valor: 'San Fernando' }]);
+  });
+
+  it('al elegir el barrio llena «Codigo barrio» y «Comuna» del mismo formulario (v6)', () => {
+    const barrio = campoItem(40, 'v6_nombre_barrio', 'Nombre barrio');
+    const codigo = campoItem(41, 'v6_codigo_barrio', 'Codigo barrio');
+    const comuna = campoItem(42, 'v6_comuna', 'Comuna');
+    component.dataForm.set([categoriaRegistro([barrio, codigo, comuna])]);
+
+    component.seleccionarBarrio(barrio, { nombre: 'San Fernando', codigo: '1904', comuna: '19' });
+
+    expect(visitaApi.enviados).toEqual([
+      { codigo: 'v6_nombre_barrio', valor: 'San Fernando' },
+      { codigo: 'v6_codigo_barrio', valor: '1904' },
+      { codigo: 'v6_comuna', valor: '19' },
+    ]);
+  });
+
+  it('los campos tipo direccion usan el plugin de nomenclatura y guardan la dirección elegida', () => {
+    const campo = {
+      ...campoTexto(22, 'v6_direccion', 'Dirección', 'CL 5 38 20'),
+      tipo: 'direccion',
+    };
+    component.dataForm.set([categoriaRegistro([campo])]);
+    fixture.detectChanges();
+
+    const raiz: HTMLElement = fixture.nativeElement;
+    expect(raiz.querySelector('app-input-direccion')).not.toBeNull();
+    const input = raiz.querySelector('#campo-22') as HTMLInputElement;
+    expect(input.readOnly).toBe(true);
+    expect(input.value).toBe('CL 5 38 20');
+
+    campoVisita().cambiarDireccion('CL 47A OESTE 5C BIS 4 AP 301');
+
+    expect(visitaApi.enviados).toEqual([
+      { codigo: 'v6_direccion', valor: 'CL 47A OESTE 5C BIS 4 AP 301' },
+    ]);
+  });
+
+  it('al elegir la dirección avisa las visitas en proceso y deja verlas de nuevo con «Ver duplicados»', () => {
+    const campo = { ...campoTexto(22, 'v6_direccion', 'Dirección', ''), tipo: 'direccion' };
+    component.dataForm.set([categoriaRegistro([campo])]);
+    component.idVisita = 3814;
+    visitaApi.duplicadas = [
+      {
+        idVisita: 3700,
+        idSolicitud: 120,
+        radicado: '202641730100001',
+        tipoVisita: 'Control Preventivo',
+        estado: 'Pendiente de visita',
+        direccion: 'CL 23 1 25',
+        npn: '760010100031200030039000000039',
+        coincidePor: 'direccion_npn',
+      },
+    ];
+    fixture.detectChanges();
+
+    component.validarDuplicados(campo, {
+      valor: 'CL 23 1 25',
+      direccion: 'CL 23 1 25',
+      direccionVisual: 'Calle 23 # 1 - 25',
+      informacionAdicional: '',
+      idNomenclatura: 5,
+      idPredio: 9,
+      npn: '760010100031200030039000000039',
+    });
+    fixture.detectChanges();
+
+    const raiz: HTMLElement = fixture.nativeElement;
+    expect(visitaApi.consultasDuplicadas).toEqual([
+      { direccion: 'CL 23 1 25', npn: '760010100031200030039000000039', excluir: 3814 },
+    ]);
+    expect(raiz.querySelector('app-visitas-duplicadas')).not.toBeNull();
+
+    (
+      raiz.querySelector('app-visitas-duplicadas .modal-footer button') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-visitas-duplicadas')).toBeNull();
+
+    const verDuplicados = [...raiz.querySelectorAll('button')].find((boton) =>
+      boton.textContent?.includes('Ver duplicados (1)'),
+    ) as HTMLButtonElement;
+    verDuplicados.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-visitas-duplicadas')).not.toBeNull();
+  });
+
+  it('el calendario guarda solo cuando la fecha está completa', () => {
+    const campo = { ...campoTexto(22, 'v_fecha', 'Fecha', ''), tipo: 'fecha' };
+    component.dataForm.set([categoriaRegistro([campo])]);
+    fixture.detectChanges();
+
+    campoVisita().cambiarFecha('20/10/20');
+    expect(visitaApi.enviados).toEqual([]);
+
+    campoVisita().cambiarFecha('20/10/2026');
+    expect(visitaApi.enviados).toEqual([{ codigo: 'v_fecha', valor: '10/20/2026' }]);
   });
 
   it('envía la fecha con el formato de America/Bogota', () => {
@@ -460,7 +819,7 @@ describe('Gestion', () => {
     expect(input.readOnly).toBe(true);
   });
 
-  it('usa inputs nativos de fecha, hora y número con el valor que guarda SAUL', () => {
+  it('usa app-calendario para la fecha e inputs nativos de hora y número con el valor que guarda SAUL', () => {
     const fecha = { ...campoTexto(31, 'v_fecha', 'Fecha', '10/20/2026'), tipo: 'fecha' };
     const hora = { ...campoTexto(32, 'v_hora', 'Hora', '1/1/1970, 2:30:00 PM'), tipo: 'hora' };
     const numero = { ...campoTexto(33, 'v_num', 'Número', '1.00'), tipo: 'numero' };
@@ -472,8 +831,8 @@ describe('Gestion', () => {
     const inputFecha = raiz.querySelector('#campo-31') as HTMLInputElement;
     const inputHora = raiz.querySelector('#campo-32') as HTMLInputElement;
     const inputNumero = raiz.querySelector('#campo-33') as HTMLInputElement;
-    expect(inputFecha.type).toBe('date');
-    expect(inputFecha.value).toBe('2026-10-20');
+    expect(inputFecha.closest('app-calendario')).not.toBeNull();
+    expect(inputFecha.value).toBe('20/10/2026');
     expect(inputHora.type).toBe('time');
     expect(inputHora.value).toBe('14:30');
     expect(inputNumero.type).toBe('number');
@@ -518,7 +877,7 @@ describe('Gestion', () => {
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
     expect(visitaApi.imagenes).toBe(0);
-    expect(component.archivoPendiente(campo.codigo)).toBeNull();
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBeNull();
     expect(component.mensajeError()).toContain('no es una imagen válida');
   });
 
@@ -543,44 +902,154 @@ describe('Gestion', () => {
     component.idVisita = 9;
     await component.onArchivoSeleccionado(campo, { target: input } as unknown as Event);
 
-    expect(component.archivoPendiente(campo.codigo)).toBe(archivo);
-    expect(component.vistaPrevia(campo.codigo)).toContain('blob:');
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBe(archivo);
+    expect(component.imagenes.vistaPrevia(campo.codigo)).toContain('blob:');
     expect(campo.valor).toBe('fachada-guardada.png');
 
-    component.limpiarSeleccion(campo);
+    component.imagenes.quitarSeleccion(campo.codigo);
 
-    expect(component.archivoPendiente(campo.codigo)).toBeNull();
+    expect(component.imagenes.archivoPendiente(campo.codigo)).toBeNull();
     expect(campo.valor).toBe('fachada-guardada.png');
   });
 
-  it('agrupa cada imagen con su descripción opcional, sin mirar el código', () => {
-    const portada = campoImagen(1, 'foto_portada', 'Portada', null);
-    const lateral = campoImagen(2, 'img_lado_a', 'Lateral', 'a.png');
-    const notaLateral = campoTexto(3, 'obs_x', 'Nota lateral', 'izquierda');
-    const trasera = campoImagen(4, 'zz_9', 'Trasera', null);
-    const notaTrasera = campoTexto(5, 'comentario', 'Nota trasera', '');
-    const final = campoImagen(6, 'ultima', 'Final', null);
-    const suelto = { ...campoTexto(7, 'k', 'Fecha', ''), tipo: 'fecha' };
-    const campos = [suelto, portada, lateral, notaLateral, trasera, notaTrasera, final];
+  it('al guardar una imagen editada la muestra de una vez, sin volver a descargarla', async () => {
+    const campo = {
+      id: 32,
+      codigo: 'v13_imagen_registro2',
+      nombre: 'Imagen registro2',
+      tipo: 'imagen',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura: false,
+      valor: 'original.png',
+    };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const editada = new File([png], 'original-editada.png', { type: 'image/png' });
+    const guardarOriginal = visitaApi.guardarImagen;
+    const descargarOriginal = visitaApi.descargarDocumento;
+    let descargas = 0;
+    visitaApi.guardarImagen = () =>
+      of({ success: true, msg: 'Almacenamiento Exitoso.', value: 'editada-servidor.png' });
+    visitaApi.descargarDocumento = () => {
+      descargas += 1;
+      return of(new Blob(['img'], { type: 'image/png' }));
+    };
+    try {
+      component.idVisita = 9;
+      // El valor que devuelve saul3 se aplica al campo del formulario (actualizarPorAtributo).
+      component.dataForm.set([categoriaRegistro([campo])]);
+      await component.onImagenEditada(campo, editada);
+      const vistaPrevia = component.imagenes.vistaPrevia(campo.codigo);
 
-    const bloques = component.bloquesCampos(campos);
+      expect(vistaPrevia).toBeNull();
+      expect(campo.valor).toBe('editada-servidor.png');
+      expect(component.imagenes.urlGuardada(campo)).toContain('blob:');
+      expect(descargas).toBe(0);
+    } finally {
+      visitaApi.guardarImagen = guardarOriginal;
+      visitaApi.descargarDocumento = descargarOriginal;
+    }
+  });
 
-    expect(bloques.map((bloque) => bloque.campos.map((campo) => campo.id))).toEqual([[7], []]);
-    expect(
-      bloques[1].filas.map((fila) => fila.map((celda) => [celda.campo.id, celda.clase])),
-    ).toEqual([
-      [
-        [1, 'col-12 col-md-6 order-md-1'],
-        [2, 'col-12 col-md-6 order-md-2'],
-        [3, 'col-12 col-md-6 order-md-4 offset-md-6'],
-      ],
-      [
-        [4, 'col-12 col-md-6 order-md-1'],
-        [5, 'col-12 col-md-6 order-md-3'],
-        [6, 'col-12 col-md-6 order-md-2'],
-      ],
-    ]);
-    expect(component.bloquesCampos(campos)).toBe(bloques);
+  describe('eliminar la imagen guardada (reglas de los botones de estado)', () => {
+    const campoConImagen = (soloLectura = false): VisitaCampo => ({
+      id: 31,
+      codigo: 'v13_imagen_registro1',
+      nombre: 'Imagen registro1',
+      tipo: 'imagen',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura,
+      valor: 'foto-guardada.png',
+    });
+
+    /** Usuario 7 con los permisos dados y la visita en el estado dado (visitador 7 u otro). */
+    const preparar = (estado: string, permisos: string[], idVisitador = 7): void => {
+      TestBed.inject(PermisosService)['aplicarRespuesta']({ success: true, id: 7, permisos });
+      component.visitaDetalle.set({
+        idVisita: 9,
+        idVisitador,
+        estado: { codigo: estado, nombre: estado },
+      } as VisitaDetalle);
+      component.idVisita = 9;
+    };
+
+    it('el visitador asignado, en Pendiente por visita, confirma y saul3 vacía el campo', () => {
+      preparar('pendientevisita', ['visita_gestionar']);
+      const campo = campoConImagen();
+
+      component.pedirEliminarImagen(campo);
+      expect(component.imagenes.porEliminar()).toBe(campo);
+      expect(visitaApi.imagenesEliminadas).toEqual([]);
+
+      component.eliminarImagen();
+
+      expect(visitaApi.imagenesEliminadas).toEqual([{ idVisita: 9, codigo: 'v13_imagen_registro1' }]);
+      expect(campo.valor).toBeNull();
+      expect(component.imagenes.porEliminar()).toBeNull();
+      expect(component.imagenes.eliminando()).toBeNull();
+    });
+
+    it('el revisor puede en Pendiente por verificar', () => {
+      preparar('pendienteverificar', ['visita_revisar'], 99);
+
+      expect(component.puedeEliminarImagenes()).toBe(true);
+    });
+
+    it('nadie puede en firma ni con la visita emitida; tampoco otro usuario en gestión', () => {
+      preparar('preaprobada', ['visita_gestionar', 'visita_revisar', 'visita_firmar']);
+      expect(component.puedeEliminarImagenes()).toBe(false);
+
+      preparar('emitido', ['visita_gestionar', 'visita_revisar', 'visita_firmar']);
+      expect(component.puedeEliminarImagenes()).toBe(false);
+
+      preparar('devuelto', ['visita_gestionar'], 99);
+      expect(component.puedeEliminarImagenes()).toBe(false);
+
+      const campo = campoConImagen();
+      component.pedirEliminarImagen(campo);
+      expect(component.imagenes.porEliminar()).toBeNull();
+    });
+
+    it('cancelar no envía nada', () => {
+      preparar('pendientevisita', ['visita_gestionar']);
+      const campo = campoConImagen();
+
+      component.pedirEliminarImagen(campo);
+      component.imagenes.porEliminar.set(null);
+      component.eliminarImagen();
+
+      expect(visitaApi.imagenesEliminadas).toEqual([]);
+      expect(campo.valor).toBe('foto-guardada.png');
+    });
+
+    it('no ofrece eliminar en un campo de solo lectura ni sin imagen guardada', () => {
+      preparar('pendientevisita', ['visita_gestionar']);
+
+      component.pedirEliminarImagen(campoConImagen(true));
+      expect(component.imagenes.porEliminar()).toBeNull();
+
+      component.pedirEliminarImagen({ ...campoConImagen(), valor: null });
+      expect(component.imagenes.porEliminar()).toBeNull();
+    });
+
+    it('si saul3 rechaza, conserva la imagen y muestra su mensaje', () => {
+      preparar('pendientevisita', ['visita_gestionar']);
+      const campo = campoConImagen();
+      visitaApi.rechazaEliminarImagen = 'No se pueden eliminar imágenes de la visita en su estado actual.';
+
+      component.pedirEliminarImagen(campo);
+      component.eliminarImagen();
+
+      expect(campo.valor).toBe('foto-guardada.png');
+      expect(component.mensajeError()).toBe(
+        'No se pueden eliminar imágenes de la visita en su estado actual.',
+      );
+    });
   });
 
   it('pone dos imágenes seguidas sin descripción en la misma fila', () => {
@@ -987,8 +1456,11 @@ describe('Gestion', () => {
   });
 });
 
+/** Ids de los campos de la fila, en orden. Se excluye el «Tomar foto» de las imágenes (`-camara`). */
 function idsEnOrden(fila: Element): string[] {
-  return [...fila.querySelectorAll('[id^="campo-"]')].map((elemento) => elemento.id);
+  return [...fila.querySelectorAll('[id^="campo-"]:not([id$="-camara"])')].map(
+    (elemento) => elemento.id,
+  );
 }
 
 function columna(fila: Element, id: string): HTMLElement {

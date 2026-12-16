@@ -12,6 +12,9 @@ export const MENSAJE_CAMPO_REQUERIDO = 'Campo requerido*';
 export abstract class ValidacionCampo {
   @Input() id = 'campo';
   @Input() readOnly = false;
+  @Input() disabled = false;
+  /** Marca error visual (p. ej. correo inválido) además de obligatorio vacío. */
+  @Input() invalidoExterno = false;
   @Input() required = false;
   /** Fuerza a mostrar el estado de validación aunque el usuario no haya tocado el campo. */
   @Input() validar = false;
@@ -33,11 +36,11 @@ export abstract class ValidacionCampo {
   }
 
   get enError(): boolean {
-    return this.mostrarValidacion && this.vacio;
+    return this.invalidoExterno || (this.mostrarValidacion && this.vacio);
   }
 
   get enExito(): boolean {
-    return this.mostrarValidacion && !this.vacio;
+    return !this.invalidoExterno && this.mostrarValidacion && !this.vacio;
   }
 
   get idError(): string {
@@ -45,7 +48,7 @@ export abstract class ValidacionCampo {
   }
 
   private get mostrarValidacion(): boolean {
-    return this.required && !this.readOnly && (this.tocado || this.validar);
+    return this.required && !this.readOnly && !this.disabled && (this.tocado || this.validar);
   }
 
   /** Lo que el usuario escribe, para que el estado cambie mientras escribe. */

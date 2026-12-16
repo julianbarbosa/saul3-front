@@ -17,6 +17,8 @@ function debeRefrescarPermisos(url: string): boolean {
 
 /** Ante 403, recarga permisos una vez para refrescar la UI (no reintenta la petición). */
 export const permisosRefreshInterceptor: HttpInterceptorFn = (req, next) => {
+  const permisos = inject(PermisosService);
+
   return next(req).pipe(
     catchError((error: unknown) => {
       if (
@@ -24,7 +26,7 @@ export const permisosRefreshInterceptor: HttpInterceptorFn = (req, next) => {
         error.status === 403 &&
         debeRefrescarPermisos(req.url)
       ) {
-        inject(PermisosService).refrescarPor403().subscribe();
+        permisos.refrescarPor403().subscribe();
       }
       return throwError(() => error);
     }),

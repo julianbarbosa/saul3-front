@@ -1,6 +1,12 @@
 <app-select
+  [id]="id"
+  [attr.id]="null"
   [label]="label"
+  [placeholder]="placeholder"
   [options]="barrios()"
   [value]="value"
-  (valueChange)="value = $event"
-></app-select>
+  [required]="required"
+  [validar]="validar"
+  [mensajeError]="mensajeError"
+  (valueChange)="elegir($event)"
+/>

@@ -91,20 +91,22 @@
   <div class="row mt-3">
     <div class="col-12">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-        <div class="d-flex align-items-center gap-2">
-          <span class="text-muted small mb-0">{{ textoMostrar }}</span>
-          <select
-            class="form-select form-select-sm w-auto"
-            aria-label="Registros por página"
-            [value]="pageSize"
-            (change)="onCambioLimite($event)"
-          >
-            @for (opcion of pageSizeOptions; track opcion) {
-              <option [value]="opcion">{{ opcion }}</option>
-            }
-          </select>
-          <span class="text-muted small">{{ textoRegistros }}</span>
-        </div>
+        @if (mostrarPaginacion) {
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small mb-0">{{ textoMostrar }}</span>
+            <select
+              class="form-select form-select-sm w-auto"
+              aria-label="Registros por página"
+              [value]="pageSize"
+              (change)="onCambioLimite($event)"
+            >
+              @for (opcion of pageSizeOptions; track opcion) {
+                <option [value]="opcion">{{ opcion }}</option>
+              }
+            </select>
+            <span class="text-muted small">{{ textoRegistros }}</span>
+          </div>
+        }
         @if (mostrarEnlaceRelacionar) {
           <button type="button" class="btn btn-link btn-sm" (click)="relacionarClick.emit()">
             Relacionar
@@ -115,29 +117,71 @@
             Limpiar filtros ({{ cantidadFiltrosColumna }})
           </button>
         }
-        <span class="text-muted small">
-          @if (total > 0) {
-            {{ rangoDesde }} – {{ rangoHasta }} de {{ total }}
-          } @else {
-            0 {{ textoRegistros }}
-          }
-        </span>
+        @if (mostrarPaginacion) {
+          <span class="text-muted small">
+            @if (total > 0) {
+              {{ rangoDesde }} – {{ rangoHasta }} de {{ total }}
+            } @else {
+              0 {{ textoRegistros }}
+            }
+          </span>
+        }
       </div>
 
       <div class="table-scroll">
         <table class="table tabla-ssj__tabla" [class.table-has-checkboxes]="showCheckboxes">
           <colgroup>
             @if (showCheckboxes) {
-              <col class="table-checkbox-col-width" />
+              <col class="table-checkbox-col-width" style="width: 10rem" />
+            }
+            @if (tieneAcciones && accionesAlInicio) {
+              <col class="tabla-acciones" />
             }
             @for (column of columns; track $index) {
               <col [style.width]="getColumnWidth(column)" />
             }
+            @if (tieneAcciones && !accionesAlInicio) {
+              <col class="tabla-acciones" />
+            }
           </colgroup>
           <thead>
+            @if (tieneFiltrosEntrada()) {
+              <tr class="fila-filtros-columnas">
+                @if (showCheckboxes) {
+                  <th class="table-checkbox-col"></th>
+                }
+                @if (tieneAcciones && accionesAlInicio) {
+                  <th class="tabla-acciones"></th>
+                }
+                @for (column of columns; track $index) {
+                  <th
+                    class="table-data-col"
+                    [class.table-filter-cell--active]="column.filtroEntrada"
+                    [style.width]="getColumnWidth(column)"
+                  >
+                    @if (column.filtroEntrada) {
+                      <input
+                        type="text"
+                        class="form-control form-control-sm"
+                        [attr.inputmode]="column.filtroInputmode ?? null"
+                        [attr.aria-label]="'Filtrar por ' + (column.label ?? column.titulo ?? '')"
+                        [placeholder]="column.filtroPlaceholder || column.label || column.titulo || 'Filtrar'"
+                        [value]="valorFiltroColumna(column)"
+                        autocomplete="off"
+                        (input)="programarFiltroColumna(column, valorInput($event))"
+                        (keydown.enter)="aplicarFiltroColumnaYa(column, valorInput($event))"
+                      />
+                    }
+                  </th>
+                }
+                @if (tieneAcciones && !accionesAlInicio) {
+                  <th class="tabla-acciones"></th>
+                }
+              </tr>
+            }
             <tr>
               @if (showCheckboxes) {
-                <th class="table-checkbox-col">
+                <th class="table-checkbox-col" style="width: 10rem">
                   <input
                     type="checkbox"
                     class="form-check-input"
@@ -147,6 +191,9 @@
                   />
                 </th>
               }
+              @if (tieneAcciones && accionesAlInicio) {
+                <th class="tabla-acciones" scope="col">{{ tituloAcciones }}</th>
+              }
               @for (column of columns; track $index) {
                 <th
                   class="table-data-col"
@@ -155,7 +202,7 @@
                   #celdaEncabezado
                 >
                   <span class="encabezado">
-                    <span class="encabezado__titulo">{{ column.label }}</span>
+                    <span class="encabezado__titulo">{{ column.label ?? column.titulo }}</span>
                     <span class="encabezado__iconos">
                     @if (tieneFiltro(column)) {
                       <!-- Filtro (KIT UI SAUL3): embudo de contorno; relleno al pasar el mouse, abierto o con valor. -->
@@ -220,6 +267,9 @@
                   </span>
                 </th>
               }
+              @if (tieneAcciones && !accionesAlInicio) {
+                <th class="tabla-acciones" scope="col">{{ tituloAcciones }}</th>
+              }
             </tr>
           </thead>
           <tbody>
@@ -233,7 +283,7 @@
               @for (row of data ?? []; track rowSelectionKey(row) ?? $index) {
                 <tr [class]="claseFila(row)">
                   @if (showCheckboxes) {
-                    <td class="table-checkbox-col">
+                    <td class="table-checkbox-col" style="width: 10rem">
                       <input
                         type="checkbox"
                         class="form-check-input"
@@ -242,6 +292,9 @@
                         [attr.aria-label]="'Seleccionar fila ' + (rowSelectionKey(row) ?? '')"
                       />
                     </td>
+                  }
+                  @if (tieneAcciones && accionesAlInicio) {
+                    <ng-container *ngTemplateOutlet="celdaAccionesTabla; context: { $implicit: row }" />
                   }
                   @for (column of columns; track $index) {
                     <td
@@ -259,6 +312,9 @@
                       }
                     </td>
                   }
+                  @if (tieneAcciones && !accionesAlInicio) {
+                    <ng-container *ngTemplateOutlet="celdaAccionesTabla; context: { $implicit: row }" />
+                  }
                 </tr>
               }
             }
@@ -266,70 +322,80 @@
         </table>
       </div>
 
-      @if (data?.length) {
-        <nav class="tabla-ssj__paginacion" aria-label="Paginación">
-          <ul class="pagination mb-0">
-            <li class="page-item" [class.disabled]="page === 1">
-              <button
-                type="button"
-                class="page-link"
-                [disabled]="page === 1"
-                (click)="cambiarPagina(1)"
-                aria-label="Primera página"
-              >
-                ««
-              </button>
-            </li>
-            <li class="page-item" [class.disabled]="page === 1">
-              <button
-                type="button"
-                class="page-link"
-                [disabled]="page === 1"
-                (click)="onPaginaAnterior()"
-                aria-label="Página anterior"
-              >
-                <span aria-hidden="true" class="tabla-ssj__flecha">‹</span
-                ><span class="tabla-ssj__texto-paginador">Anterior</span>
-              </button>
-            </li>
-            @for (p of paginas; track p) {
-              <li class="page-item" [class.active]="p === page">
-                <button
-                  type="button"
-                  class="page-link"
-                  [attr.aria-current]="p === page ? 'page' : null"
-                  [attr.aria-label]="'Página ' + p"
-                  (click)="cambiarPagina(p)"
-                >
-                  {{ p }}
-                </button>
-              </li>
-            }
-            <li class="page-item" [class.disabled]="page === totalPaginas">
-              <button
-                type="button"
-                class="page-link"
-                [disabled]="page === totalPaginas"
-                (click)="onPaginaSiguiente()"
-                aria-label="Página siguiente"
-              >
-                <span class="tabla-ssj__texto-paginador">Siguiente</span
-                ><span aria-hidden="true" class="tabla-ssj__flecha">›</span>
-              </button>
-            </li>
-            <li class="page-item" [class.disabled]="page === totalPaginas">
-              <button
-                type="button"
-                class="page-link"
-                [disabled]="page === totalPaginas"
-                (click)="cambiarPagina(totalPaginas)"
-                aria-label="Última página"
-              >
-                »»
-              </button>
-            </li>
-          </ul>
-        </nav>
+      @if (data?.length && mostrarPaginacion) {
+        <div class="pagination-container-govco tabla-ssj__paginacion">
+          <nav class="nav-pagination-govco" aria-label="Paginación">
+            <div class="pagination-govco">
+              <ul>
+                @for (item of itemsPaginador; track trackItemPaginador(item, $index)) {
+                  @switch (item.tipo) {
+                    @case ('prev') {
+                      <li
+                        class="page-item-govco prev-page-govco"
+                        [class.disabled-govco]="item.deshabilitado"
+                        [class.no]="!item.deshabilitado"
+                      >
+                        <button
+                          type="button"
+                          class="btn-paginador-govco"
+                          [disabled]="item.deshabilitado"
+                          aria-label="Página anterior"
+                          (click)="onPaginaAnterior()"
+                        >
+                          <span class="prev-page-icon-govco" aria-hidden="true"
+                            ><i class="bi bi-chevron-left"></i
+                          ></span>
+                          <span class="prev-page-text-govco">Anterior</span>
+                        </button>
+                      </li>
+                    }
+                    @case ('next') {
+                      <li
+                        class="page-item-govco next-page-govco"
+                        [class.disabled-govco]="item.deshabilitado"
+                      >
+                        <button
+                          type="button"
+                          class="btn-paginador-govco"
+                          [disabled]="item.deshabilitado"
+                          aria-label="Página siguiente"
+                          (click)="onPaginaSiguiente()"
+                        >
+                          <span class="next-page-icon-govco" aria-hidden="true"
+                            ><i class="bi bi-chevron-right"></i
+                          ></span>
+                          <span class="next-page-text-govco">Siguiente</span>
+                        </button>
+                      </li>
+                    }
+                    @case ('puntos') {
+                      <li class="page-item-govco dots-govco" aria-hidden="true">
+                        <span>...</span>
+                      </li>
+                    }
+                    @case ('numero') {
+                      <li
+                        class="page-item-govco number-govco"
+                        [class.active-govco]="item.activo"
+                        [class.no]="!item.activo"
+                      >
+                        <button
+                          type="button"
+                          class="btn-paginador-govco"
+                          [attr.aria-current]="item.activo ? 'page' : null"
+                          [attr.aria-label]="'Página ' + item.valor"
+                          (click)="cambiarPagina(item.valor)"
+                        >
+                          {{ item.valor }}
+                        </button>
+                      </li>
+                    }
+                  }
+                }
+              </ul>
+            </div>
+          </nav>
+        </div>
         <p class="tabla-ssj__resumen">
           Página {{ page }} de {{ totalPaginas }} · Mostrando {{ data!.length }} de {{ total }}
           {{ textoRegistros }}.
@@ -399,4 +465,26 @@
       }
     }
   </div>
+</ng-template>
+
+<ng-template #celdaAccionesTabla let-fila>
+  <td class="tabla-acciones" [attr.data-label]="tituloAcciones">
+    <div class="tabla-acciones__grupo">
+      @for (accion of accionesDeFila(fila); track accion.id) {
+        <button
+          type="button"
+          class="tabla-accion"
+          [class.tabla-accion--exito]="(accion.variante ?? 'exito') === 'exito'"
+          [class.tabla-accion--primario]="accion.variante === 'primario'"
+          [class.tabla-accion--peligro]="accion.variante === 'peligro'"
+          [disabled]="accionDeshabilitada(accion, fila)"
+          [attr.title]="etiquetaAccion(accion, fila)"
+          [attr.aria-label]="etiquetaAccion(accion, fila)"
+          (click)="onAccion(accion, fila)"
+        >
+          <i [class]="'bi bi-' + accion.icono" aria-hidden="true"></i>
+        </button>
+      }
+    </div>
+  </td>
 </ng-template>

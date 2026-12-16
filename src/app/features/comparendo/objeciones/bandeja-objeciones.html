@@ -1,0 +1,484 @@
+<section class="container py-4" aria-labelledby="bandeja-objeciones-titulo">
+  <app-page-header
+    [titulo]="titulo"
+    tituloId="bandeja-objeciones-titulo"
+    [descripcion]="descripcion"
+  />
+
+  @if (cargando()) {
+    <div class="text-center py-5 text-muted" role="status" aria-live="polite">
+      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+      Cargando objeciones…
+    </div>
+  } @else if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  } @else {
+    <app-table
+      [columns]="columnas"
+      [data]="filas()"
+      [total]="total()"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[15, 30, 50]"
+      textoRegistros="objeciones"
+      rowIdField="id"
+      [acciones]="acciones()"
+      [accionesAlInicio]="true"
+      (filtersChange)="onFiltersChange($event)"
+      (accionClick)="onAccion($event)"
+    />
+  }
+</section>
+
+@if (detalleAbierto()) {
+  <div
+    class="modal fade show d-block"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="detalle-objecion-titulo"
+    [attr.aria-busy]="
+      cargandoDetalle() ||
+      iniciandoGestion() ||
+      guardandoAnalisis() ||
+      guardandoDecision() ||
+      cerrandoGestion()
+    "
+  >
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title fs-5" id="detalle-objecion-titulo">
+              {{
+                formularioDecisionAbierto()
+                  ? 'Registrar decisión'
+                  : formularioCierreAbierto()
+                    ? 'Cerrar gestión'
+                    : formularioGestionAbierto()
+                      ? 'Gestión de la objeción'
+                      : 'Detalle de la objeción'
+              }}
+            </h2>
+            @if (
+              !formularioGestionAbierto() &&
+              !formularioDecisionAbierto() &&
+              !formularioCierreAbierto()
+            ) {
+              <p class="text-muted small mb-0">Información, archivos e historial de la gestión.</p>
+            }
+          </div>
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Cerrar"
+            [disabled]="
+              cargandoDetalle() ||
+              iniciandoGestion() ||
+              guardandoAnalisis() ||
+              guardandoDecision() ||
+              cerrandoGestion()
+            "
+            (click)="cerrarDetalle()"
+          ></button>
+        </div>
+
+        <div class="modal-body">
+          @if (errorDetalle()) {
+            <div class="alert alert-danger" role="alert">{{ errorDetalle() }}</div>
+          }
+          @if (cargandoDetalle()) {
+            <div class="text-center py-5 text-muted" role="status" aria-live="polite">
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              Cargando detalle…
+            </div>
+          } @else if (formularioCierreAbierto()) {
+            <form [formGroup]="formularioCierre" (ngSubmit)="registrarCierre()" novalidate>
+              <p>La gestión solo se debe cerrar después de registrar y comunicar la decisión.</p>
+              <label for="observacion-cierre-objecion" class="form-label">
+                Observación de cierre
+              </label>
+              <textarea
+                id="observacion-cierre-objecion"
+                class="form-control"
+                rows="4"
+                formControlName="observacion"
+                [attr.aria-invalid]="
+                  cierreEnviado() && formularioCierre.controls.observacion.invalid
+                "
+              ></textarea>
+              @if (cierreEnviado() && formularioCierre.controls.observacion.invalid) {
+                <div class="text-danger mt-1" role="alert">
+                  Ingrese una observación para cerrar la gestión.
+                </div>
+              }
+              @if (errorCierre()) {
+                <div class="alert alert-danger mt-3" role="alert">{{ errorCierre() }}</div>
+              }
+              <div class="d-flex justify-content-end mt-3">
+                <button type="submit" class="btn btn-danger" [disabled]="cerrandoGestion()">
+                  {{ cerrandoGestion() ? 'Cerrando…' : 'Confirmar cierre' }}
+                </button>
+              </div>
+            </form>
+          } @else if (formularioDecisionAbierto()) {
+            <form [formGroup]="formularioDecision" (ngSubmit)="registrarDecision()" novalidate>
+              <div class="mb-3">
+                <label for="decision-objecion" class="form-label">Decisión</label>
+                <textarea
+                  id="decision-objecion"
+                  class="form-control"
+                  rows="5"
+                  formControlName="decision"
+                  [attr.aria-invalid]="
+                    decisionEnviada() && formularioDecision.controls.decision.invalid
+                  "
+                  aria-describedby="decision-objecion-ayuda"
+                ></textarea>
+                <div id="decision-objecion-ayuda" class="form-text">
+                  Registre la decisión adoptada frente a la objeción.
+                </div>
+                @if (decisionEnviada() && formularioDecision.controls.decision.invalid) {
+                  <div class="text-danger mt-1" role="alert">
+                    Ingrese la decisión antes de guardarla.
+                  </div>
+                }
+              </div>
+
+              <div class="mb-3">
+                <label for="imponermedida-objecion" class="form-label">¿Imponer medida?</label>
+                <select
+                  id="imponermedida-objecion"
+                  class="form-select"
+                  formControlName="imponermedida"
+                >
+                  <option value="1">Sí</option>
+                  <option value="0">No</option>
+                </select>
+              </div>
+
+              <div class="mb-3">
+                <label for="conciliacion-objecion" class="form-label">Conciliación</label>
+                <textarea
+                  id="conciliacion-objecion"
+                  class="form-control"
+                  rows="3"
+                  formControlName="conciliacion"
+                ></textarea>
+              </div>
+
+              <div class="mb-3">
+                <label for="recurso-apelacion-objecion" class="form-label">
+                  Recurso de apelación
+                </label>
+                <textarea
+                  id="recurso-apelacion-objecion"
+                  class="form-control"
+                  rows="3"
+                  formControlName="recursoapelacion"
+                ></textarea>
+              </div>
+
+              @if (errorDecision()) {
+                <div class="alert alert-danger" role="alert">{{ errorDecision() }}</div>
+              }
+              <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary" [disabled]="guardandoDecision()">
+                  {{ guardandoDecision() ? 'Guardando…' : 'Registrar decisión' }}
+                </button>
+              </div>
+            </form>
+          } @else if (formularioGestionAbierto()) {
+            @if (iniciandoGestion()) {
+              <div class="text-center py-5 text-muted" role="status" aria-live="polite">
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Iniciando gestión…
+              </div>
+            } @else if (!gestionIniciada()) {
+              <div class="alert alert-danger" role="alert">{{ errorGestion() }}</div>
+              @if (puedeIniciarGestion()) {
+                <button type="button" class="btn btn-primary" (click)="reintentarInicioGestion()">
+                  Reintentar inicio de gestión
+                </button>
+              }
+            } @else if (!puedeRegistrarAnalisis()) {
+              <div class="alert alert-warning" role="alert">
+                No tiene permiso para registrar el análisis de esta objeción.
+              </div>
+            } @else {
+              <p>
+                Estado:
+                <strong>{{ datosGestion()?.estado_nombre ?? detalle()?.estado?.nombre }}</strong>
+              </p>
+              <p>
+                Inicio de gestión:
+                <strong>
+                  {{
+                    datosGestion()?.fecha_inicio_gestion ??
+                      detalle()?.fecha_inicio_gestion ??
+                      'Sin información'
+                  }}
+                </strong>
+              </p>
+              <form [formGroup]="formularioAnalisis" (ngSubmit)="registrarAnalisis()" novalidate>
+                <label for="analisis-objecion" class="form-label">Análisis</label>
+                <textarea
+                  id="analisis-objecion"
+                  class="form-control"
+                  rows="6"
+                  maxlength="10000"
+                  formControlName="analisis"
+                  [attr.aria-invalid]="
+                    analisisEnviado() && formularioAnalisis.controls.analisis.invalid
+                  "
+                  aria-describedby="analisis-objecion-ayuda"
+                ></textarea>
+                <div id="analisis-objecion-ayuda" class="form-text">
+                  {{ formularioAnalisis.controls.analisis.value.length }} / 10000 caracteres
+                </div>
+                @if (analisisEnviado() && formularioAnalisis.controls.analisis.invalid) {
+                  @if (formularioAnalisis.controls.analisis.hasError('maxlength')) {
+                    <div class="text-danger mt-1" role="alert">
+                      El análisis no puede superar los 10.000 caracteres.
+                    </div>
+                  } @else {
+                    <div class="text-danger mt-1" role="alert">
+                      Ingrese el análisis antes de guardarlo.
+                    </div>
+                  }
+                }
+                @if (errorGestion()) {
+                  <div class="alert alert-danger mt-3" role="alert">{{ errorGestion() }}</div>
+                }
+                <div class="d-flex justify-content-end mt-3">
+                  <button type="submit" class="btn btn-primary" [disabled]="guardandoAnalisis()">
+                    {{ guardandoAnalisis() ? 'Guardando…' : 'Registrar análisis' }}
+                  </button>
+                </div>
+              </form>
+            }
+          } @else if (detalle(); as objecion) {
+            @if (mensajeCierre()) {
+              <div class="alert alert-success" role="status">{{ mensajeCierre() }}</div>
+            }
+            @if (mensajeDecision()) {
+              <div class="alert alert-success" role="status">{{ mensajeDecision() }}</div>
+            }
+            @if (mensajeGestion()) {
+              <div class="alert alert-success" role="status">{{ mensajeGestion() }}</div>
+            }
+            <section
+              class="detalle-objecion-informacion mb-4"
+              aria-labelledby="informacion-objecion-titulo"
+            >
+              <div class="detalle-objecion-informacion__encabezado mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <div>
+                    <h3 class="h6 mb-1" id="informacion-objecion-titulo">
+                      Información de la objeción
+                    </h3>
+                    <p class="text-muted small mb-0">
+                      Datos de la objeción y del comparendo asociado.
+                    </p>
+                  </div>
+                  <span class="badge rounded-pill text-bg-primary">
+                    <i class="bi bi-circle-fill me-1" aria-hidden="true"></i>
+                    {{ objecion.estado?.nombre ?? 'Sin información' }}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <h4 class="h6 mb-3">Datos de la objeción</h4>
+                <dl class="row detalle-objecion-datos">
+                  <dt class="col-sm-3">Fecha de radicación</dt>
+                  <dd class="col-sm-9">
+                    {{ formatearFechaRadicacion(objecion.fechaobjecion) }}
+                  </dd>
+                  <dt class="col-sm-3">Radicado ORFEO</dt>
+                  <dd class="col-sm-9">
+                    {{ objecion.numero_radicado_orfeo ?? 'Sin información' }}
+                  </dd>
+                  <dt class="col-sm-3">Estado</dt>
+                  <dd class="col-sm-9">{{ objecion.estado?.nombre ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Comparendo</dt>
+                  <dd class="col-sm-9">{{ objecion.idcomparendo }}</dd>
+                  <dt class="col-sm-3">Argumentos</dt>
+                  <dd class="col-sm-9">{{ objecion.argumentos ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Teléfono</dt>
+                  <dd class="col-sm-9">{{ objecion.telefono ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Correo</dt>
+                  <dd class="col-sm-9">{{ objecion.email ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Dirección de notificación</dt>
+                  <dd class="col-sm-9">{{ objecion.direccionnotifica ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Imponer medida</dt>
+                  <dd class="col-sm-9">{{ textoImponerMedida(objecion.imponermedida) }}</dd>
+                  <dt class="col-sm-3">Conciliación</dt>
+                  <dd class="col-sm-9">{{ objecion.conciliacion ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Recurso de apelación</dt>
+                  <dd class="col-sm-9">{{ objecion.recursoapelacion ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Decisión</dt>
+                  <dd class="col-sm-9">{{ objecion.decision ?? 'Sin información' }}</dd>
+                </dl>
+
+                <hr />
+                <h4 class="h6 mb-3">Comparendo relacionado</h4>
+                <dl class="row detalle-objecion-datos mb-0">
+                  <dt class="col-sm-3">Expediente</dt>
+                  <dd class="col-sm-9">
+                    {{ objecion.comparendo.expediente ?? 'Sin información' }}
+                  </dd>
+                  <dt class="col-sm-3">Infractor</dt>
+                  <dd class="col-sm-9">
+                    {{ objecion.comparendo.nombreinfractor ?? '' }}
+                    {{ objecion.comparendo.apellidoinfractor ?? '' }}
+                  </dd>
+                  <dt class="col-sm-3">Identificación</dt>
+                  <dd class="col-sm-9">
+                    {{ objecion.comparendo.identificacioninfractor ?? 'Sin información' }}
+                  </dd>
+                  <dt class="col-sm-3">Fecha del comparendo</dt>
+                  <dd class="col-sm-9">
+                    {{ objecion.comparendo.fechacomparendo ?? 'Sin información' }}
+                  </dd>
+                  <dt class="col-sm-3">Inspección</dt>
+                  <dd class="col-sm-9">
+                    {{ objecion.comparendo.inspeccion ?? 'Sin información' }}
+                  </dd>
+                  <dt class="col-sm-3">Dirección</dt>
+                  <dd class="col-sm-9">{{ objecion.comparendo.direccion ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Hechos</dt>
+                  <dd class="col-sm-9">{{ objecion.comparendo.hechos ?? 'Sin información' }}</dd>
+                  <dt class="col-sm-3">Descargos</dt>
+                  <dd class="col-sm-9">{{ objecion.comparendo.descargos ?? 'Sin información' }}</dd>
+                </dl>
+              </div>
+            </section>
+
+            <section
+              class="detalle-objecion-seccion detalle-objecion-seccion--archivos mb-0"
+              aria-labelledby="archivos-objecion-titulo"
+            >
+              <div class="detalle-objecion-seccion__encabezado mb-3">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="detalle-objecion-seccion__icono" aria-hidden="true">
+                    <i class="bi bi-paperclip"></i>
+                  </span>
+                  <div>
+                    <h3 class="h6 mb-0" id="archivos-objecion-titulo">Archivos</h3>
+                    <p class="text-muted small mb-0">Documentos adjuntos a la objeción.</p>
+                  </div>
+                </div>
+              </div>
+              <div>
+                @if (objecion.archivos.length === 0) {
+                  <p class="text-muted mb-0">No hay archivos adjuntos.</p>
+                } @else {
+                  <p class="mb-0">{{ objecion.archivos.length }} archivo(s) adjunto(s).</p>
+                }
+              </div>
+            </section>
+
+            <section
+              class="detalle-objecion-seccion detalle-objecion-seccion--historial"
+              aria-labelledby="historial-objecion-titulo"
+            >
+              <div class="detalle-objecion-seccion__encabezado mb-3">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="detalle-objecion-seccion__icono" aria-hidden="true">
+                    <i class="bi bi-clock-history"></i>
+                  </span>
+                  <div>
+                    <h3 class="h6 mb-0" id="historial-objecion-titulo">Historial</h3>
+                    <p class="text-muted small mb-0">Registro cronológico de la gestión.</p>
+                  </div>
+                </div>
+              </div>
+              <div>
+                @if (objecion.historial_estados.length === 0) {
+                  <p class="text-muted mb-0">No hay cambios de estado registrados.</p>
+                } @else {
+                  <ol class="list-unstyled detalle-objecion-historial mb-0">
+                    @for (evento of ordenarHistorial(objecion.historial_estados); track $index) {
+                      <li class="detalle-objecion-historial__evento">
+                        <span class="detalle-objecion-historial__numero" aria-hidden="true">
+                          {{ $index + 1 }}
+                        </span>
+                        <div class="detalle-objecion-historial__contenido">
+                          <span class="detalle-objecion-historial__icono" aria-hidden="true">
+                            <i [class]="'bi ' + iconoEstadoHistorial(evento)"></i>
+                          </span>
+                          <div class="detalle-objecion-historial__datos">
+                            <div class="d-flex flex-wrap align-items-baseline gap-2">
+                              <strong>{{
+                                evento.estado_nuevo?.nombre ?? 'Registro de gestión'
+                              }}</strong>
+                              <time class="text-muted small">
+                                {{ evento.created_at | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }}
+                              </time>
+                            </div>
+                            @if (evento.usuario) {
+                              <div>
+                                {{ evento.usuario.first_name }} {{ evento.usuario.last_name }}
+                              </div>
+                            }
+                            @if (evento.observacion) {
+                              <div>{{ evento.observacion }}</div>
+                            }
+                          </div>
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                }
+              </div>
+            </section>
+          }
+        </div>
+
+        <div class="modal-footer">
+          @if (
+            formularioGestionAbierto() || formularioDecisionAbierto() || formularioCierreAbierto()
+          ) {
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              [disabled]="
+                iniciandoGestion() ||
+                guardandoAnalisis() ||
+                guardandoDecision() ||
+                cerrandoGestion()
+              "
+              (click)="volverAlDetalle()"
+            >
+              Volver al detalle
+            </button>
+          } @else {
+            @if (mostrarBotonRegistrarAnalisis()) {
+              <button type="button" class="btn btn-primary" (click)="abrirFormularioGestion()">
+                Registrar análisis
+              </button>
+            } @else if (mostrarBotonIniciarGestion()) {
+              <button type="button" class="btn btn-primary" (click)="abrirFormularioGestion()">
+                Iniciar gestión
+              </button>
+            }
+            @if (mostrarBotonRegistrarDecision()) {
+              <button type="button" class="btn btn-primary" (click)="abrirFormularioDecision()">
+                Registrar decisión
+              </button>
+            }
+            @if (mostrarBotonCerrarGestion()) {
+              <button type="button" class="btn btn-danger" (click)="abrirFormularioCierre()">
+                Cerrar gestión
+              </button>
+            }
+            <button type="button" class="btn btn-outline-secondary" (click)="cerrarDetalle()">
+              Cerrar
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show" aria-hidden="true"></div>
+}

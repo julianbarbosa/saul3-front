@@ -1,0 +1,554 @@
+<div
+  class="form-group campo"
+  [class.campo--error]="enError"
+  [class.campo--exito]="enExito"
+  [class.campo--deshabilitado]="readOnly"
+>
+  <label class="campo__label" [for]="id" [class.campo-etiqueta--oculta]="ocultarEtiqueta">
+    {{ label }}
+    @if (required) {
+      <span class="campo__requerido" aria-hidden="true">&nbsp;*</span>
+    }
+  </label>
+  <div class="input-group">
+    <input
+      class="form-control campo__control input-direccion__valor"
+      type="text"
+      [id]="id"
+      [placeholder]="readOnly ? '' : placeholder"
+      [value]="valorActual"
+      readonly
+      [required]="required"
+      [attr.aria-required]="required || null"
+      [attr.aria-invalid]="enError || null"
+      [attr.aria-describedby]="enError ? idError : null"
+      (click)="abrir()"
+      (keydown.enter)="abrir()"
+    />
+    @if (!readOnly) {
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        [attr.aria-label]="'Ingresar ' + label"
+        (click)="abrir()"
+      >
+        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+      </button>
+    }
+  </div>
+  @if (enError) {
+    <small class="campo__mensaje-error" [id]="idError" role="alert">{{ mensajeError }}</small>
+  }
+</div>
+
+@if (abierto()) {
+  <div
+    class="modal d-block input-direccion__modal"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-labelledby]="id + '-titulo'"
+  >
+    <div
+      class="modal-dialog modal-dialog-centered modal-dialog-scrollable"
+      [class.modal-lg]="paso() === 'formulario'"
+    >
+      <div class="modal-content shadow">
+        <div class="modal-header">
+          <h5 class="modal-title" [id]="id + '-titulo'">Ingreso de dirección</h5>
+          <button type="button" class="btn-close" aria-label="Cerrar" (click)="cerrar()"></button>
+        </div>
+
+        <div class="modal-body">
+          @if (paso() === 'inicio') {
+            <!-- 1. Ventana inicial: dirección o NPN -->
+            <label class="form-label fw-semibold" [for]="id + '-texto'"
+              >Ingrese la dirección o el NPN del predio</label
+            >
+            <input
+              class="form-control mb-1"
+              type="text"
+              maxlength="200"
+              placeholder="Ej.: Calle 47A Oeste # 5C BIS - 04, o el NPN"
+              [id]="id + '-texto'"
+              [value]="textoLibre()"
+              (input)="cambiarTextoLibre($event)"
+              (keydown.enter)="interpretar()"
+            />
+            <p class="form-text mt-0 mb-3">
+              Con la dirección, se separa en sus partes con las reglas de nomenclatura del DAPM. Con
+              el NPN, se traen las direcciones registradas del predio. Si la verificación con IA
+              está activa, puede tardar unos segundos.
+            </p>
+
+            @if (dudas().length > 0) {
+              <div class="alert alert-warning py-2" role="status">
+                <ul class="mb-0 ps-3">
+                  @for (duda of dudas(); track $index) {
+                    <li>{{ duda }}</li>
+                  }
+                </ul>
+              </div>
+            }
+
+            @if (errores().length > 0) {
+              <div class="alert alert-danger py-2" role="alert">
+                <ul class="mb-0 ps-3">
+                  @for (error of errores(); track $index) {
+                    <li>{{ error }}</li>
+                  }
+                </ul>
+              </div>
+            }
+
+            @if (direccionesPredio().length > 0) {
+              <p class="mb-1 fw-semibold">El predio tiene varias direcciones. Elija una:</p>
+              <div class="list-group mb-3">
+                @for (
+                  direccionPredio of direccionesPredio();
+                  track direccionPredio.idNomenclatura
+                ) {
+                  <button
+                    type="button"
+                    class="list-group-item list-group-item-action"
+                    (click)="elegirDireccionPredio(direccionPredio)"
+                  >
+                    {{ direccionPredio.direccionVisual || direccionPredio.direccion }}
+                    {{ direccionPredio.informacionAdicional }}
+                    @if (direccionPredio.estado) {
+                      <span class="text-muted small"> · {{ direccionPredio.estado }}</span>
+                    }
+                  </button>
+                }
+              </div>
+            }
+
+            <div class="d-flex justify-content-between align-items-center">
+              <button type="button" class="btn btn-link px-0" (click)="ingresarManual()">
+                Ingresar la dirección manualmente
+              </button>
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="cargando() || !textoLibre().trim()"
+                (click)="interpretar()"
+              >
+                Interpretar
+              </button>
+            </div>
+          } @else {
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="text-muted small">
+                @if (textoLibre().trim()) {
+                  Escrito: «{{ textoLibre() }}»
+                } @else {
+                  Ingreso manual
+                }
+              </span>
+              <span class="d-flex gap-3">
+                @if (paso() === 'resultado') {
+                  <button type="button" class="btn btn-link btn-sm px-0" (click)="corregir()">
+                    Corregir componentes
+                  </button>
+                }
+                <button type="button" class="btn btn-link btn-sm px-0" (click)="volverAlInicio()">
+                  Cambiar dirección o NPN
+                </button>
+              </span>
+            </div>
+
+            @if (verificacionIa(); as verificacion) {
+              <div
+                class="alert py-2"
+                [class.alert-success]="verificacion.estado === 'coincide'"
+                [class.alert-warning]="verificacion.estado === 'diferente'"
+                [class.alert-secondary]="
+                  verificacion.estado === 'no_disponible' || verificacion.estado === 'descartada'
+                "
+                role="status"
+              >
+                <strong>Verificación con IA:</strong> {{ verificacion.mensaje }}
+                @if (verificacion.diferencias.length > 0 || verificacion.dudas.length > 0) {
+                  <ul class="mb-0 ps-3">
+                    @for (diferencia of verificacion.diferencias; track diferencia.campo) {
+                      <li>
+                        {{ diferencia.campo }}: reglas «{{ diferencia.reglas || 'vacío' }}», IA «{{
+                          diferencia.ia || 'vacío'
+                        }}»
+                      </li>
+                    }
+                    @for (duda of verificacion.dudas; track $index) {
+                      <li>{{ duda }}</li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+
+            @if (dudas().length > 0) {
+              <div class="alert alert-warning py-2" role="status">
+                <ul class="mb-0 ps-3">
+                  @for (duda of dudas(); track $index) {
+                    <li>{{ duda }}</li>
+                  }
+                </ul>
+              </div>
+            }
+
+            @if (paso() === 'formulario') {
+              <!-- 2. Componentes -->
+              <fieldset class="input-direccion__grupo">
+                <legend>Vía principal</legend>
+                <div class="row g-2">
+                  <div class="col-6 col-md-3">
+                    <label class="form-label" [for]="id + '-via'">Tipo de vía *</label>
+                    <select
+                      class="form-select"
+                      [id]="id + '-via'"
+                      (change)="cambiarTexto('via', $event)"
+                    >
+                      <option value="" [selected]="!componentes().via">Seleccione</option>
+                      @for (opcion of opciones('tipoVia'); track opcion.estandar) {
+                        <option
+                          [value]="opcion.estandar"
+                          [selected]="opcion.estandar === componentes().via"
+                        >
+                          {{ opcion.texto }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label" [for]="id + '-numero-via'">Número *</label>
+                    <input
+                      class="form-control"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="3"
+                      [id]="id + '-numero-via'"
+                      [value]="componentes().numeroVia"
+                      (input)="cambiarTexto('numeroVia', $event)"
+                    />
+                  </div>
+                  <div class="col-4 col-md-2">
+                    <label class="form-label" [for]="id + '-letra-via'">Letra</label>
+                    <select
+                      class="form-select"
+                      [id]="id + '-letra-via'"
+                      (change)="cambiarTexto('letraVia', $event)"
+                    >
+                      <option value="" [selected]="!componentes().letraVia">—</option>
+                      @for (opcion of opciones('letraVia'); track opcion.estandar) {
+                        <option
+                          [value]="opcion.estandar"
+                          [selected]="opcion.estandar === componentes().letraVia"
+                        >
+                          {{ opcion.estandar }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-3 col-md-2 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                      <input
+                        class="form-check-input"
+                        type="checkbox"
+                        [id]="id + '-bis-via'"
+                        [checked]="componentes().bisVia"
+                        (change)="cambiarBis('bisVia', $event)"
+                      />
+                      <label class="form-check-label" [for]="id + '-bis-via'">BIS</label>
+                    </div>
+                  </div>
+                  <div class="col-5 col-md-3">
+                    <label class="form-label" [for]="id + '-sector-via'">Sector</label>
+                    <select
+                      class="form-select"
+                      [id]="id + '-sector-via'"
+                      (change)="cambiarTexto('sectorVia', $event)"
+                    >
+                      <option value="" [selected]="!componentes().sectorVia">—</option>
+                      @for (opcion of opciones('sectorVia'); track opcion.estandar) {
+                        <option
+                          [value]="opcion.estandar"
+                          [selected]="opcion.estandar === componentes().sectorVia"
+                        >
+                          {{ opcion.texto }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="input-direccion__grupo">
+                <legend># Cruce</legend>
+                <div class="row g-2">
+                  <div class="col-6 col-md-3">
+                    <label class="form-label" [for]="id + '-tipo-cruce'">Tipo de vía</label>
+                    <select
+                      class="form-select"
+                      [id]="id + '-tipo-cruce'"
+                      (change)="cambiarTexto('tipoViaCruce', $event)"
+                    >
+                      <option value="" [selected]="!componentes().tipoViaCruce">—</option>
+                      @for (opcion of opciones('tipoViaCruce'); track opcion.estandar) {
+                        <option
+                          [value]="opcion.estandar"
+                          [selected]="opcion.estandar === componentes().tipoViaCruce"
+                        >
+                          {{ opcion.texto }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label" [for]="id + '-numero-cruce'">Número *</label>
+                    <input
+                      class="form-control"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="3"
+                      [id]="id + '-numero-cruce'"
+                      [value]="componentes().numeroCruce"
+                      (input)="cambiarTexto('numeroCruce', $event)"
+                    />
+                  </div>
+                  <div class="col-4 col-md-2">
+                    <label class="form-label" [for]="id + '-letra-cruce'">Letra</label>
+                    <select
+                      class="form-select"
+                      [id]="id + '-letra-cruce'"
+                      (change)="cambiarTexto('letraCruce', $event)"
+                    >
+                      <option value="" [selected]="!componentes().letraCruce">—</option>
+                      @for (opcion of opciones('letraCruce'); track opcion.estandar) {
+                        <option
+                          [value]="opcion.estandar"
+                          [selected]="opcion.estandar === componentes().letraCruce"
+                        >
+                          {{ opcion.estandar }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-3 col-md-2 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                      <input
+                        class="form-check-input"
+                        type="checkbox"
+                        [id]="id + '-bis-cruce'"
+                        [checked]="componentes().bisCruce"
+                        (change)="cambiarBis('bisCruce', $event)"
+                      />
+                      <label class="form-check-label" [for]="id + '-bis-cruce'">BIS</label>
+                    </div>
+                  </div>
+                  <div class="col-5 col-md-3">
+                    <label class="form-label" [for]="id + '-sector-cruce'">Sector</label>
+                    <select
+                      class="form-select"
+                      [id]="id + '-sector-cruce'"
+                      (change)="cambiarTexto('sectorCruce', $event)"
+                    >
+                      <option value="" [selected]="!componentes().sectorCruce">—</option>
+                      @for (opcion of opciones('sectorCruce'); track opcion.estandar) {
+                        <option
+                          [value]="opcion.estandar"
+                          [selected]="opcion.estandar === componentes().sectorCruce"
+                        >
+                          {{ opcion.texto }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                </div>
+              </fieldset>
+
+              <div class="row g-2">
+                <div class="col-6 col-md-3">
+                  <fieldset class="input-direccion__grupo">
+                    <legend>- Placa</legend>
+                    <label class="form-label visually-hidden" [for]="id + '-placa'">Placa</label>
+                    <input
+                      class="form-control"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="4"
+                      placeholder="Placa *"
+                      [id]="id + '-placa'"
+                      [value]="componentes().placa"
+                      (input)="cambiarTexto('placa', $event)"
+                    />
+                  </fieldset>
+                </div>
+                <div class="col-12 col-md-9">
+                  <fieldset class="input-direccion__grupo">
+                    <legend>Información adicional</legend>
+                    <div class="input-group mb-2">
+                      <label class="visually-hidden" [for]="id + '-complemento'">Complemento</label>
+                      <select
+                        class="form-select"
+                        [id]="id + '-complemento'"
+                        (change)="cambiarComplementoTipo($event)"
+                      >
+                        <option value="" [selected]="!complementoTipo()">Complemento</option>
+                        @for (opcion of opciones('complemento'); track opcion.estandar) {
+                          <option
+                            [value]="opcion.estandar"
+                            [selected]="opcion.estandar === complementoTipo()"
+                          >
+                            {{ opcion.texto }}
+                          </option>
+                        }
+                      </select>
+                      <label class="visually-hidden" [for]="id + '-complemento-valor'"
+                        >Valor del complemento</label
+                      >
+                      <input
+                        class="form-control"
+                        type="text"
+                        maxlength="20"
+                        placeholder="Valor"
+                        [id]="id + '-complemento-valor'"
+                        [value]="complementoValor()"
+                        (input)="cambiarComplementoValor($event)"
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-outline-primary"
+                        [disabled]="!complementoTipo() || !complementoValor().trim()"
+                        (click)="agregarComplemento()"
+                      >
+                        Agregar
+                      </button>
+                    </div>
+                    <label class="visually-hidden" [for]="id + '-informacion-adicional'"
+                      >Información adicional</label
+                    >
+                    <input
+                      class="form-control"
+                      type="text"
+                      maxlength="150"
+                      placeholder="Ej.: AP 301 TO 2"
+                      [id]="id + '-informacion-adicional'"
+                      [value]="componentes().informacionAdicional"
+                      (input)="cambiarTexto('informacionAdicional', $event)"
+                    />
+                  </fieldset>
+                </div>
+              </div>
+            }
+
+            @if (errores().length > 0) {
+              <div class="alert alert-danger py-2" role="alert">
+                <ul class="mb-0 ps-3">
+                  @for (error of errores(); track $index) {
+                    <li>{{ error }}</li>
+                  }
+                </ul>
+              </div>
+            }
+
+            @if (paso() === 'formulario') {
+              <div class="d-flex justify-content-end mb-3">
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  [disabled]="cargando()"
+                  (click)="validarDireccion()"
+                >
+                  Validar dirección
+                </button>
+              </div>
+            }
+
+            <!-- 3. Resultado -->
+            @if (resultado(); as normalizada) {
+              <section class="input-direccion__resultado" aria-live="polite">
+                <p class="mb-1">
+                  <strong>{{ normalizada.direccionVisual }}</strong>
+                </p>
+                <p class="mb-2 text-muted small">
+                  Se guarda como: {{ normalizada.direccion }}
+                  @if (normalizada.informacionAdicional) {
+                    {{ normalizada.informacionAdicional }}
+                  }
+                </p>
+                <p class="mb-2" [class.text-success]="normalizada.estaRegistrada">
+                  @if (normalizada.estaRegistrada) {
+                    <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                    La dirección está registrada en la base de nomenclatura.
+                  } @else {
+                    <i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>
+                    La dirección no está registrada en la base de nomenclatura. Puede usarla como
+                    nueva.
+                  }
+                </p>
+
+                <div role="radiogroup" [attr.aria-label]="'Dirección a usar'">
+                  @for (
+                    coincidencia of normalizada.coincidencias;
+                    track coincidencia.idNomenclatura
+                  ) {
+                    <div class="form-check">
+                      <input
+                        class="form-check-input"
+                        type="radio"
+                        [name]="id + '-opcion'"
+                        [id]="id + '-opcion-' + coincidencia.idNomenclatura"
+                        [checked]="opcionElegida() === claveCoincidencia(coincidencia)"
+                        (change)="elegirOpcion(claveCoincidencia(coincidencia))"
+                      />
+                      <label
+                        class="form-check-label"
+                        [for]="id + '-opcion-' + coincidencia.idNomenclatura"
+                      >
+                        {{ coincidencia.direccionVisual || coincidencia.direccion }}
+                        {{ coincidencia.informacionAdicional }}
+                        <span class="text-muted small">
+                          · NPN {{ coincidencia.npn || 'sin NPN' }}
+                          @if (coincidencia.estado) {
+                            · {{ coincidencia.estado }}
+                          }
+                        </span>
+                      </label>
+                    </div>
+                  }
+                  <div class="form-check">
+                    <input
+                      class="form-check-input"
+                      type="radio"
+                      [name]="id + '-opcion'"
+                      [id]="id + '-opcion-nueva'"
+                      [checked]="opcionElegida() === opcionNueva"
+                      (change)="elegirOpcion(opcionNueva)"
+                    />
+                    <label class="form-check-label" [for]="id + '-opcion-nueva'"
+                      >Usar como dirección nueva</label
+                    >
+                  </div>
+                </div>
+              </section>
+            }
+          }
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-link" (click)="cerrar()">Cancelar</button>
+          @if (paso() !== 'inicio') {
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="!puedeUsar()"
+              (click)="usar()"
+            >
+              Agregar dirección
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show" aria-hidden="true"></div>
+}

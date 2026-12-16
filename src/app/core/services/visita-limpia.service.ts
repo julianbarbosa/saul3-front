@@ -146,20 +146,25 @@ export class VisitaLimpiaService {
     cat: VisitaCategoria,
     configuracion?: ConfiguracionFormulario,
   ): VisitaCategoria {
-    const origenACopia = new Map<VisitaCampo, VisitaCampo>();
+    // El JSON del API repite cada campo en `campos` y en las celdas de `tabla`/`bloques`:
+    // llegan como objetos distintos. Se unen por `id` para que la pantalla, el guardado y
+    // la validación de obligatorios trabajen sobre el mismo objeto.
+    const copiaPorId = new Map<number, VisitaCampo>();
     const campos = cat.campos.map((campo) => {
       const copia = this.clonarCampo(campo, configuracion);
-      origenACopia.set(campo, copia);
+      if (!copiaPorId.has(campo.id)) {
+        copiaPorId.set(campo.id, copia);
+      }
       return copia;
     });
 
-    const tabla = this.copiarTabla(cat.tabla, origenACopia, configuracion);
+    const tabla = this.copiarTabla(cat.tabla, copiaPorId, configuracion);
     const bloques = (
       cat.bloques ?? [{ tabla: cat.tabla, campos: this.camposSinTabla(cat.campos, cat.tabla) }]
     ).map((bloque) => ({
-      tabla: this.copiarTabla(bloque.tabla, origenACopia, configuracion),
+      tabla: this.copiarTabla(bloque.tabla, copiaPorId, configuracion),
       campos: bloque.campos.map(
-        (campo) => this.copiaDeCelda(campo, origenACopia, configuracion) ?? campo,
+        (campo) => this.copiaDeCelda(campo, copiaPorId, configuracion) ?? campo,
       ),
     }));
 
@@ -350,7 +355,7 @@ export class VisitaLimpiaService {
 
   private copiarTabla(
     tabla: VisitaTabla | null,
-    origenACopia: Map<VisitaCampo, VisitaCampo>,
+    copiaPorId: Map<number, VisitaCampo>,
     configuracion?: ConfiguracionFormulario,
   ): VisitaTabla | null {
     if (!tabla) {
@@ -361,14 +366,16 @@ export class VisitaLimpiaService {
       tituloIndependiente: tabla.tituloIndependiente,
       filas: tabla.filas.map((fila) => ({
         titulo: fila.titulo,
-        celdas: fila.celdas.map((celda) => this.copiaDeCelda(celda, origenACopia, configuracion)),
+        celdas: fila.celdas.map((celda) => this.copiaDeCelda(celda, copiaPorId, configuracion)),
       })),
     };
   }
 
   private camposSinTabla(campos: VisitaCampo[], tabla: VisitaTabla | null): VisitaCampo[] {
-    const enTabla = new Set(tabla?.filas.flatMap((fila) => fila.celdas) ?? []);
-    return campos.filter((campo) => !enTabla.has(campo));
+    const enTabla = new Set(
+      tabla?.filas.flatMap((fila) => fila.celdas.map((celda) => celda?.id)) ?? [],
+    );
+    return campos.filter((campo) => !enTabla.has(campo.id));
   }
 
   private limpiarCampo(
@@ -376,7 +383,9 @@ export class VisitaLimpiaService {
     configuracion?: ConfiguracionFormulario,
   ): VisitaCampo {
     const opciones = it.parametros?.opciones;
+    const opcionesDominio = this.opcionesDominio(it.parametros?.opcionesDominio);
     return {
+      ...(opcionesDominio ? { opcionesDominio } : {}),
       id: it.idItemVisita,
       codigo: it.codigo,
       nombre: it.nombre.trim(),
@@ -394,23 +403,43 @@ export class VisitaLimpiaService {
     };
   }
 
+  /** [{id, nombre}] del API → opciones del select (valor = id como texto, etiqueta = nombre). */
+  private opcionesDominio(
+    lista: unknown,
+  ): { value: string; label: string }[] | null {
+    if (!Array.isArray(lista)) {
+      return null;
+    }
+    const opciones = lista
+      .filter(
+        (opcion): opcion is { id: number | string; nombre: string } =>
+          typeof opcion === 'object' &&
+          opcion !== null &&
+          (typeof opcion.id === 'number' || typeof opcion.id === 'string') &&
+          typeof opcion.nombre === 'string',
+      )
+      .map((opcion) => ({ value: String(opcion.id), label: opcion.nombre }));
+    return opciones.length > 0 ? opciones : null;
+  }
+
   private clonarCampo(campo: VisitaCampo, configuracion?: ConfiguracionFormulario): VisitaCampo {
     return {
       ...campo,
       opciones: campo.opciones ? [...campo.opciones] : null,
+      ...(campo.opcionesDominio ? { opcionesDominio: [...campo.opcionesDominio] } : {}),
       clase: this.resolverClase(campo.tipo, campo.soloLectura, campo.clase, configuracion),
     };
   }
 
   private copiaDeCelda(
     celda: VisitaCampo | null,
-    origenACopia: Map<VisitaCampo, VisitaCampo>,
+    copiaPorId: Map<number, VisitaCampo>,
     configuracion?: ConfiguracionFormulario,
   ): VisitaCampo | null {
     if (!celda) {
       return null;
     }
-    return origenACopia.get(celda) ?? this.clonarCampo(celda, configuracion);
+    return copiaPorId.get(celda.id) ?? this.clonarCampo(celda, configuracion);
   }
 
   private resolverClase(

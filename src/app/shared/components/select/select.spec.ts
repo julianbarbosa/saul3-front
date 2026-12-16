@@ -22,7 +22,8 @@ describe('Select', () => {
 
   describe('estados KIT UI SAUL3', () => {
     const raiz = (): HTMLElement => fixture.nativeElement;
-    const control = (): HTMLSelectElement => raiz().querySelector('select')!;
+    const disparador = (): HTMLButtonElement => raiz().querySelector('.campo__disparador')!;
+    const selectNativo = (): HTMLSelectElement => raiz().querySelector('select.campo__nativo-oculto')!;
     const error = (): HTMLElement | null => raiz().querySelector('.campo__mensaje-error');
     const pintar = async (): Promise<void> => {
       fixture.detectChanges();
@@ -39,19 +40,19 @@ describe('Select', () => {
 
     it('muestra el asterisco y aria-required, sin error antes de tocar el campo', () => {
       expect(raiz().querySelector('.campo__requerido')).not.toBeNull();
-      expect(control().getAttribute('aria-required')).toBe('true');
+      expect(disparador().getAttribute('aria-required')).toBe('true');
       expect(error()).toBeNull();
     });
 
     it('error al salir vacío y éxito al diligenciar', async () => {
-      control().dispatchEvent(new Event('blur'));
+      disparador().dispatchEvent(new Event('blur'));
       await pintar();
       expect(error()?.textContent?.trim()).toBe('Campo requerido*');
-      expect(control().getAttribute('aria-invalid')).toBe('true');
-      expect(control().getAttribute('aria-describedby')).toBe('nombre-error');
+      expect(disparador().getAttribute('aria-invalid')).toBe('true');
+      expect(disparador().getAttribute('aria-describedby')).toBe('nombre-error');
 
-      control().value = 'Opcion 1';
-      control().dispatchEvent(new Event('change'));
+      selectNativo().value = 'Opcion 1';
+      selectNativo().dispatchEvent(new Event('change'));
       await pintar();
       expect(error()).toBeNull();
       expect(raiz().querySelector('.campo--exito')).not.toBeNull();

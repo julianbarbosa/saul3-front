@@ -28,6 +28,7 @@ describe('FormatoTextoService', () => {
     ['ALTURA SÓTANO (mts)', 'Altura Sótano (mts)'],
     ['AREA UAR (mt2)', 'Área UAR (mt2)'],
     ['ALTURA MÁXIMA CERRAMIENTO PERIMETRAL (mt)', 'Altura Máxima Cerramiento Perimetral (mt)'],
+    ['VERIFICACIÓN DE PARAMENTOS (mL)', 'Verificación de Paramentos (ml)'],
     ['ITEM3', 'Ítem3'],
   ])('%j → %j', (entrada, esperado) => {
     expect(servicio.formatearTitulo(entrada)).toBe(esperado);

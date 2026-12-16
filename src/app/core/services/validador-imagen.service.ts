@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 /** Tope por imagen. Una foto de cámara de celular ronda los 2–8 MB. */
-export const IMAGEN_TAMANO_MAXIMO_BYTES = 10 * 1024 * 1024;
+export const IMAGEN_TAMANO_MAXIMO_BYTES = 5 * 1024 * 1024;
 
 /** Lo que acepta el `<input type="file">`: el navegador filtra, pero no se confía en él. */
 export const IMAGEN_ACCEPT = '.png,.jpeg,.jpg,image/png,image/jpeg';

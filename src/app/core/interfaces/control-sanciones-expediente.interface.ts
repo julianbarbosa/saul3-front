@@ -46,6 +46,9 @@ export interface ComparendoResumen {
   fechacomparendo?: FechaLegacy | string;
   porcentajeIncremento?: number | null;
   nombreInfractor?: string;
+  identificacioncustodio?: string | null;
+  tipoidentificacioncustodio?: string | null;
+  nombreCustodio?: string | null;
   comparendoxmedidacorrectiva?: ComparendoXMedidaCorrectivaResumen[];
   medidasCorrectivas?: ComparendoXMedidaCorrectivaResumen[];
 }
@@ -121,6 +124,8 @@ export interface ExpedienteFisicoRespuesta {
 
 export interface ExpedienteListadoItem {
   id: number;
+  /** Número de expediente del comparendo (p. ej. 76-001-6-…); usar al abrir gestión. */
+  expediente?: string | null;
   formato?: string;
   nombre?: string;
   updatedAt?: FechaLegacy;

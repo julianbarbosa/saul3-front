@@ -1,30 +1,63 @@
 @if (visible) {
-  <div
-    class="modal d-block app-modal-mensaje"
-    tabindex="-1"
-    role="dialog"
-    aria-modal="true"
-    [attr.aria-labelledby]="'modal-mensaje-titulo'"
-  >
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content shadow">
-        <div class="modal-header border-0 pb-0" [ngClass]="claseEncabezado()">
-          <h5 class="modal-title" id="modal-mensaje-titulo">{{ titulo }}</h5>
-          <button
-            type="button"
-            class="btn-close btn-close-white"
-            aria-label="Cerrar"
-            (click)="solicitarCierre()"
-          ></button>
-        </div>
-        <div class="modal-body">
-          <p class="mb-0">{{ mensaje }}</p>
-        </div>
-        <div class="modal-footer border-0 pt-0">
-          <button type="button" class="btn btn-primary" (click)="solicitarCierre()">Aceptar</button>
+  <div class="container-modal-govco app-modal-mensaje" role="presentation">
+    <div
+      class="modal-container-govco"
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="idTitulo"
+    >
+      <div class="modal-dialog modal-dialog-govco">
+        <div
+          class="modal-content modal-content-govco"
+          [class.modal-content-govco--contenido]="esContenido()"
+        >
+          @if (esContenido()) {
+            <button type="button" class="modal-cerrar" aria-label="Cerrar" (click)="solicitarCierre()">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+            <h2 class="modal-title-govco modal-titulo-contenido" [id]="idTitulo">{{ titulo }}</h2>
+            @if (subtitulo.trim()) {
+              <p class="modal-subtitulo">{{ subtitulo }}</p>
+            }
+            <p class="modal-text-govco modal-texto-contenido">{{ mensaje }}</p>
+            <!-- Campos del contenedor (p. ej. un motivo); solo en la variante «contenido». -->
+            <div class="modal-campos-contenido">
+              <ng-content />
+            </div>
+            <div class="modal-footer-govco modal-footer-contenido">
+              <ng-container [ngTemplateOutlet]="acciones" />
+            </div>
+          } @else {
+            <div class="modal-body modal-body-govco center-elements-govco">
+              <div class="modal-icon">
+                <span class="modal-icon-govco" [class]="claseIcono()" aria-hidden="true">
+                  <i class="bi" [class]="iconoBootstrap()"></i>
+                </span>
+              </div>
+              <h3 class="modal-title-govco" [class]="claseTitulo()" [id]="idTitulo">{{ titulo }}</h3>
+              <p class="modal-text-govco modal-text-center-govco">{{ mensaje }}</p>
+            </div>
+            <div class="modal-footer-govco modal-footer-alerta">
+              <ng-container [ngTemplateOutlet]="acciones" />
+            </div>
+          }
         </div>
       </div>
     </div>
   </div>
-  <div class="modal-backdrop fade show" aria-hidden="true" (click)="solicitarCierre()"></div>
+  <div class="app-modal-mensaje__backdrop" aria-hidden="true" (click)="solicitarCierre()"></div>
 }
+
+<ng-template #acciones>
+  <div class="modal-acciones" [class.modal-acciones--solo]="!conBotonSecundario">
+    <app-button [label]="etiquetaBoton" [relleno]="true" (clicked)="solicitarCierre()" />
+    @if (conBotonSecundario) {
+      <app-button
+        [label]="etiquetaBotonSecundario"
+        [variante]="varianteBotonSecundario"
+        (clicked)="solicitarSecundaria()"
+      />
+    }
+  </div>
+</ng-template>

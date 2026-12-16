@@ -657,6 +657,95 @@ describe('VisitaLimpiaService', () => {
     expect(campo.valor).toBe('localizacion-guardada.png');
   });
 
+  it('con el formulario ya armado por saul3 (JSON), cada celda es el mismo objeto que su campo', () => {
+    // Igual que la respuesta real: el JSON repite el campo en `campos` y en las celdas,
+    // y al parsearlo quedan como objetos distintos.
+    const propietario: VisitaCampo = {
+      id: 354,
+      codigo: 'v5_nombre_propietario',
+      nombre: 'Nombre propietario',
+      tipo: 'texto-min',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura: false,
+      requerido: true,
+      valor: 'Ana',
+    };
+    const suelto: VisitaCampo = {
+      ...propietario,
+      id: 355,
+      codigo: 'v5_id_propietario',
+      nombre: 'Id',
+    };
+    const tabla = {
+      encabezados: ['Ítem', 'Valor'],
+      tituloIndependiente: true,
+      filas: [{ titulo: 'Propietario', celdas: [propietario] }],
+    };
+    const api = JSON.parse(
+      JSON.stringify([
+        {
+          id: 9,
+          nombre: 'Datos generales',
+          posicion: 1,
+          descripcion: null,
+          campos: [propietario, suelto],
+          tabla,
+          bloques: [{ tabla, campos: [suelto] }],
+        },
+      ]),
+    );
+
+    const [categoria] = servicio.limpiar(api);
+
+    expect(categoria.tabla?.filas[0].celdas[0]).toBe(categoria.campos[0]);
+    expect(categoria.bloques?.[0].tabla?.filas[0].celdas[0]).toBe(categoria.campos[0]);
+    expect(categoria.bloques?.[0].campos[0]).toBe(categoria.campos[1]);
+    expect(categoria.campos[0].requerido).toBe(true);
+  });
+
+  it('sin bloques del API deja fuera de la tabla, por id, los campos que ya están en ella', () => {
+    const base: VisitaCampo = {
+      id: 1,
+      codigo: 'a',
+      nombre: 'A',
+      tipo: 'texto-min',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura: false,
+      valor: '',
+    };
+    const enTabla = base;
+    const suelto = { ...base, id: 2, codigo: 'b', nombre: 'B' };
+    const api = JSON.parse(
+      JSON.stringify([
+        {
+          id: 3,
+          nombre: 'Datos',
+          posicion: 1,
+          descripcion: null,
+          campos: [enTabla, suelto],
+          tabla: {
+            encabezados: ['Ítem', 'A'],
+            tituloIndependiente: true,
+            filas: [{ titulo: 'x', celdas: [enTabla] }],
+          },
+        },
+      ]),
+    );
+
+    const [categoria] = servicio.limpiar(api);
+
+    expect(categoria.bloques?.map((bloque) => bloque.campos.map((campo) => campo.id))).toEqual([
+      [2],
+    ]);
+    expect(categoria.bloques?.[0].campos[0]).toBe(categoria.campos[1]);
+  });
+
   it('serializa vacío, cero, falso y nulo sin mezclarlos', () => {
     expect(serializarValorVisita(null)).toBe('null');
     expect(serializarValorVisita(undefined)).toBe('null');

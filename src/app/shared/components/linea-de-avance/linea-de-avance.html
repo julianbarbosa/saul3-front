@@ -1,0 +1,43 @@
+<ol class="pasos">
+  @for (paso of pasos; track paso.id; let i = $index, ultimo = $last) {
+    @let estadoActual = estado(i);
+    <li
+      class="paso"
+      [class.paso--actual]="estadoActual === 'actual'"
+      [class.paso--hecho]="estadoActual === 'hecho'"
+      [class.paso--pendiente]="estadoActual === 'pendiente'"
+      [id]="idPaso(paso)"
+    >
+      <h3 class="paso__titulo">
+        <button
+          type="button"
+          class="paso__encabezado"
+          [attr.aria-expanded]="estadoActual === 'actual'"
+          [attr.aria-controls]="idCuerpo(paso)"
+          [attr.aria-current]="estadoActual === 'actual' ? 'step' : null"
+          (click)="abrir.emit(i)"
+        >
+          <span class="paso__numero" aria-hidden="true">{{ i + 1 }}</span>
+          <span class="paso__nombre">{{ paso.nombre }}</span>
+          <span class="visually-hidden">, {{ textoEstado(i) }}</span>
+        </button>
+      </h3>
+      <!-- [hidden] y no @if: el contenido (campos, valores, mapa) se conserva al cambiar de paso. -->
+      <div class="paso__cuerpo" [id]="idCuerpo(paso)" [hidden]="estadoActual !== 'actual'">
+        <div class="paso__tarjeta">
+          @if (contenido) {
+            <ng-container
+              [ngTemplateOutlet]="contenido"
+              [ngTemplateOutletContext]="{ $implicit: paso, indice: i }"
+            />
+          }
+          @if (!ultimo) {
+            <div class="paso__acciones">
+              <app-button [label]="textoContinuar" [relleno]="true" (clicked)="continuar.emit(i)" />
+            </div>
+          }
+        </div>
+      </div>
+    </li>
+  }
+</ol>

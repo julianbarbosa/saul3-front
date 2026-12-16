@@ -79,9 +79,34 @@
   }
 }
 
-/* Desde 768px el menú siempre está visible y no hace falta el botón. */
+/* Desde 768px el menú siempre está visible y no hace falta el botón.
+   La columna es el elemento fijo: el menú solo no puede pegarse porque su padre mide lo mismo que él. */
 @media (min-width: 768px) {
   .boton-menu {
     display: none;
+  }
+
+  .custom-col-md-2 {
+    position: sticky;
+    top: calc(var(--ssj-header-alto, 0px) + var(--ssj-banner-alto, 0px));
+    align-self: flex-start;
+    z-index: 20;
+    max-height: calc(100vh - var(--ssj-header-alto, 0px) - var(--ssj-banner-alto, 0px));
+    overflow-y: auto;
+  }
+}
+
+/* Columna estrecha cuando el menú está retraído (solo iconos). */
+@media (min-width: 768px) {
+  .custom-col-md-2:has(app-menu.menu-host--retraido) {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 5.25rem;
+  }
+
+  .custom-col-md-2:has(app-menu.menu-host--retraido) + .custom-col-md-10 {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
   }
 }

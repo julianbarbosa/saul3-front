@@ -101,3 +101,10 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Editar y eliminar la imagen guardada, uno al lado del otro (se apilan si no caben). */
+.gestion-imagen__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

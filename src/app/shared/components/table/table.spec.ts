@@ -17,6 +17,45 @@ describe('Table', () => {
     await fixture.whenStable();
   });
 
+  it('pinta los botones de acción de la tabla y emite el clic', () => {
+    const clic = vi.spyOn(component.accionClick, 'emit');
+    fixture.componentRef.setInput('columns', [{ label: 'Nombre', campo: 'nombre' }]);
+    fixture.componentRef.setInput('data', [{ id: 7, nombre: 'Ana', cerrada: true }]);
+    fixture.componentRef.setInput('acciones', [
+      { id: 'aprobar', icono: 'clipboard-check', etiqueta: 'Aprobar' },
+      {
+        id: 'editar',
+        icono: 'pencil',
+        etiqueta: 'Editar',
+        variante: 'primario',
+        visible: (fila: { cerrada: boolean }) => !fila.cerrada,
+      },
+      {
+        id: 'anular',
+        icono: 'x-lg',
+        etiqueta: 'Anular',
+        variante: 'peligro',
+        deshabilitado: () => true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const botones = Array.from(
+      fixture.nativeElement.querySelectorAll('.tabla-accion'),
+    ) as HTMLButtonElement[];
+    expect(botones.map((boton) => boton.getAttribute('aria-label'))).toEqual(['Aprobar', 'Anular']);
+    expect(botones[1]?.disabled).toBe(true);
+
+    botones[0]?.click();
+    expect(clic).toHaveBeenCalledWith({
+      id: 'aprobar',
+      fila: { id: 7, nombre: 'Ana', cerrada: true },
+    });
+
+    botones[1]?.click();
+    expect(clic).toHaveBeenCalledTimes(1);
+  });
+
   it('se crea', () => {
     expect(component).toBeTruthy();
   });
@@ -30,6 +69,31 @@ describe('Table', () => {
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement | null;
     expect(input).toBeTruthy();
     expect(input?.getAttribute('placeholder')).toBe('Nombre');
+  });
+
+  it('muestra filtros de entrada sobre los encabezados indicados', async () => {
+    fixture.componentRef.setInput('columns', [
+      { label: 'Identificación', campo: 'identificacion', filtroEntrada: true, filtroInputmode: 'numeric' },
+      { label: 'Nombre Infractor', campo: 'nombreInfractor', filtroEntrada: true },
+      { label: 'Contacto', campo: 'contacto' },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const filaFiltros = fixture.nativeElement.querySelector(
+      'thead tr.fila-filtros-columnas',
+    ) as HTMLTableRowElement | null;
+    const inputs = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        'thead tr.fila-filtros-columnas input',
+      ) as NodeListOf<HTMLInputElement>,
+    );
+
+    expect(filaFiltros?.nextElementSibling?.querySelectorAll('th')).toHaveLength(3);
+    expect(inputs).toHaveLength(2);
+    expect(inputs[0]?.getAttribute('aria-label')).toBe('Filtrar por Identificación');
+    expect(inputs[0]?.getAttribute('inputmode')).toBe('numeric');
+    expect(inputs[1]?.getAttribute('aria-label')).toBe('Filtrar por Nombre Infractor');
   });
 
   it('emite filtersChange con el mapa de filtros superiores', () => {
