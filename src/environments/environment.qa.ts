@@ -1,5 +1,7 @@
 export const environment = {
   production: false,
+  /** Diagnóstico de la aplicación en consola. Quality y producción lo dejan en false. */
+  enableDebugLogs: false,
   TYSA_API_URL: 'https://saul.cali.gov.co/tramites-api',
   SAUL3_API_URL: 'https://saul.cali.gov.co/qa/saul3/api',
   ARCGIS_API_KEY: '.',

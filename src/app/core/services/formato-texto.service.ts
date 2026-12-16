@@ -1,5 +1,7 @@
-import { Injectable, isDevMode } from '@angular/core';
+import { Injectable } from '@angular/core';
 
+import { environment } from '../../../environments/environment';
+import { diagnostico } from '../diagnostico';
 import { CORRECCIONES_TILDES } from '../constants/correcciones-tildes';
 import { VisitaCampo, VisitaCategoria, VisitaTabla } from '../interfaces/visita.interface';
 import { corregirSiglas, formatearTitulo as tipoTitulo, SIGLAS_TITULO, vieneSinCaja } from '../../shared/utils/formatear-titulo';
@@ -87,10 +89,10 @@ export class FormatoTextoService {
   }
 
   private avisarTildeFaltante(palabra: string): void {
-    if (!isDevMode() || !/cions?$/.test(palabra) || this.tieneTilde(palabra) || this.avisadas.has(palabra)) {
+    if (!environment.enableDebugLogs || !/cions?$/.test(palabra) || this.tieneTilde(palabra) || this.avisadas.has(palabra)) {
       return;
     }
     this.avisadas.add(palabra);
-    console.warn('[FormatoTexto] Posible tilde faltante:', palabra);
+    diagnostico('warn', '[FormatoTexto] Posible tilde faltante: ' + palabra);
   }
 }

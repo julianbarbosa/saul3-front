@@ -8,6 +8,7 @@ import {
   EstadoFinalVisita,
   VisitaDetalle,
 } from '../../../core/interfaces/visita.interface';
+import { diagnostico } from '../../../core/diagnostico';
 import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { ModalMensajeVariante } from '../../../shared/components/modal-mensaje/modal-mensaje';
@@ -147,7 +148,7 @@ export class CambioEstadoVisitaService {
       );
       return null;
     } catch (error) {
-      console.error('No se pudo cambiar el estado de la visita', error);
+      diagnostico('error', 'No se pudo cambiar el estado de la visita', error);
       return mensajeErrorCambioEstado(error);
     } finally {
       this.cambiandoEstado.set(false);
@@ -167,7 +168,7 @@ export class CambioEstadoVisitaService {
     this.visitaService.listarEstadosFinales().subscribe({
       next: (opciones) => this.estadosFinales.set(opciones),
       error: (error: unknown) => {
-        console.error('No se pudo consultar el estado final de visita', error);
+        diagnostico('error', 'No se pudo consultar el estado final de visita', error);
         alFallar('No se pudo cargar la lista «Estado final de visita». Recargue la página.');
       },
     });

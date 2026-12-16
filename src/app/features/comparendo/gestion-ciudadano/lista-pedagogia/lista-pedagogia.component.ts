@@ -12,6 +12,7 @@ import {
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { diagnostico } from 'src/app/core/diagnostico';
 import { ResponseI } from 'src/app/core/interfaces/response.interface';
 import { PedagogiaService, ProgramacionPedagogia } from 'src/app/core/services/pedagogia.service';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
@@ -167,13 +168,10 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
 
     this.pedagogiaService.getProgramacionPedagogia(numeroComparendo, identificacion).subscribe({
       next: (resp) => {
-        console.log('Respuesta API:', resp);
-        console.log('Data es array:', Array.isArray(resp.data));
-
         const cursos = this.extraerCursos(resp);
+        diagnostico('log', 'Programación pedagógica recibida. Data es array: ' + Array.isArray(resp.data));
+        diagnostico('log', 'Cursos asignados: ' + cursos.length);
         this.cursos.set(cursos);
-
-        console.log('Cursos asignados:', cursos);
 
         if (cursos.length === 0 && !this.errorAlCargar()) {
           this.errorMensajeCarga.set(
@@ -183,6 +181,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
         this.cargando.set(false);
       },
       error: (err) => {
+        diagnostico('error', 'Error al cargar pedagogías', err);
         this.errorAlCargar.set(true);
         this.errorMensajeCarga.set(
           err?.error?.msg ||
@@ -190,7 +189,6 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
           'No fue posible cargar las actividades pedagógicas.',
         );
         this.cargando.set(false);
-        console.error('Error al cargar pedagogías', err);
       },
     });
   }
@@ -307,6 +305,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
         this.inscripcionCompletada.emit();
       },
       error: (err) => {
+        diagnostico('error', 'Error al inscribir', err);
         const msg: string = err?.error?.msg || err?.error?.message || '';
         if (msg.toLowerCase().includes('ya tiene una pedagogía activa')) {
           this.yaInscrito = true;
@@ -315,7 +314,6 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
           this.errorInscripcion = true;
           this.errorMensajeInscripcion = msg || `Error ${err?.status ?? ''}`;
         }
-        console.error('Error al inscribir:', err);
       }
     });
   }
@@ -358,7 +356,7 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
   imprimirComprobante(): void {
     const id = Number(this.pedagogiaId);
     if (!id) {
-      console.error('No se encontró el ID de inscripción para generar el certificado');
+      diagnostico('error', 'No se encontró el ID de inscripción para generar el certificado');
       return;
     }
     this.pedagogiaService.certificadoInscripcionPedagogia(id).subscribe({
@@ -370,9 +368,9 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
-      }
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado', error);
+      },
     });
   }
 
@@ -400,8 +398,8 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         salir();
       },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado', error);
         salir();
       }
     });
@@ -417,9 +415,9 @@ export class ListaPedagogiaComponent implements OnInit, OnChanges {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado de asistencia', err);
-      }
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado de asistencia', error);
+      },
     });
   }
 }

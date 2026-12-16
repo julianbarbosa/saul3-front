@@ -2,6 +2,7 @@ import { AfterViewInit, Component, ElementRef, OnInit, ViewChild, inject, signal
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ListaComparendosComponent } from '../lista-comparendos/lista-comparendos.component';
+import { diagnostico } from 'src/app/core/diagnostico';
 import { FormularioHelper } from 'src/app/core/helpers/formulario.helper';
 import { ComparendoService, TipoDocIdentificacionApi } from 'src/app/core/services/comparendo.service';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
@@ -168,8 +169,8 @@ export class MainComponent implements OnInit, AfterViewInit {
         this.busquedaRealizada.set(true);
         this.cargandoBusqueda.set(false);
       },
-      error: (err: unknown) => {
-        console.error('Error al consultar comparendos:', err);
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al consultar comparendos', error);
         this.comparendos.set([]);
         this.busquedaRealizada.set(true);
         this.cargandoBusqueda.set(false);
@@ -192,8 +193,8 @@ export class MainComponent implements OnInit, AfterViewInit {
     setTimeout(() => this.identificacionInput?.nativeElement.focus());
   }
 
-  verMasInfo(card: InfoCard): void {
+  verMasInfo(_card: InfoCard): void {
     // TODO: integrar con el servicio o módulo de consulta (chat / FAQ).
-    console.log('Consultar información:', card.prompt);
+    diagnostico('log', 'Consultar información');
   }
 }

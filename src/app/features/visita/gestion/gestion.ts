@@ -24,6 +24,7 @@ import {
 } from '../../../core/interfaces/visita.interface';
 import { DireccionSeleccionada } from '../../../core/interfaces/nomenclatura.interface';
 import { Barrio, CatastroService } from '../../../core/services/catastro.service';
+import { diagnostico } from '../../../core/diagnostico';
 import { FormatoTextoService } from '../../../core/services/formato-texto.service';
 import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaLimpiaService } from '../../../core/services/visita-limpia.service';
@@ -273,11 +274,11 @@ export class Gestion implements OnInit, OnDestroy {
       const formulario = await this.formatoTextoService.formatearFormulario(
         this.visitaLimpiaService.limpiar(formularioRaw, configuracionVisita),
       );
-      console.log(formulario);
       this.dataForm.set(formulario);
+      diagnostico('log', 'Formulario de visita cargado');
     } catch (error) {
+      diagnostico('error', 'No se pudo generar el formulario de la visita', error);
       // Antes, este error cortaba el método y nunca se consultaba el encabezado.
-      console.error('No se pudo generar el formulario de la visita', error);
       if (this.idVisita === idVisita) {
         this.dataForm.set([]);
         this.mensajeError.set(
@@ -302,7 +303,7 @@ export class Gestion implements OnInit, OnDestroy {
         this.cambioEstado.cargarEstadosFinales(visita, (mensaje) => this.mensajeError.set(mensaje));
       }
     } catch (error) {
-      console.error('No se pudo consultar la visita', error);
+      diagnostico('error', 'No se pudo consultar la visita', error);
       // Si ya hay un aviso (por ejemplo, del formulario), no se reemplaza.
       if (this.idVisita === idVisita && !this.mensajeError()) {
         this.mensajeError.set(
@@ -427,7 +428,7 @@ export class Gestion implements OnInit, OnDestroy {
       this.mensajeExito.set('El PDF de la visita se generó correctamente.');
     } catch (error) {
       pestana?.close();
-      console.error('No se pudo generar el PDF de la visita', error);
+      diagnostico('error', 'No se pudo generar el PDF de la visita', error);
       this.mensajeError.set(await mensajeErrorInforme(error));
     } finally {
       this.generandoInforme.set(false);

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { diagnostico } from '../../../core/diagnostico';
 import { ResponseI } from '../../../core/interfaces/response.interface';
 import {
   ComportamientoContrario,
@@ -178,6 +179,7 @@ export class CrearPedagogia implements OnInit {
         this.seleccionados.set(new Set());
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al crear pedagogía', error);
         this.guardando.set(false);
         const httpError = error instanceof HttpErrorResponse ? error : null;
         const cuerpo = this.aRegistro(httpError?.error);
@@ -188,7 +190,6 @@ export class CrearPedagogia implements OnInit {
             this.textoError(cuerpo?.['msg']) ??
             'No fue posible crear la pedagogía. Intente nuevamente.',
         });
-        console.error('Error al crear pedagogía:', error);
       },
     });
   }
@@ -210,6 +211,7 @@ export class CrearPedagogia implements OnInit {
         this.sincronizarOpcionesFiltro(resultado.comportamientos);
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al consultar comportamientos contrarios', error);
         this.cargandoComportamientos.set(false);
         this.comportamientos.set([]);
         const httpError = error instanceof HttpErrorResponse ? error : null;
@@ -221,7 +223,6 @@ export class CrearPedagogia implements OnInit {
               ? 'No tiene permiso para consultar los comportamientos contrarios.'
               : 'No fue posible cargar los comportamientos contrarios.'),
         );
-        console.error('Error al consultar comportamientos contrarios:', error);
       },
     });
   }

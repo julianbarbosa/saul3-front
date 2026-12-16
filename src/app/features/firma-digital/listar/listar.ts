@@ -6,6 +6,7 @@ import {
 } from '../../../shared/components/table/table';
 import { PageHeader } from '../../../shared/components/header/header';
 import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
+import { diagnostico } from '../../../core/diagnostico';
 import {
   ProcesoFirmaListadoItem,
   ProcesoFirmaService,
@@ -112,6 +113,7 @@ export class Listar implements OnInit {
         }
       },
       error: (err: unknown) => {
+        diagnostico('error', 'Error al listar procesos de firma', err);
         this.cargando.set(false);
         this.todasLasFilas.set([]);
         this.total.set(0);
@@ -124,7 +126,6 @@ export class Listar implements OnInit {
             ? 'Usted no tiene permiso para realizar esta acción.'
             : 'Error consultando procesos de firma.');
         this.mostrarModalMensaje(mensaje, 'error');
-        console.error('Error al listar procesos de firma:', err);
       },
     });
   }
