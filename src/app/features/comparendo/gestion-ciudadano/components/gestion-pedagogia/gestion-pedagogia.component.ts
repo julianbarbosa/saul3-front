@@ -1,5 +1,6 @@
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { diagnostico } from 'src/app/core/diagnostico';
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
 import {
   PedagogiaInscripcion,
@@ -123,7 +124,9 @@ export class GestionPedagogiaComponent {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: () => undefined,
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado', error);
+      },
     });
   }
 
@@ -138,7 +141,9 @@ export class GestionPedagogiaComponent {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: () => undefined,
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado de asistencia', error);
+      },
     });
   }
 }

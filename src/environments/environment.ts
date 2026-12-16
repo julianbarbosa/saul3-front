@@ -1,5 +1,7 @@
 export const environment = {
   production: false,
+  /** Diagnóstico de la aplicación en consola. Quality y producción lo dejan en false. */
+  enableDebugLogs: true,
   TYSA_API_URL: 'https://saul-qa.cali.gov.co/tramites-api',
   SAUL3_API_URL: 'http://localhost:8000/api',
 

@@ -3,6 +3,7 @@ import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } f
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { diagnostico } from '../../../core/diagnostico';
 import { ResponseI } from '../../../core/interfaces/response.interface';
 import { PermisosService } from '../../../core/services/permisos.service';
 import {
@@ -204,6 +205,7 @@ export class ListarPedagogia implements OnInit {
         this.comportamientosDisponibles.set(true);
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al cargar datos para editar pedagogía', error);
         if (cargaId !== this.cargaEdicionId || !this.modalEdicionAbierto()) {
           return;
         }
@@ -307,6 +309,7 @@ export class ListarPedagogia implements OnInit {
         this.cargarListado();
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al actualizar pedagogía', error);
         this.guardando.set(false);
         this.errorEdicion.set(
           this.mensajeError(error, 'No fue posible actualizar la pedagogía. Intente nuevamente.'),
@@ -335,6 +338,7 @@ export class ListarPedagogia implements OnInit {
         this.page = 1;
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al listar pedagogías', error);
         this.cargando.set(false);
         this.filas.set([]);
         this.error.set(this.mensajeError(error, 'No fue posible cargar las pedagogías.'));

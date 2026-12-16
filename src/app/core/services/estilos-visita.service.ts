@@ -3,6 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 
+import { environment } from '../../../environments/environment';
+import { diagnostico } from '../diagnostico';
+
 import type { EtiquetaVariante } from '../../shared/components/etiqueta/etiqueta';
 
 /**
@@ -212,6 +215,7 @@ export class EstilosVisitaService {
   private readonly documento = inject(DOCUMENT);
   private readonly router = inject(Router);
   private iniciado = false;
+  private revisionDesborde: ReturnType<typeof setTimeout> | null = null;
 
   /** Inserta la hoja de estilos una sola vez y sigue la navegación para activar/desactivar Visitas. */
   iniciar(): void {
@@ -225,7 +229,14 @@ export class EstilosVisitaService {
       .pipe(filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd))
       .subscribe((evento) => {
         this.sincronizar(evento.urlAfterRedirects);
+        this.programarRevisionDesborde();
       });
+    if (environment.enableDebugLogs) {
+      this.documento.defaultView?.addEventListener('resize', () =>
+        this.programarRevisionDesborde(),
+      );
+      this.programarRevisionDesborde();
+    }
   }
 
   /**
@@ -260,6 +271,25 @@ export class EstilosVisitaService {
         const fin = Math.round(elemento.getBoundingClientRect().left + elemento.scrollWidth);
         return `${nombre} (llega a ${fin}px, pantalla ${ancho}px)`;
       });
+  }
+
+  private programarRevisionDesborde(): void {
+    if (!environment.enableDebugLogs || typeof setTimeout === 'undefined') {
+      return;
+    }
+    if (this.revisionDesborde !== null) {
+      clearTimeout(this.revisionDesborde);
+    }
+    this.revisionDesborde = setTimeout(() => {
+      this.revisionDesborde = null;
+      const culpables = this.elementosDesbordados();
+      if (culpables.length > 0) {
+        diagnostico(
+          'warn',
+          '[EstilosVisita] Elementos más anchos que la pantalla:\n' + culpables.join('\n'),
+        );
+      }
+    }, 2000);
   }
 
   /** Clases para un título. Ej.: `<h2 [class]="estilos.claseTitulo(2)">`. */

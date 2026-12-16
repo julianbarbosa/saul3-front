@@ -6,6 +6,7 @@ import {
   AccionAdministrativaVisita,
   VisitaAccionRespuesta,
 } from '../../../core/interfaces/visita.interface';
+import { diagnostico } from '../../../core/diagnostico';
 import { VisitaService } from '../../../core/services/visita.service';
 import { VarianteBoton } from '../../../shared/components/button/button';
 
@@ -149,6 +150,7 @@ export class AccionesAdministrativasVisitaService {
         configuracion.vuelveABandeja,
       );
     } catch (error) {
+      diagnostico('error', 'No se pudo hacer la acción administrativa de la visita', error);
       return this.resultado(false, mensajeError(error));
     } finally {
       this.ejecutando.set(false);

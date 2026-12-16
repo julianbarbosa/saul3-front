@@ -10,6 +10,7 @@ import {
   inject,
 } from '@angular/core';
 import type MapView from '@arcgis/core/views/MapView';
+import { diagnostico } from '../../../core/diagnostico';
 import { environment } from '../../../../environments/environment';
 
 @Component({
@@ -113,7 +114,8 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
       });
 
       this.mapView.graphics.add(marker);
-    } catch {
+    } catch (error) {
+      diagnostico('error', 'No se pudo inicializar el mapa ArcGIS', error);
       this.showMapError();
     }
   }

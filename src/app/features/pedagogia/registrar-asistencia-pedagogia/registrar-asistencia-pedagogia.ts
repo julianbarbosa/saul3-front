@@ -2,6 +2,7 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { diagnostico } from '../../../core/diagnostico';
 import { ResponseI } from '../../../core/interfaces/response.interface';
 import { FormViewerField } from '../../../shared/components/form-viewer/form-viewer-field';
 import { FormViewer } from '../../../shared/components/form-viewer/form-viewer';
@@ -232,6 +233,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
       error: (err: unknown) => {
+        diagnostico('error', 'Error al imprimir asistencia de pedagogía', err);
         this.imprimiendo.set(false);
         const httpError = err instanceof HttpErrorResponse ? err : null;
         const cuerpo = httpError?.error as { message?: string; msg?: string } | null;
@@ -323,6 +325,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
         });
       },
       error: (err: unknown) => {
+        diagnostico('error', 'Error al registrar asistencia de pedagogía', err);
         this.guardandoAsistencia.set(false);
         this.confirmacionVisible.set(false);
         const httpError = err instanceof HttpErrorResponse ? err : null;
@@ -364,6 +367,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
         this.page = 1;
       },
       error: (err: unknown) => {
+        diagnostico('error', 'Error al consultar asistentes de pedagogía', err);
         this.cargando.set(false);
         this.asistentes.set([]);
         this.sincronizarOpcionesFiltro([]);

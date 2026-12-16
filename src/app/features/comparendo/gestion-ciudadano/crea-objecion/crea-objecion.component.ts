@@ -19,6 +19,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { finalize, timeout } from 'rxjs';
 
+import { diagnostico } from 'src/app/core/diagnostico';
 import { CrearObjecionService } from 'src/app/core/services/crear-objecion.service';
 
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
@@ -215,6 +216,7 @@ export class CreaObjecionComponent implements OnInit {
 
     if (!this.idComparendo) {
 
+      diagnostico('error', 'No se encontró el comparendo en el estado de navegación.');
 
       this.errorAlCargar = true;
       this.cargando = false;
@@ -231,6 +233,7 @@ export class CreaObjecionComponent implements OnInit {
     // Sincronizar estado.
     this.busquedaState.comparendoId = this.idComparendo;
 
+    diagnostico('log', 'Iniciando validación interna del comparendo.');
     this.verificarValidarObjecion();
 
   }
@@ -290,6 +293,7 @@ export class CreaObjecionComponent implements OnInit {
       .subscribe({
 
         next: (resp: any) => {
+          diagnostico('log', 'Validación de objeción respondida');
 
           /*
            * Soportar respuesta directa o encapsulada
@@ -335,6 +339,11 @@ export class CreaObjecionComponent implements OnInit {
             ) || null;
 
 
+          diagnostico(
+            'log',
+            `Estado de validación: puedeObjetar=${this.puedeObjetar}, maxDias=${this.maxDias ?? ''}`,
+          );
+
           if (!this.puedeObjetar) {
 
             this.mensajeNoPuedeObjetar =
@@ -349,6 +358,7 @@ export class CreaObjecionComponent implements OnInit {
         },
 
         error: (err) => {
+          diagnostico('error', 'Error validando objeción', err);
           this.errorAlCargar = true;
           this.puedeObjetar = false;
 
@@ -538,6 +548,7 @@ export class CreaObjecionComponent implements OnInit {
       .subscribe({
 
         next: (resp: any) => {
+          diagnostico('log', 'Radicación de objeción respondida');
 
           if (resp?.success === false) {
 
@@ -571,6 +582,7 @@ export class CreaObjecionComponent implements OnInit {
         },
 
         error: (err) => {
+          diagnostico('error', 'Error radicando objeción', err);
           this.errorEnvio = true;
 
           this.mensajeErrorEnvio =
@@ -644,9 +656,8 @@ export class CreaObjecionComponent implements OnInit {
 
         },
 
-        error: () => {
-
-
+        error: (error: unknown) => {
+          diagnostico('error', 'Error al descargar certificado', error);
         },
 
       });

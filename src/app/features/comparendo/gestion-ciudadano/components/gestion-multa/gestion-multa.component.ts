@@ -1,5 +1,6 @@
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { diagnostico } from 'src/app/core/diagnostico';
 import { CrearObjecionService } from 'src/app/core/services/crear-objecion.service';
 import { CrearReciboPagoService } from 'src/app/core/services/crear-recibo.service';
 
@@ -172,7 +173,9 @@ export class GestionMultaComponent {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: () => undefined,
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado de objeción', error);
+      },
     });
   }
 }

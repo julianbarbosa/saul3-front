@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { diagnostico } from '../../../core/diagnostico';
 import { ResponseI } from '../../../core/interfaces/response.interface';
 import {
   CapacitadorPedagogia,
@@ -239,6 +240,7 @@ export class ProgramarPedagogia implements OnInit {
         this.formularioEnviado.set(false);
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al crear programación de pedagogía', error);
         this.guardando.set(false);
         const httpError = error instanceof HttpErrorResponse ? error : null;
         const cuerpo = this.aRegistro(httpError?.error);
@@ -275,6 +277,7 @@ export class ProgramarPedagogia implements OnInit {
         this.fechas.set(resultado.fechas);
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al cargar los datos de programación de pedagogía', error);
         this.cargandoInicial.set(false);
         const httpError = error instanceof HttpErrorResponse ? error : null;
         const cuerpo = this.aRegistro(httpError?.error);

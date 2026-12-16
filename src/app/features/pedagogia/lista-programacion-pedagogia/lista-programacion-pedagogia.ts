@@ -3,6 +3,7 @@ import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } f
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { diagnostico } from '../../../core/diagnostico';
 import { Button } from '../../../shared/components/button/button';
 import { Etiqueta } from '../../../shared/components/etiqueta/etiqueta';
 import { PageHeader } from '../../../shared/components/header/header';
@@ -285,6 +286,7 @@ export class ListaProgramacionPedagogia implements OnInit {
         this.perPageComparendosDisponibles = resultado.perPage;
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al buscar comparendos disponibles', error);
         if (busquedaId !== this.busquedaComparendosId || !this.modalAgregarAsistenteAbierto()) {
           return;
         }
@@ -338,6 +340,7 @@ export class ListaProgramacionPedagogia implements OnInit {
           this.cargarListado();
         },
         error: (error: unknown) => {
+          diagnostico('error', 'Error al agregar asistente a la programación', error);
           this.agregandoAsistenteId.set(null);
           this.errorAgregarAsistente.set(
             this.mensajeErrorComparendos(error, 'No fue posible agregar el asistente.'),
@@ -418,6 +421,7 @@ export class ListaProgramacionPedagogia implements OnInit {
         }
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al cargar datos para editar programación de pedagogía', error);
         if (cargaId !== this.edicionCargaId || !this.modalEdicionAbierto()) {
           return;
         }
@@ -567,6 +571,7 @@ export class ListaProgramacionPedagogia implements OnInit {
         this.cargarListado();
       },
       error: (error: unknown) => {
+        diagnostico('error', 'Error al actualizar programación de pedagogía', error);
         this.guardandoEdicion.set(false);
         const httpError = error instanceof HttpErrorResponse ? error : null;
         const cuerpo = this.aRegistro(httpError?.error);
@@ -934,6 +939,7 @@ export class ListaProgramacionPedagogia implements OnInit {
         this.page = 1;
       },
       error: (err: unknown) => {
+        diagnostico('error', 'Error al listar programaciones de pedagogía', err);
         this.cargando.set(false);
         this.filas.set([]);
         const httpError = err instanceof HttpErrorResponse ? err : null;

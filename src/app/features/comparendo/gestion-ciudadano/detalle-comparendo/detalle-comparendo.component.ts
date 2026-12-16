@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, OnInit, Output, inject, signal } from '
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { diagnostico } from 'src/app/core/diagnostico';
 import { GestionMultaComponent } from '../components/gestion-multa/gestion-multa.component';
 import { GestionPedagogiaComponent } from '../components/gestion-pedagogia/gestion-pedagogia.component';
 import {
@@ -116,7 +117,8 @@ export class DetalleComparendoComponent implements OnInit {
           this.cargando.set(false);
         }
       },
-      error: () => {
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al consultar el detalle', error);
         this.errorAlCargar.set(true);
         this.cargando.set(false);
       },
@@ -498,6 +500,7 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   pagarMulta(): void {
+    diagnostico('log', 'Pagar multa del comparendo');
   }
 
   generarRecibo(): void {
@@ -538,6 +541,7 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   conmutarComparendo(): void {
+    diagnostico('log', 'Iniciar conmutación del comparendo');
   }
 
   recargarDetalleTrasPedagogia(): void {
@@ -559,7 +563,9 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: () => undefined,
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado', error);
+      },
     });
   }
 
@@ -575,7 +581,9 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: () => undefined,
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado de asistencia', error);
+      },
     });
   }
 
@@ -591,7 +599,9 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: () => undefined,
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado de objeción', error);
+      },
     });
   }
 
@@ -624,5 +634,6 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   solicitarConmutacion(): void {
+    diagnostico('log', 'Solicitar conmutación');
   }
 }
