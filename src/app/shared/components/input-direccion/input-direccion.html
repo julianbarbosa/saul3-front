@@ -13,17 +13,20 @@
   <div class="input-group">
     <input
       class="form-control campo__control input-direccion__valor"
+      [class.input-direccion__valor--editable]="editable && !readOnly"
       type="text"
       [id]="id"
       [placeholder]="readOnly ? '' : placeholder"
       [value]="valorActual"
-      readonly
+      [readOnly]="!editable || readOnly"
       [required]="required"
       [attr.aria-required]="required || null"
       [attr.aria-invalid]="enError || null"
       [attr.aria-describedby]="enError ? idError : null"
-      (click)="abrir()"
-      (keydown.enter)="abrir()"
+      (click)="alPulsarCampo()"
+      (keydown.enter)="alPulsarCampo()"
+      (input)="escribir($event)"
+      (blur)="marcarTocado()"
     />
     @if (!readOnly) {
       <button

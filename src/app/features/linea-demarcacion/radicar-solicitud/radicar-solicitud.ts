@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -8,9 +8,14 @@ import {
   Validators,
 } from '@angular/forms';
 
+import {
+  PersonaRegistraduria,
+  RegistraduriaService,
+} from '../../../core/services/registraduria.service';
 import { Button } from '../../../shared/components/button/button';
 import { SelectBarrio } from '../../../shared/components/composites/select-barrio/select-barrio';
 import { PageHeader } from '../../../shared/components/header/header';
+import { InputDireccion } from '../../../shared/components/input-direccion/input-direccion';
 import { InputText } from '../../../shared/components/input-text/input-text';
 import { Select } from '../../../shared/components/select/select';
 
@@ -57,11 +62,15 @@ function matriculaValida(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-radicar-solicitud',
-  imports: [ReactiveFormsModule, PageHeader, InputText, Select, SelectBarrio, Button],
+  imports: [ReactiveFormsModule, PageHeader, InputText, InputDireccion, Select, SelectBarrio, Button],
   templateUrl: './radicar-solicitud.html',
   styleUrl: './radicar-solicitud.css',
 })
 export class RadicarSolicitud {
+  private readonly registraduria = inject(RegistraduriaService);
+  private consultaIdentificacion = 0;
+  private ultimaIdentificacionOk = '';
+
   readonly titulo = 'Solicitud de Líneas de Demarcación';
   readonly tiposDocumento = [
     { value: '1', label: 'Cédula' },
@@ -90,6 +99,9 @@ export class RadicarSolicitud {
   });
 
   readonly enviado = signal(false);
+  readonly consultandoIdentificacion = signal(false);
+  readonly errorIdentificacion = signal('');
+  readonly avisoIdentificacion = signal('');
 
   get zonaUrbana(): boolean {
     return this.formulario.controls.zona.value === 'urbana';
@@ -104,11 +116,78 @@ export class RadicarSolicitud {
     this.formulario.controls.correo.markAsTouched();
   }
 
+  mensajeIdentificacion(): string {
+    return this.errorIdentificacion() || 'La identificación es obligatoria';
+  }
+
+  identificacionInvalida(): boolean {
+    return this.errorIdentificacion() !== '';
+  }
+
   actualizar(campo: CampoTexto, valor: string): void {
-    this.formulario.controls[campo].setValue(this.normalizar(campo, valor));
+    const normalizado = this.normalizar(campo, valor);
+    this.formulario.controls[campo].setValue(normalizado);
+    if (campo === 'identificacion') {
+      this.errorIdentificacion.set('');
+      this.avisoIdentificacion.set('');
+    }
+    if (campo === 'tipoDocumento' && normalizado === '1') {
+      this.consultarIdentificacion();
+    }
+  }
+
+  /**
+   * Consulta la cédula en Registraduría y completa los datos del solicitante
+   * que vengan en la respuesta. El NIT no se consulta.
+   */
+  consultarIdentificacion(): void {
+    const tipo = this.formulario.controls.tipoDocumento.value;
+    const identificacion = this.formulario.controls.identificacion.value.trim();
+    if (tipo === '2' || !identificacion) {
+      return;
+    }
+    if (!/^\d+$/.test(identificacion)) {
+      this.errorIdentificacion.set('La identificación debe contener solo números.');
+      return;
+    }
+    if (identificacion === this.ultimaIdentificacionOk) {
+      return;
+    }
+
+    const consulta = ++this.consultaIdentificacion;
+    this.consultandoIdentificacion.set(true);
+    this.errorIdentificacion.set('');
+    this.avisoIdentificacion.set('');
+    this.registraduria.consultarPersona(identificacion).subscribe({
+      next: (persona) => {
+        if (consulta !== this.consultaIdentificacion) {
+          return;
+        }
+        this.consultandoIdentificacion.set(false);
+        if (!persona) {
+          this.errorIdentificacion.set('No se encontró la identificación en la Registraduría.');
+          return;
+        }
+        this.aplicarPersona(persona);
+        this.ultimaIdentificacionOk = identificacion;
+        this.avisoIdentificacion.set('Datos del solicitante tomados de la Registraduría.');
+      },
+      error: () => {
+        if (consulta !== this.consultaIdentificacion) {
+          return;
+        }
+        this.consultandoIdentificacion.set(false);
+        this.errorIdentificacion.set(
+          'No fue posible consultar la identificación en la Registraduría.',
+        );
+      },
+    });
   }
 
   private normalizar(campo: CampoTexto, valor: string): string {
+    if (campo === 'identificacion') {
+      return valor.replace(/\D/g, '');
+    }
     if (campo === 'npn') {
       return valor.replace(/\D/g, '').slice(0, 30);
     }
@@ -150,5 +229,37 @@ export class RadicarSolicitud {
       barrio: '',
     });
     this.enviado.set(false);
+    this.consultandoIdentificacion.set(false);
+    this.errorIdentificacion.set('');
+    this.avisoIdentificacion.set('');
+    this.ultimaIdentificacionOk = '';
+    this.consultaIdentificacion += 1;
   }
+
+  private aplicarPersona(persona: PersonaRegistraduria): void {
+    const nombre = unir(persona.primerNombre, persona.segundoNombre);
+    const apellido = unir(persona.primerApellido, persona.particula, persona.segundoApellido);
+    if (nombre) {
+      this.formulario.controls.nombre.setValue(nombre);
+    }
+    if (apellido) {
+      this.formulario.controls.apellido.setValue(apellido);
+    }
+    if (persona.correo) {
+      this.formulario.controls.correo.setValue(persona.correo);
+    }
+    if (persona.telefono) {
+      this.formulario.controls.telefono.setValue(persona.telefono);
+    }
+    if (persona.direccion) {
+      this.formulario.controls.direccionSolicitante.setValue(persona.direccion);
+    }
+    if (!this.formulario.controls.tipoDocumento.value) {
+      this.formulario.controls.tipoDocumento.setValue('1');
+    }
+  }
+}
+
+function unir(...partes: string[]): string {
+  return partes.map((parte) => parte.trim()).filter(Boolean).join(' ');
 }

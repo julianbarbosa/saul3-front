@@ -78,6 +78,24 @@ describe('InputDireccion', () => {
     expect(input.value).toBe('CL 5 38 20');
   });
 
+  it('con editable permite escribir la dirección y la emite', () => {
+    fixture.componentRef.setInput('editable', true);
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('#campo-dir') as HTMLInputElement;
+    expect(input.readOnly).toBe(false);
+
+    const emitidos: string[] = [];
+    component.valueChange.subscribe((valor) => emitidos.push(valor));
+    input.value = 'Calle 10 20 30';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component.value).toBe('Calle 10 20 30');
+    expect(emitidos).toEqual(['Calle 10 20 30']);
+    expect(component.abierto()).toBe(false);
+  });
+
   it('en solo lectura no abre la ventana', () => {
     fixture.componentRef.setInput('readOnly', true);
     component.abrir();
