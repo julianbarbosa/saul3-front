@@ -11,7 +11,7 @@ import {
 
 import { ValidacionCampo } from '../validacion-campo';
 
-export type SelectOption = string | { value: string; label: string };
+export type SelectOption = string | { value: string; label: string; icono?: string };
 
 @Component({
   selector: 'app-select',
@@ -41,6 +41,22 @@ export class Select extends ValidacionCampo {
 
   optionLabel(option: SelectOption): string {
     return typeof option === 'string' ? option : option.label;
+  }
+
+  optionIcono(option: SelectOption): string | null {
+    if (typeof option === 'string' || !option.icono) {
+      return null;
+    }
+    const icono = option.icono.trim();
+    return icono !== '' ? icono : null;
+  }
+
+  iconoSeleccionado(): string | null {
+    if (this.vacio) {
+      return null;
+    }
+    const encontrada = this.options.find((opcion) => this.optionValue(opcion) === this.valorActual);
+    return encontrada ? this.optionIcono(encontrada) : null;
   }
 
   trackOption(option: SelectOption): string {

@@ -72,10 +72,18 @@
 }
 
 :host .campo__disparador-texto {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+:host .campo__opcion-icono {
+  flex-shrink: 0;
+  font-size: 1rem;
+  line-height: 1;
 }
 
 :host .campo__select--abierto .campo__disparador {
@@ -161,6 +169,9 @@
 }
 
 :host .campo__opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   padding: 0.625rem 0.75rem;
   color: var(--select-texto);
   font-family: 'Nunito Sans', sans-serif;

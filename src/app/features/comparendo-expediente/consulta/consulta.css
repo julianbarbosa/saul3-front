@@ -1,0 +1,31 @@
+.consulta-ee__filtros {
+  max-width: none;
+}
+
+.consulta-ee__acciones app-button {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 768px) {
+  .consulta-ee__acciones app-button {
+    flex: 0 1 auto;
+  }
+}
+
+.consulta-ee__ayuda {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
+.consulta-ee__tabla {
+  overflow-x: auto;
+}
+
+.consulta-ee__tabla {
+  font-size: 0.8125rem;
+}
+
+.contenedor-tabla.cargando {
+  opacity: 0.65;
+  pointer-events: none;
+}
