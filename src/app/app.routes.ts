@@ -39,6 +39,13 @@ export const routes: Routes = [
           import('./features/comparendo/comparendo-module').then((m) => m.ComparendoModule),
       },
       {
+        path: 'comparendo-expediente',
+        loadChildren: () =>
+          import('./features/comparendo-expediente/comparendo-expediente-module').then(
+            (m) => m.ComparendoExpedienteModule,
+          ),
+      },
+      {
         path: 'pedagogia/calendario',
         component: ListaProgramacionPedagogia,
         title: 'Calendario de Programaciones',

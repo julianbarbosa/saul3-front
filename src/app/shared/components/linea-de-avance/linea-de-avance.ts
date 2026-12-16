@@ -3,8 +3,8 @@ import { NgTemplateOutlet } from '@angular/common';
 
 import { Button } from '../button/button';
 
-/** Lo mínimo que el stepper necesita de cada paso. El módulo puede agregar más datos. */
-export interface PasoStepper {
+/** Lo mínimo que la línea de avance necesita de cada paso. El módulo puede agregar más datos. */
+export interface PasoLineaAvance {
   id: number | string;
   nombre: string;
 }
@@ -12,7 +12,7 @@ export interface PasoStepper {
 export type EstadoPaso = 'actual' | 'hecho' | 'pendiente';
 
 /** Contexto del `<ng-template>` del contenido: `let-paso` y `let-indice="indice"`. */
-export interface ContextoPasoStepper<T extends PasoStepper = PasoStepper> {
+export interface ContextoPasoLineaAvance<T extends PasoLineaAvance = PasoLineaAvance> {
   $implicit: T;
   indice: number;
 }
@@ -45,19 +45,19 @@ const TEXTO_ESTADO: Record<EstadoPaso, string> = {
  * Los pasos cerrados se ocultan con `[hidden]` (no se destruyen) para no perder sus valores.
  */
 @Component({
-  selector: 'app-stepper-vertical',
+  selector: 'app-linea-de-avance',
   imports: [Button, NgTemplateOutlet],
-  templateUrl: './stepper-vertical.html',
-  styleUrl: './stepper-vertical.css',
+  templateUrl: './linea-de-avance.html',
+  styleUrl: './linea-de-avance.css',
 })
-export class StepperVertical {
-  @Input({ required: true }) pasos: readonly PasoStepper[] = [];
+export class LineaDeAvance {
+  @Input({ required: true }) pasos: readonly PasoLineaAvance[] = [];
   /** Índice del paso abierto. */
   @Input() pasoActual = 0;
   /** Índices de los pasos completados. */
   @Input() pasosHechos: ReadonlySet<number> = new Set();
   /** Prefijo de los id del DOM: el paso queda como `{prefijoId}-{paso.id}` (para hacer scroll). */
-  @Input() prefijoId = 'stepper-paso';
+  @Input() prefijoId = 'linea-avance-paso';
   @Input() textoContinuar = 'Continuar';
 
   /** El usuario pulsó el encabezado de un paso. */
@@ -65,7 +65,7 @@ export class StepperVertical {
   /** El usuario pulsó «Continuar» en un paso (no aparece en el último). */
   @Output() continuar = new EventEmitter<number>();
 
-  @ContentChild(TemplateRef) contenido: TemplateRef<ContextoPasoStepper> | null = null;
+  @ContentChild(TemplateRef) contenido: TemplateRef<ContextoPasoLineaAvance> | null = null;
 
   estado(indice: number): EstadoPaso {
     return calcularEstadoPaso(indice, this.pasoActual, this.pasosHechos);
@@ -75,11 +75,11 @@ export class StepperVertical {
     return TEXTO_ESTADO[this.estado(indice)];
   }
 
-  idPaso(paso: PasoStepper): string {
+  idPaso(paso: PasoLineaAvance): string {
     return `${this.prefijoId}-${paso.id}`;
   }
 
-  idCuerpo(paso: PasoStepper): string {
+  idCuerpo(paso: PasoLineaAvance): string {
     return `${this.prefijoId}-cuerpo-${paso.id}`;
   }
 }

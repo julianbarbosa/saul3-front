@@ -1,13 +1,13 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { calcularEstadoPaso, PasoStepper, StepperVertical } from './stepper-vertical';
+import { calcularEstadoPaso, PasoLineaAvance, LineaDeAvance } from './linea-de-avance';
 
-/** Anfitrión de prueba: así se usa el stepper desde un módulo. */
+/** Anfitrión de prueba: así se usa la línea de avance desde un módulo. */
 @Component({
-  imports: [StepperVertical],
+  imports: [LineaDeAvance],
   template: `
-    <app-stepper-vertical
+    <app-linea-de-avance
       prefijoId="prueba"
       [pasos]="pasos"
       [pasoActual]="pasoActual"
@@ -18,11 +18,11 @@ import { calcularEstadoPaso, PasoStepper, StepperVertical } from './stepper-vert
       <ng-template let-paso let-indice="indice">
         <p class="contenido">{{ indice }} - {{ paso.nombre }}</p>
       </ng-template>
-    </app-stepper-vertical>
+    </app-linea-de-avance>
   `,
 })
 class Anfitrion {
-  pasos: PasoStepper[] = [
+  pasos: PasoLineaAvance[] = [
     { id: 0, nombre: 'Mapa' },
     { id: 11, nombre: 'Datos generales' },
     { id: 12, nombre: 'Licencia' },
@@ -33,7 +33,7 @@ class Anfitrion {
   continuados: number[] = [];
 }
 
-describe('StepperVertical', () => {
+describe('LineaDeAvance', () => {
   let fixture: ComponentFixture<Anfitrion>;
   let anfitrion: Anfitrion;
 

@@ -1,8 +1,95 @@
 @if (tieneAlgunPermiso()) {
-  <section class="acciones-visita" aria-labelledby="acciones-visita-titulo">
-    <h2 id="acciones-visita-titulo" class="acciones-visita__titulo">{{ tituloSeccion() }}</h2>
+  <section class="acciones-visita" [attr.aria-label]="tituloSeccion()">
+  
+    @if (tieneAccionesAdministrativas()) {
+      <div class="acciones-visita__tarjeta" role="group" aria-labelledby="acciones-visita-titulo">
+        <h2 id="acciones-visita-titulo" class="acciones-visita__titulo">Acciones de la visita</h2>
+        <div class="acciones-visita__botones">
+          @if (puedeCambiarRadicado()) {
+            <app-button
+              label="Cambiar radicado"
+              icono="pencil-square"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="cambiarRadicado.emit()"
+            />
+          }
 
-    <div class="acciones-visita__botones">
+          @if (puedeAnularAsignacion()) {
+            <app-button
+              label="Anular asignación"
+              icono="person-x"
+              variante="advertencia"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="anularAsignacion.emit()"
+            />
+          }
+
+          @if (puedeAnularVisita()) {
+            <app-button
+              label="Anular visita"
+              icono="x-circle"
+              variante="peligro"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="anularVisita.emit()"
+            />
+          }
+        </div>
+      </div>
+    }
+
+    <!-- «Firma de Visita» de SAUL: estado final y, si se pide, la fecha de la nueva visita. -->
+    @if (puedeActuar('visita_firmar', ['preaprobada'])) {
+      <div class="acciones-visita__firma" role="group" aria-labelledby="firma-visita-titulo">
+        <h2 id="firma-visita-titulo" class="acciones-visita__titulo">Firma de la visita</h2>
+        <div class="acciones-visita__firma-campos">
+          <app-select
+            id="estado-final-visita"
+            label="Estado final de visita"
+            [options]="opcionesEstadoFinal()"
+            [value]="idEstadoFinal()"
+            [required]="true"
+            [validar]="validarEstadoFinal()"
+            [disabled]="guardando()"
+            (valueChange)="idEstadoFinal.set($event)"
+          />
+
+          <div class="form-check acciones-visita__nueva-visita">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="requiere-nueva-visita"
+              [checked]="requiereNuevaVisita()"
+              [disabled]="guardando()"
+              (change)="cambiarRequiereNuevaVisita($event)"
+            />
+            <label class="form-check-label" for="requiere-nueva-visita">
+              ¿Requiere una nueva visita?
+            </label>
+          </div>
+
+          @if (requiereNuevaVisita()) {
+            <app-calendario
+              class="acciones-visita__fecha-nueva-visita"
+              id="fecha-nueva-visita"
+              label="Fecha de la nueva visita"
+              [value]="fechaNuevaVisita()"
+              [min]="fechaMinimaNuevaVisita"
+              [required]="true"
+              [invalidoExterno]="errorFechaNuevaVisita() !== ''"
+              [mensajeError]="errorFechaNuevaVisita() || mensajeCampoRequerido"
+              [disabled]="guardando()"
+              (valueChange)="cambiarFechaNuevaVisita($event)"
+            />
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Debajo y fuera del recuadro, a la derecha: informe y cambios de estado de la visita. -->
+    <div class="acciones-visita__flujo" role="group" aria-label="Informe y estado de la visita">
       <app-button
         [label]="generandoInforme() ? 'Generando PDF…' : 'Generar PDF'"
         [relleno]="true"
@@ -48,38 +135,9 @@
           variante="exito"
           [relleno]="true"
           [disabled]="guardando()"
-          (clicked)="firmar.emit()"
+          (clicked)="alFirmar()"
         />
       }
-
-      @if (puedeActuar('visita_editar_radicado', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
-        <app-button
-          label="Cambiar radicado"
-          variante="primario"
-          [disabled]="guardando()"
-          (clicked)="cambiarRadicado.emit()"
-        />
-      }
-
-      @if (puedeActuar('visita_anular_asignacion', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
-        <app-button
-          label="Anular asignación"
-          variante="primario"
-          [disabled]="guardando()"
-          (clicked)="anularAsignacion.emit()"
-        />
-      }
-
-      @if (puedeActuar('visita_anular_visita', ['preaprobada', 'pendienteverificar', 'devuelto', 'pendientevisita'])) {
-        <app-button
-          label="Anular visita"
-          variante="primario"
-          [disabled]="guardando()"
-          (clicked)="anularVisita.emit()"
-        />
-      }
-
-
     </div>
   </section>
 }

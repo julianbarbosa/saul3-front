@@ -1,18 +1,66 @@
+/* Arriba el recuadro «Acciones de la visita»; debajo, afuera y a la derecha, los botones de estado. */
 .acciones-visita {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   margin: 2.5rem 0 3rem;
-  padding: 1.25rem 1.5rem;
-  border: 1px solid var(--ssj-gris-borde, #d9d9d9);
-  border-radius: 0.5rem;
+}
+
+
+.acciones-visita__tarjeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid #e5eefb;
+  border-radius: 0.625rem;
+  background: var(--ssj-blanco, #fff);
 }
 
 .acciones-visita__titulo {
   margin: 0;
+  font-size: 1rem;
 }
 
 .acciones-visita__botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.acciones-visita__firma {
+  align-self: stretch;
+  padding: 1rem 1.25rem;
+  border: 1px solid #e5eefb;
+  border-radius: 0.625rem;
+  background: var(--ssj-blanco, #fff);
+}
+
+/*
+ * Una fila a lo ancho de la visita, en tres columnas iguales: estado final, casilla y fecha.
+ * La columna de la fecha queda reservada: al marcar la casilla no se mueve nada.
+ */
+.acciones-visita__firma-campos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.acciones-visita__fecha-nueva-visita {
+  grid-column: 3;
+}
+
+/* La casilla queda a la altura de los campos, no de sus etiquetas. */
+.acciones-visita__nueva-visita {
+  margin-top: 2.4rem;
+  white-space: nowrap;
+}
+
+.acciones-visita__flujo {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -20,7 +68,25 @@
 }
 
 @container gestion (max-width: 575.98px) {
-  .acciones-visita__botones {
+  .acciones-visita__firma {
+    align-self: stretch;
+    width: 100%;
+  }
+
+  .acciones-visita__firma-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acciones-visita__fecha-nueva-visita {
+    grid-column: auto;
+  }
+
+  .acciones-visita__nueva-visita {
+    margin-top: 0;
+  }
+
+  .acciones-visita__flujo {
     flex-direction: column;
+    align-items: stretch;
   }
 }

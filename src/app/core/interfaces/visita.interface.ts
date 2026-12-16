@@ -31,6 +31,8 @@ export interface VisitaDetalle {
   longitud?: string | null;
   latitud?: string | null;
   observaciones?: string | null;
+  /** «Respuesta a solicitante» (columna `visita.respuesta`). */
+  respuesta?: string | null;
   nombreTitular?: string | null;
   direccionQueja?: string | null;
   fechaProgramacion?: FechaSaulRaw | null;
@@ -107,7 +109,7 @@ export interface VisitaCampo {
   opcionesDominio?: { value: string; label: string }[] | null;
   descripcion: string | null;
   soloLectura: boolean;
-  /** Obligatorio según el API (`parametros.requerido`). La lista local se aplica en la pantalla. */
+  /** Obligatorio según el API (columna `itemvisita.requerido` = 1). */
   requerido?: boolean;
   valor: string | number | boolean | null;
   /** Clases Bootstrap u otras para el contenedor del campo (ej. col-md-6). */
@@ -203,6 +205,36 @@ export interface VisitaAccionRespuesta {
   msg?: string;
 }
 
+/** Botones de estado de la gestión: cada uno es una ruta POST `/visita/{idVisita}/{accion}` de saul3. */
+export type AccionEstadoVisita = 'enviar-revision' | 'pasar-firma' | 'devolver' | 'firmar';
+
+/**
+ * Acciones del recuadro «Acciones de la visita» en saul3:
+ * PATCH `/visita/{id}/radicado`, POST `/visita/{id}/anular-asignacion` y POST `/visita/{id}/anular`.
+ * Todas piden el motivo, que queda en el historial de la solicitud.
+ */
+export type AccionAdministrativaVisita = 'cambiar-radicado' | 'anular-asignacion' | 'anular-visita';
+
+/** Respuesta de un cambio de estado: además del mensaje, el estado en que quedó la visita. */
+export interface VisitaCambioEstadoRespuesta extends VisitaAccionRespuesta {
+  data?: { estado: { codigo: string; nombre: string } };
+}
+
+/**
+ * Datos que pide «Firmar»: el estado final y, si se marcó «¿Requiere una nueva visita?»,
+ * la fecha (aaaa-mm-dd) en que se programa. `null` = no requiere nueva visita.
+ */
+export interface DatosFirmaVisita {
+  idEstadoFinal: number;
+  fechaNuevaVisita: string | null;
+}
+
+/** Opción de «Estado final de visita» (GET `/visita/estados-finales`, registros de `dominio`). */
+export interface EstadoFinalVisita {
+  id: number;
+  nombre: string;
+}
+
 /** GET `/visita/{idVisita}/adjuntos`: un archivo de la sección «Archivos Adjuntos». */
 export interface AdjuntoVisita {
   idVisitaXDocumento: number;
@@ -251,4 +283,47 @@ export interface ReporteSolicitudesVisitaRespuesta {
     total: number;
     solicitudes: ReporteSolicitudVisita[];
   };
+}
+
+/**
+ * «Ver historial» de la bandeja (saul3: GET /visita/solicitud/{idSolicitud}/historial).
+ * Todo llega en texto plano: se muestra como texto, nunca como HTML.
+ */
+export interface HistorialSolicitudVisita {
+  solicitante: {
+    tipoIdentificacion: string;
+    numeroIdentificacion: string;
+    nombre: string;
+    direccion: string;
+    telefono: string;
+    correo: string;
+  };
+  solicitud: {
+    idSolicitud: number;
+    tipo: string;
+    /** Solo dígitos, o null si no tiene. */
+    radicado: string | null;
+    estado: string;
+    /** `aaaa-mm-dd hh:mm:ss`. */
+    fechaCreacion: string | null;
+  };
+  /** Del más antiguo al más reciente. */
+  movimientos: MovimientoHistorialSolicitud[];
+}
+
+export interface MovimientoHistorialSolicitud {
+  id: number;
+  estadoAnterior: string;
+  estadoActual: string;
+  comentario: string;
+  /** Solo dígitos, o null si no tiene. */
+  radicado: string | null;
+  funcionario: string;
+  fecha: string | null;
+}
+
+export interface HistorialSolicitudVisitaRespuesta {
+  success: boolean;
+  msg?: string;
+  data?: HistorialSolicitudVisita;
 }

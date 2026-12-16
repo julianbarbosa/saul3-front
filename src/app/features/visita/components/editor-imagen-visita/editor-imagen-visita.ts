@@ -21,8 +21,13 @@ import {
   Group,
   IText,
   Line,
+  PencilBrush,
+  Polygon,
+  Polyline,
   Rect,
   Triangle,
+  type TPointerEventInfo,
+  type XY,
 } from 'fabric';
 
 import { COLORES_SSJ } from '../../../../core/services/estilos-visita.service';
@@ -34,6 +39,18 @@ const ANCHO_MAXIMO_LIENZO = 900;
 const LADO_MAXIMO_EXPORTACION = 2560;
 const CALIDAD_JPEG = 0.9;
 const GROSOR_TRAZO = 3;
+/** Grosor del cursor de un texto nuevo: sin texto de ejemplo, el cursor es lo único que se ve. */
+const GROSOR_CURSOR_TEXTO = 3;
+/** Distancia (px) al primer punto del lazo para cerrarlo con un toque; generosa para el dedo. */
+const RADIO_CIERRE_LAZO = 16;
+
+/**
+ * Herramienta activa:
+ * - `seleccion`: mover, escalar o rotar anotaciones (lo normal).
+ * - `trazo`: dibujo a mano alzada (formato libre).
+ * - `lazo`: lazo poligonal; cada clic o toque agrega un punto.
+ */
+export type HerramientaEditor = 'seleccion' | 'trazo' | 'lazo';
 
 /** Colores de anotación tomados de la guía de estilos (KIT UI SAUL3). En minúscula para compararlos. */
 export const PALETA_ANOTACION = [
@@ -51,7 +68,7 @@ const COLOR_VALIDO = /^#[0-9a-f]{6}$/i;
 
 /**
  * Editor de imágenes de una visita (fabric.js): texto, rectángulo, círculo, línea, flecha,
- * rotación y borrado.
+ * trazo libre, lazo poligonal, rotación y borrado.
  *
  * Es presentacional: recibe la imagen como Blob y devuelve un `File` JPEG nuevo en `guardado`.
  * No sube nada ni modifica la imagen original; `Gestion` la envía por el mismo flujo
@@ -83,12 +100,19 @@ export class EditorImagenVisita {
   protected readonly colorPersonalizado = computed(
     () => !PALETA_ANOTACION.some((opcion) => opcion.valor === this.color()),
   );
+  protected readonly herramienta = signal<HerramientaEditor>('seleccion');
+  /** Hay un texto en edición: muestra la ayuda «Escriba el texto…» en vez de un texto de ejemplo. */
+  protected readonly editandoTexto = signal(false);
+  /** Puntos del lazo poligonal en curso (vacío si no se está marcando). */
+  protected readonly puntosLazo = signal<readonly XY[]>([]);
 
   private readonly lienzoRef = viewChild.required<ElementRef<HTMLCanvasElement>>('lienzo');
   private readonly contenedorRef = viewChild.required<ElementRef<HTMLDivElement>>('contenedor');
 
   private canvas: Canvas | null = null;
   private imagenBase: FabricImage | null = null;
+  /** Vista previa del lazo mientras se marcan los puntos; no se exporta. */
+  private previaLazo: Polyline | null = null;
   private urlObjeto: string | null = null;
   /** Evita que una carga lenta pise a una más reciente. */
   private cargaActual = 0;
@@ -122,6 +146,7 @@ export class EditorImagenVisita {
       }
 
       const canvas = this.obtenerCanvas();
+      this.activarHerramienta('seleccion');
       canvas.clear();
       canvas.backgroundColor = '#ffffff';
       imagenFabric.set({ selectable: false, evented: false, hasControls: false });
@@ -142,14 +167,24 @@ export class EditorImagenVisita {
 
   // ---------------------------------------------------------- herramientas
 
+  /**
+   * Agrega un texto vacío y lo deja en edición: sale solo el cursor, sin texto de ejemplo que
+   * haya que borrar (en celular también abre el teclado). La indicación va en la ayuda de arriba.
+   * Si se sale sin escribir, el texto se quita solo (ver `alSalirDeTexto`).
+   */
   agregarTexto(): void {
-    this.agregarObjeto(
-      new IText('Escriba aquí', {
-        fontSize: 24,
-        fill: this.color(),
-        fontFamily: 'Arial, sans-serif',
-      }),
-    );
+    const texto = new IText('', {
+      fontSize: 24,
+      fill: this.color(),
+      fontFamily: 'Arial, sans-serif',
+      cursorColor: this.color(),
+      cursorWidth: GROSOR_CURSOR_TEXTO,
+    });
+    if (!this.agregarObjeto(texto)) {
+      return;
+    }
+    texto.enterEditing();
+    this.canvas?.requestRenderAll();
   }
 
   agregarRectangulo(): void {
@@ -199,6 +234,45 @@ export class EditorImagenVisita {
     this.agregarObjeto(new Group([linea, punta]));
   }
 
+  /** Activa una herramienta; si ya estaba activa, vuelve a selección. */
+  alternarHerramienta(herramienta: Exclude<HerramientaEditor, 'seleccion'>): void {
+    this.activarHerramienta(this.herramienta() === herramienta ? 'seleccion' : herramienta);
+  }
+
+  /** Cierra el lazo en curso y lo deja como anotación. Necesita al menos 3 puntos. */
+  terminarLazo(): void {
+    const canvas = this.canvas;
+    const puntos = this.puntosLazo();
+    this.quitarPreviaLazo();
+    this.puntosLazo.set([]);
+    if (!canvas || puntos.length < 3) {
+      canvas?.requestRenderAll();
+      return;
+    }
+    const lazo = new Polygon(
+      puntos.map(({ x, y }) => ({ x, y })),
+      {
+        fill: 'transparent',
+        stroke: this.color(),
+        strokeWidth: GROSOR_TRAZO,
+        strokeUniform: true,
+        strokeLineJoin: 'round',
+        objectCaching: false,
+      },
+    );
+    canvas.add(lazo);
+    lazo.setCoords();
+    canvas.requestRenderAll();
+    this.hayCambios.set(true);
+  }
+
+  /** Descarta los puntos del lazo en curso sin crear nada. */
+  cancelarLazo(): void {
+    this.quitarPreviaLazo();
+    this.puntosLazo.set([]);
+    this.canvas?.requestRenderAll();
+  }
+
   /**
    * Cambia el color activo. Si hay anotaciones seleccionadas, también las recolorea.
    * Valores que no sean hexadecimales de 6 dígitos se ignoran.
@@ -213,6 +287,10 @@ export class EditorImagenVisita {
     if (!canvas) {
       return;
     }
+    if (canvas.freeDrawingBrush) {
+      canvas.freeDrawingBrush.color = this.color();
+    }
+    this.previaLazo?.set('stroke', this.color());
     const seleccion = canvas.getActiveObjects().filter((objeto) => objeto !== this.imagenBase);
     if (!seleccion.length) {
       return;
@@ -234,6 +312,7 @@ export class EditorImagenVisita {
     if (!canvas || !this.imagenBase) {
       return;
     }
+    this.activarHerramienta('seleccion');
     const activo = canvas.getActiveObject();
     if (activo) {
       activo.rotate(((activo.angle ?? 0) + 90) % 360);
@@ -261,6 +340,24 @@ export class EditorImagenVisita {
     this.hayCambios.set(true);
   }
 
+  /** Enter cierra el lazo en curso. */
+  @HostListener('document:keydown.enter')
+  protected alPresionarEnter(): void {
+    if (this.herramienta() === 'lazo' && this.puntosLazo().length > 0) {
+      this.terminarLazo();
+    }
+  }
+
+  /** Esc descarta el lazo en curso o sale del trazo libre. */
+  @HostListener('document:keydown.escape')
+  protected alPresionarEscape(): void {
+    if (this.herramienta() === 'lazo' && this.puntosLazo().length > 0) {
+      this.cancelarLazo();
+    } else if (this.herramienta() !== 'seleccion') {
+      this.activarHerramienta('seleccion');
+    }
+  }
+
   /** Supr elimina la selección, salvo mientras se escribe en un texto. */
   @HostListener('document:keydown.delete')
   protected alPresionarSuprimir(): void {
@@ -280,6 +377,7 @@ export class EditorImagenVisita {
       return;
     }
 
+    this.activarHerramienta('seleccion');
     canvas.discardActiveObject();
     canvas.renderAll();
 
@@ -329,21 +427,132 @@ export class EditorImagenVisita {
       };
       this.canvas.on('selection:created', sincronizarColor);
       this.canvas.on('selection:updated', sincronizarColor);
+      this.canvas.on('path:created', () => this.hayCambios.set(true));
+      this.canvas.on('mouse:down', (evento) => this.alTocarLienzo(evento));
+      this.canvas.on('mouse:dblclick', () => {
+        if (this.herramienta() === 'lazo') {
+          this.terminarLazo();
+        }
+      });
+      this.canvas.on('text:editing:entered', () => this.editandoTexto.set(true));
+      this.canvas.on('text:editing:exited', ({ target }) => this.alSalirDeTexto(target));
     }
     return this.canvas;
   }
 
-  private agregarObjeto(objeto: FabricObject): void {
+  /**
+   * Cambia de herramienta. Fuera de `seleccion` las anotaciones no se pueden tocar, para que
+   * el dedo o el mouse dibujen en vez de mover objetos.
+   */
+  private activarHerramienta(herramienta: HerramientaEditor): void {
     const canvas = this.canvas;
-    if (!canvas || !this.imagenBase || this.cargando()) {
+    if (this.herramienta() === 'lazo' && herramienta !== 'lazo') {
+      this.terminarLazo();
+    }
+    this.herramienta.set(herramienta);
+    if (!canvas) {
       return;
     }
+
+    canvas.isDrawingMode = herramienta === 'trazo';
+    if (herramienta === 'trazo') {
+      const pincel = new PencilBrush(canvas);
+      pincel.color = this.color();
+      pincel.width = GROSOR_TRAZO;
+      canvas.freeDrawingBrush = pincel;
+    }
+    const seleccionando = herramienta === 'seleccion';
+    canvas.selection = seleccionando;
+    canvas.skipTargetFind = !seleccionando;
+    canvas.defaultCursor = herramienta === 'lazo' ? 'crosshair' : 'default';
+    if (!seleccionando) {
+      canvas.discardActiveObject();
+    }
+    canvas.requestRenderAll();
+  }
+
+  /** Con el lazo activo, cada clic o toque agrega un punto; tocar el primero lo cierra. */
+  private alTocarLienzo({ scenePoint }: TPointerEventInfo): void {
+    if (this.herramienta() !== 'lazo' || !this.canvas) {
+      return;
+    }
+    const puntos = this.puntosLazo();
+    const primero = puntos[0];
+    if (
+      primero &&
+      puntos.length >= 3 &&
+      Math.hypot(scenePoint.x - primero.x, scenePoint.y - primero.y) <= RADIO_CIERRE_LAZO
+    ) {
+      this.terminarLazo();
+      return;
+    }
+    const ultimo = puntos[puntos.length - 1];
+    // El doble clic dispara dos toques en el mismo sitio: no se repite el punto.
+    if (ultimo && Math.hypot(scenePoint.x - ultimo.x, scenePoint.y - ultimo.y) < 3) {
+      return;
+    }
+    const siguientes = [...puntos, { x: scenePoint.x, y: scenePoint.y }];
+    this.puntosLazo.set(siguientes);
+    this.dibujarPreviaLazo(siguientes);
+  }
+
+  private dibujarPreviaLazo(puntos: readonly XY[]): void {
+    const canvas = this.canvas;
+    if (!canvas) {
+      return;
+    }
+    this.quitarPreviaLazo();
+    // Con un solo punto se duplica para que se vea dónde empezó.
+    const trazo = puntos.length === 1 ? [puntos[0], puntos[0]] : puntos;
+    this.previaLazo = new Polyline(
+      trazo.map(({ x, y }) => ({ x, y })),
+      {
+        fill: 'transparent',
+        stroke: this.color(),
+        strokeWidth: GROSOR_TRAZO,
+        strokeDashArray: [8, 6],
+        strokeLineCap: 'round',
+        strokeLineJoin: 'round',
+        selectable: false,
+        evented: false,
+        objectCaching: false,
+      },
+    );
+    canvas.add(this.previaLazo);
+    canvas.requestRenderAll();
+  }
+
+  private quitarPreviaLazo(): void {
+    if (this.previaLazo) {
+      this.canvas?.remove(this.previaLazo);
+      this.previaLazo = null;
+    }
+  }
+
+  /** Un texto que se deja vacío se quita del lienzo. */
+  private alSalirDeTexto(texto: IText): void {
+    this.editandoTexto.set(false);
+    if ((texto.text ?? '').trim()) {
+      return;
+    }
+    this.canvas?.remove(texto);
+    this.canvas?.requestRenderAll();
+  }
+
+  /** Agrega y selecciona una anotación. Devuelve false si el editor no está listo. */
+  private agregarObjeto(objeto: FabricObject): boolean {
+    const canvas = this.canvas;
+    if (!canvas || !this.imagenBase || this.cargando()) {
+      return false;
+    }
+    this.activarHerramienta('seleccion');
     canvas.add(objeto);
     canvas.centerObject(objeto);
     objeto.setCoords();
     canvas.setActiveObject(objeto);
     canvas.requestRenderAll();
     this.hayCambios.set(true);
+    return true;
   }
 
   /** Texto y punta de flecha se rellenan; rectángulos, círculos y líneas cambian el borde. */
@@ -353,7 +562,9 @@ export class EditorImagenVisita {
         this.pintar(parte, color);
       }
       objeto.set('dirty', true);
-    } else if (objeto instanceof IText || objeto instanceof Triangle) {
+    } else if (objeto instanceof IText) {
+      objeto.set({ fill: color, cursorColor: color });
+    } else if (objeto instanceof Triangle) {
       objeto.set('fill', color);
     } else {
       objeto.set('stroke', color);
@@ -419,6 +630,8 @@ export class EditorImagenVisita {
 
   private liberarRecursos(): void {
     this.cargaActual++;
+    this.previaLazo = null;
+    this.editandoTexto.set(false);
     this.revocarUrlObjeto();
     void this.canvas?.dispose();
     this.canvas = null;

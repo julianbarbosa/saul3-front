@@ -20,6 +20,19 @@ describe('ModalMensajeComponent', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
+  it('el botón secundario es azul por defecto y toma el color que se le pida', () => {
+    fixture.componentRef.setInput('visible', true);
+    fixture.componentRef.setInput('etiquetaBotonSecundario', 'Anular asignación');
+    fixture.detectChanges();
+    const secundario = () =>
+      fixture.nativeElement.querySelectorAll('.modal-acciones button')[1] as HTMLButtonElement;
+    expect(secundario().classList).not.toContain('ssj-boton--advertencia');
+
+    fixture.componentRef.setInput('varianteBotonSecundario', 'advertencia');
+    fixture.detectChanges();
+    expect(secundario().classList).toContain('ssj-boton--advertencia');
+  });
+
   it('no muestra el modal si visible es false', () => {
     fixture.componentRef.setInput('visible', false);
     fixture.detectChanges();

@@ -40,4 +40,13 @@ describe('Menu', () => {
 
     expect(navegar).toHaveBeenCalledWith('/linea-demarcacion/radicar-solicitud');
   });
+
+  it('limita Bandeja de Objeciones al permiso objecion_listar', () => {
+    const modulo = component.menuConfig.modules.find((item) => item.id === 'comparendo');
+    const bandeja = modulo?.children.find((item) => item.id === 'bandeja-objeciones');
+
+    expect(modulo?.permissions).toContain('objecion_listar');
+    expect(bandeja?.path).toBe('objeciones/bandeja');
+    expect(bandeja?.permissions).toEqual(['objecion_listar']);
+  });
 });

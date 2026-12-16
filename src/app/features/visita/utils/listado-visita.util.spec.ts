@@ -57,6 +57,32 @@ describe('Listado de visitas', () => {
     peticion.flush({ data: [], totalItems: 0 });
   });
 
+  it('pendientes: Visita de Transporte Vertical viaja con página, orden y los demás filtros', () => {
+    servicio
+      .listarPendientes({
+        page: 3,
+        pageSize: 50,
+        orderBy: 'direccion',
+        orderDir: 'DESC',
+        filtros: {
+          nombreTipoSolicitud: 'Visita de Transporte Vertical',
+          direccion: 'CL 5',
+          nombreEstado: '',
+        },
+      })
+      .subscribe();
+    const peticion = http.expectOne((r) => r.url === url);
+    expect(parametrosEnviados(peticion.request.params)).toEqual({
+      currentPage: 3,
+      numPerPage: 50,
+      orderBy: 'direccion',
+      orderDir: 'DESC',
+      nombreTipoSolicitud: 'Visita de Transporte Vertical',
+      direccion: 'CL 5',
+    });
+    peticion.flush({ data: [], totalItems: 0 });
+  });
+
   it('formatea fechas de SAUL ({timestamp} o texto) y deja vacío lo que no viene', () => {
     const local = new Date(2026, 9, 30, 15, 4, 5).getTime() / 1000;
     expect(formatearFechaSaul({ timestamp: local })).toBe('2026-10-30 15:04:05');

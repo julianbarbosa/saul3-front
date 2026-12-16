@@ -4,10 +4,19 @@ import { vi } from 'vitest';
 import { PermisosService } from '../../../../core/services/permisos.service';
 import {
   AccionesVisita,
+  PERMISO_VISITA_ANULAR_ASIGNACION,
+  PERMISO_VISITA_ANULAR_VISITA,
+  PERMISO_VISITA_EDITAR_RADICADO,
   PERMISO_VISITA_FIRMAR,
   PERMISO_VISITA_GESTIONAR,
   PERMISO_VISITA_REVISAR,
 } from './acciones-visita';
+
+const PERMISOS_ADMINISTRATIVOS = [
+  PERMISO_VISITA_EDITAR_RADICADO,
+  PERMISO_VISITA_ANULAR_ASIGNACION,
+  PERMISO_VISITA_ANULAR_VISITA,
+];
 
 function crearPermisosMock(lista: string[], userId: number | null = 42) {
   const set = new Set(lista);
@@ -30,7 +39,8 @@ describe('AccionesVisita', () => {
   }
 
   function textosBotones(fixture: ComponentFixture<AccionesVisita>): string[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('button')).map((b: unknown) =>
+    // Solo los app-button: el selector de «Estado final de visita» también pinta un <button>.
+    return Array.from(fixture.nativeElement.querySelectorAll('app-button button')).map((b: unknown) =>
       ((b as HTMLButtonElement).textContent ?? '').trim(),
     );
   }
@@ -88,6 +98,63 @@ describe('AccionesVisita', () => {
     expect(textosBotones(fixture)).toEqual(['Generar PDF']);
   });
 
+  it('pone las acciones administrativas en el recuadro y el PDF con los estados afuera', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_GESTIONAR, ...PERMISOS_ADMINISTRATIVOS]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+    fixture.componentRef.setInput('idVisitador', 42);
+    fixture.detectChanges();
+
+    const raiz: HTMLElement = fixture.nativeElement;
+    const tarjeta = raiz.querySelector('.acciones-visita__tarjeta') as HTMLElement;
+    const flujo = raiz.querySelector('.acciones-visita__flujo') as HTMLElement;
+
+    expect(tarjeta.querySelector('h2')?.textContent?.trim()).toBe('Acciones de la visita');
+    // Ícono y texto visible: el nombre del botón es su propio texto.
+    const administrativos = Array.from(tarjeta.querySelectorAll('button'));
+    expect(administrativos.map((b) => (b.textContent ?? '').trim())).toEqual([
+      'Cambiar radicado',
+      'Anular asignación',
+      'Anular visita',
+    ]);
+    expect(
+      Array.from(flujo.querySelectorAll('button')).map((b) => (b.textContent ?? '').trim()),
+    ).toEqual(['Generar PDF', 'Enviar a revisión']);
+    expect(flujo.closest('.acciones-visita__tarjeta')).toBeNull();
+    // Anular asignación en naranja y anular visita en rojo.
+    // Usa el componente app-button: azul, advertencia (naranja) y peligro (rojo).
+    expect(administrativos.some((b) => b.classList.contains('ssj-boton--solo-icono'))).toBe(false);
+    expect(administrativos.every((b) => b.querySelector('.visually-hidden') === null)).toBe(true);
+    expect(administrativos[0].classList).not.toContain('ssj-boton--advertencia');
+    expect(administrativos[0].classList).not.toContain('ssj-boton--peligro');
+    expect(administrativos[1].classList).toContain('ssj-boton--advertencia');
+    expect(administrativos[2].classList).toContain('ssj-boton--peligro');
+  });
+
+  it('sin permisos administrativos no muestra el recuadro', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_REVISAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendienteverificar' });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.acciones-visita__tarjeta')).toBeNull();
+    expect(textosBotones(fixture)).toEqual(['Generar PDF', 'Devolver', 'Pasar a firma']);
+  });
+
+  it('solo los botones del recuadro llevan ícono; los de estado van solo con texto', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_GESTIONAR, ...PERMISOS_ADMINISTRATIVOS]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+    fixture.componentRef.setInput('idVisitador', 42);
+    fixture.detectChanges();
+
+    // Bootstrap Icons, los mismos que usan las acciones de las tablas.
+    const iconos = Array.from(fixture.nativeElement.querySelectorAll('button i.bi')).map((i) =>
+      (i as HTMLElement).className.replace('bi ', ''),
+    );
+
+    expect(iconos).toEqual(['bi-pencil-square', 'bi-person-x', 'bi-x-circle']);
+    const flujo = fixture.nativeElement.querySelector('.acciones-visita__flujo') as HTMLElement;
+    expect(flujo.querySelector('i')).toBeNull();
+  });
+
   it('emite generarPdf al hacer clic en Generar PDF', async () => {
     const fixture = await crearComponente([PERMISO_VISITA_GESTIONAR]);
     fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
@@ -98,5 +165,156 @@ describe('AccionesVisita', () => {
     const btn = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
     btn.click();
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  function botonPorTexto(fixture: ComponentFixture<AccionesVisita>, texto: string): HTMLButtonElement {
+    return Array.from(
+      fixture.nativeElement.querySelectorAll('app-button button') as NodeListOf<HTMLButtonElement>,
+    ).find((b) => (b.textContent ?? '').trim() === texto) as HTMLButtonElement;
+  }
+
+  it('muestra «Estado final de visita» solo a quien firma', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_FIRMAR, PERMISO_VISITA_REVISAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendienteverificar' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-select')).toBeNull();
+
+    fixture.componentRef.setInput('estado', { codigo: 'preaprobada' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-select')).not.toBeNull();
+  });
+
+  it('no emite firmar sin estado final; con estado final emite su id', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_FIRMAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'preaprobada' });
+    fixture.componentRef.setInput('estadosFinales', [{ id: 7, nombre: 'Con infracción' }]);
+    const spy = vi.fn();
+    fixture.componentInstance.firmar.subscribe(spy);
+    fixture.detectChanges();
+
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.validarEstadoFinal()).toBe(true);
+
+    fixture.componentInstance.idEstadoFinal.set('7');
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).toHaveBeenCalledWith({ idEstadoFinal: 7, fechaNuevaVisita: null });
+  });
+
+  it('la fecha de la nueva visita solo aparece al marcar la casilla y es obligatoria', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_FIRMAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'preaprobada' });
+    const spy = vi.fn();
+    fixture.componentInstance.firmar.subscribe(spy);
+    fixture.detectChanges();
+    const raiz: HTMLElement = fixture.nativeElement;
+    expect(raiz.querySelector('app-calendario')).toBeNull();
+
+    const casilla = raiz.querySelector('#requiere-nueva-visita') as HTMLInputElement;
+    casilla.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-calendario')).not.toBeNull();
+
+    fixture.componentInstance.idEstadoFinal.set('7');
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.errorFechaNuevaVisita()).toBe(
+      'La fecha de la nueva visita es obligatoria.',
+    );
+
+    fixture.componentInstance.cambiarFechaNuevaVisita('01/01/2020');
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.errorFechaNuevaVisita()).toBe(
+      'La fecha no puede ser anterior a hoy.',
+    );
+
+    fixture.componentInstance.cambiarFechaNuevaVisita('31/12/2099');
+    botonPorTexto(fixture, 'Firmar').click();
+    expect(spy).toHaveBeenCalledWith({ idEstadoFinal: 7, fechaNuevaVisita: '2099-12-31' });
+  });
+
+  it('al desmarcar la casilla se borra la fecha', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_FIRMAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'preaprobada' });
+    fixture.detectChanges();
+    const casilla = fixture.nativeElement.querySelector('#requiere-nueva-visita') as HTMLInputElement;
+
+    casilla.click();
+    fixture.componentInstance.cambiarFechaNuevaVisita('31/12/2099');
+    casilla.click();
+
+    expect(fixture.componentInstance.requiereNuevaVisita()).toBe(false);
+    expect(fixture.componentInstance.fechaNuevaVisita()).toBe('');
+  });
+
+  function textosAdministrativos(fixture: ComponentFixture<AccionesVisita>): string[] {
+    return Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.acciones-visita__tarjeta button',
+      ) as NodeListOf<HTMLButtonElement>,
+    ).map((b) => (b.textContent ?? '').trim());
+  }
+
+  it('cada acción administrativa sigue su estado del proceso (como saul2)', async () => {
+    const fixture = await crearComponente(PERMISOS_ADMINISTRATIVOS);
+    const casos: [string, string[]][] = [
+      ['pendientevisita', ['Cambiar radicado', 'Anular asignación', 'Anular visita']],
+      ['pendienteprogramar', ['Cambiar radicado', 'Anular asignación', 'Anular visita']],
+      ['devuelto', ['Cambiar radicado', 'Anular visita']],
+      ['pendienteverificar', ['Cambiar radicado', 'Anular visita']],
+      ['preaprobada', ['Cambiar radicado', 'Anular visita']],
+      ['pendienteporasignar', ['Cambiar radicado', 'Anular visita']],
+      ['emitido', []],
+      ['anulada', []],
+      ['', []],
+    ];
+
+    for (const [codigo, esperados] of casos) {
+      fixture.componentRef.setInput('estado', { codigo });
+      fixture.detectChanges();
+      expect(textosAdministrativos(fixture), codigo).toEqual(esperados);
+    }
+  });
+
+  it('cada acción administrativa exige su propio permiso', async () => {
+    const casos: [string, string][] = [
+      [PERMISO_VISITA_EDITAR_RADICADO, 'Cambiar radicado'],
+      [PERMISO_VISITA_ANULAR_ASIGNACION, 'Anular asignación'],
+      [PERMISO_VISITA_ANULAR_VISITA, 'Anular visita'],
+    ];
+    for (const [permiso, boton] of casos) {
+      TestBed.resetTestingModule();
+      const fixture = await crearComponente([permiso]);
+      fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+      fixture.detectChanges();
+      // Solo con un permiso administrativo ya se ve la sección, con su botón y el PDF.
+      expect(textosAdministrativos(fixture)).toEqual([boton]);
+      expect(textosBotones(fixture)).toEqual([boton, 'Generar PDF']);
+    }
+  });
+
+  it('en modo observación no muestra acciones administrativas', async () => {
+    const fixture = await crearComponente(PERMISOS_ADMINISTRATIVOS);
+    fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+    fixture.componentRef.setInput('modoObservacion', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.acciones-visita__tarjeta')).toBeNull();
+  });
+
+  it('emite enviarRevision, devolver y pasarFirma', async () => {
+    const fixture = await crearComponente([PERMISO_VISITA_REVISAR]);
+    fixture.componentRef.setInput('estado', { codigo: 'pendienteverificar' });
+    const devolver = vi.fn();
+    const pasarFirma = vi.fn();
+    fixture.componentInstance.devolver.subscribe(devolver);
+    fixture.componentInstance.pasarFirma.subscribe(pasarFirma);
+    fixture.detectChanges();
+
+    botonPorTexto(fixture, 'Devolver').click();
+    botonPorTexto(fixture, 'Pasar a firma').click();
+    expect(devolver).toHaveBeenCalledTimes(1);
+    expect(pasarFirma).toHaveBeenCalledTimes(1);
   });
 });

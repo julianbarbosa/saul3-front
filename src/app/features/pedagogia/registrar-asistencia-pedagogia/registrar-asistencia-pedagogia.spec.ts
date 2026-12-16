@@ -152,7 +152,7 @@ describe('RegistrarAsistenciaPedagogia', () => {
     expect(valoresDetalle).not.toContain('4388');
     expect(valoresDetalle).not.toContain('1');
     expect(textoDetalle).not.toContain('Estado:');
-    expect(texto).toContain('JOEL DAVID ORELLANOS ORTEGA');
+    expect(texto).toContain('ORELLANOS ORTEGA JOEL DAVID');
     expect(texto).toContain('1004810625');
     expect(encabezados).toEqual([
       'Asistió',

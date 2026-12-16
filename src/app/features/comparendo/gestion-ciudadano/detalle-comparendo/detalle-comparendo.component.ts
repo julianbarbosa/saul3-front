@@ -127,8 +127,7 @@ export class DetalleComparendoComponent implements OnInit {
   private procesarComparendo(data: ComparendoDetalle): void {
     const info = data.informacionComparendo as Record<string, unknown>;
 
-    const numeroFormato =
-      (data.numeroFormato || data.expediente || '').toString().trim();
+    const numeroFormato = (data.numeroFormato || data.expediente || '').toString().trim();
     const expediente = (data.expediente || data.numeroFormato || '').toString().trim();
 
     const mapped: Comparendo = {
@@ -185,11 +184,13 @@ export class DetalleComparendoComponent implements OnInit {
         this.busquedaState.fechaObjecion ??
         (info['fechaObjecion'] as string | null | undefined) ??
         (info['fecha_objecion'] as string | null | undefined) ??
-        (info['objecion'] as { fechaobjecion?: string; fecha_objecion?: string } | undefined)?.fechaobjecion ??
+        (info['objecion'] as { fechaobjecion?: string; fecha_objecion?: string } | undefined)
+          ?.fechaobjecion ??
         (info['objecion'] as { fecha_objecion?: string } | undefined)?.fecha_objecion ??
         null,
       medidasCorrectivas: this.ordenarMedidasCorrectivas(
-        ((data as unknown as Record<string, unknown>)['medidasCorrectivas'] as MedidaCorrectiva[] | undefined) ??
+        ((data as unknown as Record<string, unknown>)['medidasCorrectivas'] as
+          MedidaCorrectiva[] | undefined) ??
           (info['medidasCorrectivas'] as MedidaCorrectiva[] | undefined) ??
           (info['medidas_correctivas'] as MedidaCorrectiva[] | undefined) ??
           [],
@@ -210,7 +211,13 @@ export class DetalleComparendoComponent implements OnInit {
 
     if (mapped.comparendoId) {
       this.crearObjecionService.validarObjecion(mapped.comparendoId).subscribe({
-        next: (res: { success?: boolean; msg?: string; diasHabiles?: number; maxDiasObjecion?: number; fechaComparendo?: string }) => {
+        next: (res: {
+          success?: boolean;
+          msg?: string;
+          diasHabiles?: number;
+          maxDiasObjecion?: number;
+          fechaComparendo?: string;
+        }) => {
           this.puedeObjetar.set(!!res.success);
           this.objecionValidacion.set({
             success: !!res.success,
@@ -365,18 +372,13 @@ export class DetalleComparendoComponent implements OnInit {
     const c = this.comparendo();
     if (!c) return false;
     if (c.pedagogiaId !== null) return false;
-    const conmutaActivo =
-      c.conmutar === '1' && (c.estado || '').toLowerCase() === 'activo';
+    const conmutaActivo = c.conmutar === '1' && (c.estado || '').toLowerCase() === 'activo';
     const tienePedagogia = c.tienePedagogia === 1;
     return conmutaActivo || tienePedagogia;
   }
 
   get programacion(): ProgramacionDetalle | ProgramacionPedagogia | null {
-    return (
-      this.infoPedagogia() ??
-      this.comparendo()?.pedagogia?.programacion_pedagogia ??
-      null
-    );
+    return this.infoPedagogia() ?? this.comparendo()?.pedagogia?.programacion_pedagogia ?? null;
   }
 
   get etiquetaPedagogiaEstado(): string {
@@ -624,6 +626,7 @@ export class DetalleComparendoComponent implements OnInit {
 
   objetarComparendo(): void {
     if (this.comparendo()) {
+      this.busquedaState.comparendoId = this.comparendo()!.comparendoId;
       this.cerrarModalSiAplica();
       this.router.navigate(rutasCodigoPolicia(this.router, 'crea-objecion', this.ctxNavegacion()));
     }

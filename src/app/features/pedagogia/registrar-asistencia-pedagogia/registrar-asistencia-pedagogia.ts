@@ -446,7 +446,7 @@ export class RegistrarAsistenciaPedagogia implements OnInit {
       const comparendoRecord = this.aRegistro(
         this.obtener(registro, 'comparendo', 'informacionComparendo', 'informacion_comparendo'),
       );
-      const nombreCompleto = [nombre, apellido]
+      const nombreCompleto = [apellido, nombre]
         .filter((parte) => parte !== undefined && parte !== null && parte !== '')
         .map(String)
         .join(' ');

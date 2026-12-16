@@ -6,8 +6,8 @@ import {
   COMPONENTES_DIRECCION_VACIOS,
   DireccionNormalizada,
   DireccionSeleccionada,
-} from '../../../../core/interfaces/nomenclatura.interface';
-import { NomenclaturaService } from '../../../../core/services/nomenclatura.service';
+} from '../../../core/interfaces/nomenclatura.interface';
+import { NomenclaturaService } from '../../../core/services/nomenclatura.service';
 import { InputDireccion } from './input-direccion';
 
 const normalizada: DireccionNormalizada = {

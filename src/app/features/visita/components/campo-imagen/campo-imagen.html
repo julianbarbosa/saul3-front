@@ -41,11 +41,11 @@
       (cancelado)="edicionCancelada.emit()"
     />
   } @else {
+    <!-- Una sola imagen: la nueva (seleccionada o editada) reemplaza a la guardada mientras se sube. -->
     @if (vistaPrevia) {
       <img class="gestion-imagen__vista" [src]="vistaPrevia" [alt]="'Vista previa de ' + nombre" />
       <app-button label="Quitar selección" (clicked)="quitar.emit()" />
-    }
-    @if (urlGuardada) {
+    } @else if (urlGuardada) {
       @if (!noDisponible) {
         <img
           class="gestion-imagen__vista"
@@ -59,12 +59,24 @@
         </p>
       }
     }
-    @if (puedeEditar) {
-      <app-button
-        [label]="preparandoEdicion ? 'Cargando imagen…' : 'Editar imagen'"
-        [disabled]="preparandoEdicion"
-        (clicked)="editar.emit()"
-      />
+    @if (puedeEditar || puedeEliminar) {
+      <div class="gestion-imagen__acciones">
+        @if (puedeEditar) {
+          <app-button
+            [label]="preparandoEdicion ? 'Cargando imagen…' : 'Editar imagen'"
+            [disabled]="preparandoEdicion || eliminando"
+            (clicked)="editar.emit()"
+          />
+        }
+        @if (puedeEliminar) {
+          <app-button
+            [label]="eliminando ? 'Eliminando…' : 'Eliminar imagen'"
+            variante="peligro"
+            [disabled]="eliminando || preparandoEdicion"
+            (clicked)="eliminar.emit()"
+          />
+        }
+      </div>
     }
   }
 </div>

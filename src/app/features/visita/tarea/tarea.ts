@@ -17,6 +17,7 @@ import {
   Table,
 } from '../../../shared/components/table/table';
 import { ID_VISITA_GESTION_SESION } from '../gestion/gestion';
+import { ID_SOLICITUD_HISTORIAL_SESION } from '../historial/historial';
 import {
   aFilaVista,
   claseFilaVisita,
@@ -29,16 +30,11 @@ import {
   VisitaFilaVista,
 } from '../utils/listado-visita.util';
 
-/** Roles de SAUL que habilitan cada acción (los mismos que valida el backend). */
-const ROL_ANULAR_VISITA = 'controlconstrucciones_anularvisita';
-const ROL_ANULAR_ASIGNACION = 'controlconstrucciones_anularasignacion';
+/**
+ * Rol de SAUL de «Pasar a control posterior». Cambiar radicado y las anulaciones no van en la
+ * bandeja: se hacen desde la gestión de la visita (recuadro «Acciones de la visita»).
+ */
 const ROL_PASAR_CONTROL_POSTERIOR = 'controlconstrucciones_pasarcontrolposterior';
-/** En SAUL, editar el radicado usa el mismo rol de anular visita. */
-const ROL_EDITAR_RADICADO = ROL_ANULAR_VISITA;
-
-function esVisitaEmitida(visita: VisitaFilaVista): boolean {
-  return visita.nombreEstado === 'Emitido' || (visita.codigoEstado ?? '').toLowerCase() === 'emitido';
-}
 
 /** En pendientes no se filtra por visitas ya emitidas. */
 function opcionesEstadoSinEmitido(opciones: OpcionFiltro[]): OpcionFiltro[] {
@@ -52,14 +48,6 @@ function puedeGestionarVisita(visita: VisitaFilaVista): boolean {
   return !!visita.ruta;
 }
 
-function puedeEditarRadicadoVisita(visita: VisitaFilaVista, roles: ReadonlySet<string>): boolean {
-  return !esVisitaEmitida(visita) && roles.has(ROL_EDITAR_RADICADO);
-}
-
-function puedeAnularAsignacionVisita(roles: ReadonlySet<string>): boolean {
-  return roles.has(ROL_ANULAR_ASIGNACION);
-}
-
 function puedePasarControlPosteriorVisita(visita: VisitaFilaVista, roles: ReadonlySet<string>): boolean {
   const pendiente =
     visita.nombreEstado === 'Pendiente por visita' ||
@@ -69,10 +57,6 @@ function puedePasarControlPosteriorVisita(visita: VisitaFilaVista, roles: Readon
     visita.nombreTipoSolicitud === 'Control Preventivo' &&
     roles.has(ROL_PASAR_CONTROL_POSTERIOR)
   );
-}
-
-function puedeAnularVisitaFila(visita: VisitaFilaVista, roles: ReadonlySet<string>): boolean {
-  return !esVisitaEmitida(visita) && roles.has(ROL_ANULAR_VISITA);
 }
 
 /** Visitas Pendientes: Visitas que el usuario tiene por gestionar (SAUL: listarVisita). */
@@ -107,8 +91,8 @@ export class Tarea implements OnInit {
   private readonly visitadores = signal<OpcionFiltro[]>([]);
   private readonly estados = signal<OpcionFiltro[]>([]);
   /**
-   * Botones de la columna Acciones. Historial y observaciones los ve quien entra al listado.
-   * El resto solo si el rol y el estado de la visita lo permiten.
+   * Botones de la columna Acciones. «Ver historial» y «Observar visita» los ve quien entra al
+   * listado; el resto solo si el rol y el estado de la visita lo permiten.
    */
   readonly acciones: AccionTabla<VisitaFilaVista>[] = [
     {
@@ -123,29 +107,16 @@ export class Tarea implements OnInit {
       icono: 'clock-history',
       etiqueta: 'Ver historial',
       variante: 'primario',
+      visible: (fila) => !!fila.idsolicitud,
       deshabilitado: () => this.procesando(),
     },
     {
-      id: 'observaciones',
+      // SAUL: «Observar visita» (#!/visita/observar/{id}): la gestión en solo lectura.
+      id: 'observar',
       icono: 'chat-left-text',
-      etiqueta: 'Observaciones',
+      etiqueta: 'Observar visita',
       variante: 'primario',
-      deshabilitado: () => this.procesando(),
-    },
-    {
-      id: 'editar-radicado',
-      icono: 'pencil',
-      etiqueta: 'Editar número de radicado',
-      variante: 'primario',
-      visible: (fila) => puedeEditarRadicadoVisita(fila, this.roles),
-      deshabilitado: () => this.procesando(),
-    },
-    {
-      id: 'anular-asignacion',
-      icono: 'person-x',
-      etiqueta: 'Anular asignación',
-      variante: 'peligro',
-      visible: () => puedeAnularAsignacionVisita(this.roles),
+      visible: (fila) => !!fila.idvisita,
       deshabilitado: () => this.procesando(),
     },
     {
@@ -153,14 +124,6 @@ export class Tarea implements OnInit {
       icono: 'arrow-right-circle',
       etiqueta: 'Pasar a control posterior',
       visible: (fila) => puedePasarControlPosteriorVisita(fila, this.roles),
-      deshabilitado: () => this.procesando(),
-    },
-    {
-      id: 'anular-visita',
-      icono: 'x-lg',
-      etiqueta: 'Anular visita',
-      variante: 'peligro',
-      visible: (fila) => puedeAnularVisitaFila(fila, this.roles),
       deshabilitado: () => this.procesando(),
     },
   ];
@@ -232,18 +195,10 @@ export class Tarea implements OnInit {
         this.gestionar(fila);
         break;
       case 'historial':
-        this.abrirEnSaul(`/solicitud/verhistorial/${fila.idsolicitud}`);
+        this.verHistorial(fila);
         break;
-      case 'observaciones':
-        this.abrirEnSaul(`/visita/observar/${fila.idvisita}`);
-        break;
-      case 'editar-radicado':
-        this.editarRadicado(fila);
-        break;
-      case 'anular-asignacion':
-        if (confirm('¿Está seguro que desea anular la asignación de esta visita?')) {
-          this.ejecutar(this.visitaService.anularAsignacion(fila.idvisita), 'Asignación anulada.');
-        }
+      case 'observar':
+        this.observar(fila);
         break;
       case 'control-posterior':
         if (
@@ -258,11 +213,6 @@ export class Tarea implements OnInit {
           );
         }
         break;
-      case 'anular-visita':
-        if (confirm('¿Está seguro que desea anular esta visita?')) {
-          this.ejecutar(this.visitaService.anularVisita(fila.idvisita), 'Visita anulada.');
-        }
-        break;
     }
   }
 
@@ -274,17 +224,25 @@ export class Tarea implements OnInit {
     void this.router.navigate(['/visita/gestionar'], { state: { idVisita: fila.idvisita } });
   }
 
-  private editarRadicado(fila: VisitaFilaVista): void {
-    const ingresado = prompt('Nuevo radicado', fila.radicado ?? '');
-    if (ingresado == null) {
+  /** «Ver historial»: el id de la solicitud no va en la URL (como en la gestión). */
+  private verHistorial(fila: VisitaFilaVista): void {
+    if (!fila.idsolicitud) {
       return;
     }
-    const radicado = ingresado.trim();
-    if (!radicado) {
-      this.aviso.set({ tipo: 'danger', texto: 'Debe ingresar el número de radicado.' });
+    sessionStorage.setItem(ID_SOLICITUD_HISTORIAL_SESION, String(fila.idsolicitud));
+    void this.router.navigate(['/visita/historial'], { state: { idSolicitud: fila.idsolicitud } });
+  }
+
+  /** «Observar visita»: la misma gestión, en solo lectura (`?accion=observar`). */
+  private observar(fila: VisitaFilaVista): void {
+    if (!fila.idvisita) {
       return;
     }
-    this.ejecutar(this.visitaService.editarRadicado(fila.idvisita, radicado), 'Radicado actualizado.');
+    sessionStorage.setItem(ID_VISITA_GESTION_SESION, String(fila.idvisita));
+    void this.router.navigate(['/visita/gestionar'], {
+      queryParams: { accion: 'observar' },
+      state: { idVisita: fila.idvisita },
+    });
   }
 
   private ejecutar(peticion: Observable<VisitaAccionRespuesta>, textoExito: string): void {
@@ -307,9 +265,6 @@ export class Tarea implements OnInit {
       },
     });
   }
-
-  /** Historial y observaciones siguen en el front de SAUL; esta pantalla aún no tiene su URL. */
-  private abrirEnSaul(_rutaHash: string): void {}
 
   urlRadicado = urlRadicado;
 

@@ -1,0 +1,107 @@
+<div class="container-fluid py-3 consulta-ee">
+  <app-page-header [titulo]="titulo" [descripcion]="descripcion" />
+
+  <div class="consulta-ee__filtros row g-3 align-items-end">
+    <div class="col-12 col-md-6 col-lg-3">
+      <app-calendario
+        id="ee-fecha-inicial"
+        label="Fecha inicial"
+        [value]="fechaInicialTexto()"
+        [required]="true"
+        [validar]="validarCampos()"
+        [disabled]="cargando() || descargandoExcel()"
+        (valueChange)="actualizarFechaInicial($event)"
+      />
+    </div>
+
+    <div class="col-12 col-md-6 col-lg-3">
+      <app-calendario
+        id="ee-fecha-final"
+        label="Fecha final"
+        [value]="fechaFinalTexto()"
+        [min]="fechaInicialIso() || null"
+        [required]="true"
+        [validar]="validarCampos()"
+        [disabled]="cargando() || descargandoExcel()"
+        [invalidoExterno]="validarCampos() && rangoInvalido()"
+        [mensajeError]="
+          rangoInvalido()
+            ? 'La fecha inicial no puede ser posterior a la fecha final.'
+            : 'Debe ingresar la fecha final.'
+        "
+        (valueChange)="actualizarFechaFinal($event)"
+      />
+    </div>
+
+    <div class="col-12 col-md-6 col-lg-3">
+      <app-select
+        id="ee-estado"
+        label="Estado"
+        [options]="opcionesEstado"
+        [value]="estadoCodigo()"
+        placeholder="Todos los estados"
+        [disabled]="cargando() || descargandoExcel()"
+        (valueChange)="actualizarEstado($event)"
+      />
+    </div>
+
+    <div class="col-12 col-lg-3 d-flex flex-wrap gap-2 consulta-ee__acciones">
+      <app-button
+        label="Buscar"
+        icono="search"
+        [relleno]="true"
+        [disabled]="!puedeBuscar()"
+        (clicked)="buscar()"
+      />
+      <app-button
+        label="Excel"
+        icono="file-earmark-excel"
+        [disabled]="!puedeGenerarExcel()"
+        title="Exportar todos los registros del filtro a Excel"
+        (clicked)="generarExcel()"
+      />
+    </div>
+  </div>
+
+
+  @if (!consultado() && !cargando()) {
+    <p class="consulta-ee__ayuda text-muted">
+      Indique el rango de fechas de <strong>generación</strong>, el estado (opcional) y pulse
+      <strong>Buscar</strong>. Solo se listan registros de su inspección.
+    </p>
+  }
+
+  @if (consultado()) {
+    <div
+      class="consulta-ee__tabla contenedor-tabla mt-3"
+      [class.cargando]="cargando()"
+      [attr.aria-busy]="cargando()"
+    >
+      <ng-template #celdaCopiarMedidaCorrectiva let-fila>
+        <app-button
+          label="Copiar"
+          icono="clipboard"
+          [compacto]="true"
+          title="Copiar texto de medida correctiva"
+          ariaLabel="Copiar texto de medida correctiva al portapapeles"
+          (clicked)="copiarMedidaCorrectiva(fila)"
+        />
+      </ng-template>
+
+      <app-table
+        [columns]="columnas()"
+        [data]="filas()"
+        [total]="total()"
+        [page]="page()"
+        [pageSize]="pageSize()"
+        rowIdField="n"
+        [pageSizeOptions]="tamanosPagina"
+        [mostrarBotonLimpiar]="false"
+        [mostrarBotonAplicar]="false"
+        textoRegistros="expedientes electrónicos"
+        (pageChange)="alCambiarPagina($event)"
+        (pageSizeChange)="alCambiarTamanoPagina($event)"
+      />
+    </div>
+  }
+</div>

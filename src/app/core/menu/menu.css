@@ -4,6 +4,7 @@
   --menu-cabecera-radius: 6px;
   --menu-ancho-retraido: 3.75rem;
   display: block;
+  padding-top: 20px;
   transition: max-width 0.2s ease;
 }
 

@@ -202,7 +202,7 @@
                   #celdaEncabezado
                 >
                   <span class="encabezado">
-                    <span class="encabezado__titulo">{{ column.label }}</span>
+                    <span class="encabezado__titulo">{{ column.label ?? column.titulo }}</span>
                     <span class="encabezado__iconos">
                     @if (tieneFiltro(column)) {
                       <!-- Filtro (KIT UI SAUL3): embudo de contorno; relleno al pasar el mouse, abierto o con valor. -->

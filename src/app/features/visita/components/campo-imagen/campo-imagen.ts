@@ -25,6 +25,15 @@ export class CampoImagen {
   @Input() imagenEdicion: Blob | null = null;
   /** Se está preparando la edición (descargando la imagen guardada). */
   @Input() preparandoEdicion = false;
+  /** El campo tiene una imagen guardada en saul3 (aunque todavía no se haya podido mostrar). */
+  @Input() tieneGuardada = false;
+  /**
+   * Reglas de los botones de estado para eliminar: visitador asignado (pendientevisita/devuelto)
+   * o revisor (pendienteverificar). Las calcula `Gestion`; saul3 las valida de nuevo.
+   */
+  @Input() permitirEliminar = false;
+  /** Se está eliminando la imagen guardada (evita dobles clics). */
+  @Input() eliminando = false;
 
   readonly accept = IMAGEN_ACCEPT;
 
@@ -48,4 +57,15 @@ export class CampoImagen {
   @Output() editar = new EventEmitter<void>();
   @Output() edicionGuardada = new EventEmitter<File>();
   @Output() edicionCancelada = new EventEmitter<void>();
+  @Output() eliminar = new EventEmitter<void>();
+
+  /**
+   * Eliminar solo aplica a una imagen ya guardada, con el campo editable, fuera del editor
+   * y sin una foto nueva subiéndose. saul3 vuelve a validar (permiso y estado de la visita).
+   */
+  get puedeEliminar(): boolean {
+    return (
+      this.permitirEliminar && this.editable && !this.editando && !this.vistaPrevia && this.tieneGuardada
+    );
+  }
 }

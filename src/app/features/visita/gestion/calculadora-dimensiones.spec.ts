@@ -16,6 +16,25 @@ describe('calculadora-dimensiones', () => {
     ['-2 + 5', 3],
     ['  12,5 M2  ', 12.5],
     ['3 metros x 4 metros', 12],
+    ['5^2', 25],
+    ['3^3', 27],
+    ['2 x 3^2', 18],
+    ['(2 + 1)^2', 9],
+    ['5 ^ 2 - 5', 20],
+    ['2,5^2', 6.25],
+    ['5^0', 1],
+    ['5 m^2', 5],
+    ['4 mt^2 x 2', 8],
+    ['-3^2 + 20', 11],
+    ['raiz(16)', 4],
+    ['raiz 16 x 2', 8],
+    ['√(9 + 16)', 5],
+    ['√2^2', 2],
+    ['pi x 3^2', 28.27],
+    ['π x 2^2 x 3', 37.7],
+    ['80 x 30%', 24],
+    ['50%', 0.5],
+    ['(10 x 8) - 25% x 80', 60],
   ])('calcularArea(%j) → %d', (texto, esperado) => {
     expect(calcularArea(texto)).toEqual({ estado: 'ok', area: esperado });
   });
@@ -34,6 +53,15 @@ describe('calculadora-dimensiones', () => {
     ['1,2,3', 'El número «1,2,3» no es válido.'],
     ['diez x 4', MENSAJE_DIMENSION_INVALIDA],
     ['alert(1)', MENSAJE_DIMENSION_INVALIDA],
+    ['3^4', 'Después de ^ va un número entero de 0 a 3. Ej: 5^2'],
+    ['5^2,5', 'Después de ^ va un número entero de 0 a 3. Ej: 5^2'],
+    ['5^-2', 'Después de ^ va un número entero de 0 a 3. Ej: 5^2'],
+    ['5^', 'Después de ^ va un número entero de 0 a 3. Ej: 5^2'],
+    ['2^2^2', 'Revise las dimensiones: sobra un signo o un paréntesis.'],
+    ['√(2 - 10)', 'No se puede sacar raíz de un número negativo.'],
+    ['raiz', 'Las dimensiones están incompletas: falta un número al final.'],
+    ['2 pi', 'Revise las dimensiones: sobra un signo o un paréntesis.'],
+    ['piso 2', MENSAJE_DIMENSION_INVALIDA],
   ])('calcularArea(%j) avisa el error', (texto, mensaje) => {
     expect(calcularArea(texto)).toEqual({ estado: 'error', mensaje });
   });

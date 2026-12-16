@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -48,6 +48,52 @@ describe('Tarea', () => {
     expect(component).toBeTruthy();
   });
 
+  it('el filtro Tipo Solicitud incluye Visita de Transporte Vertical y Todos no envía el tipo', () => {
+    const tipo = component.columnas().find((columna) => columna.label === 'Tipo Solicitud');
+    expect(tipo?.options).toEqual([
+      { label: 'Control Preventivo', value: 'Control Preventivo' },
+      { label: 'Visita Control LIOEP', value: 'Visita Control LIOEP' },
+      { label: 'Visita Control Ornato', value: 'Visita Control Ornato' },
+      { label: 'Control Posterior', value: 'Control Posterior' },
+      { label: 'Visita de Transporte Vertical', value: 'Visita de Transporte Vertical' },
+    ]);
+
+    const listar = vi.spyOn(TestBed.inject(VisitaService), 'listarTareas');
+    component.orderBy = 'direccion';
+    component.orderDir = 'DESC';
+    component.onFiltersChange({
+      filter: {
+        nombreTipoSolicitud: 'Visita de Transporte Vertical',
+        direccion: 'CL 5',
+      },
+      page: 2,
+      pageSize: 20,
+    });
+    expect(listar).toHaveBeenCalledWith({
+      page: 2,
+      pageSize: 20,
+      filtros: {
+        nombreTipoSolicitud: 'Visita de Transporte Vertical',
+        direccion: 'CL 5',
+      },
+      orderBy: 'direccion',
+      orderDir: 'DESC',
+    });
+
+    component.onFiltersChange({
+      filter: { direccion: 'CL 5' },
+      page: 1,
+      pageSize: 10,
+    });
+    expect(listar).toHaveBeenLastCalledWith({
+      page: 1,
+      pageSize: 10,
+      filtros: { direccion: 'CL 5' },
+      orderBy: 'direccion',
+      orderDir: 'DESC',
+    });
+  });
+
   it('muestra el estado resumido en app-etiqueta y el nombre completo como ayuda', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -78,9 +124,42 @@ describe('Tarea', () => {
     expect(etiquetasFila(filasTabla[0])).toEqual([
       'Gestionar visita',
       'Ver historial',
-      'Observaciones',
+      'Observar visita',
     ]);
-    expect(etiquetasFila(filasTabla[1])).toEqual(['Ver historial', 'Observaciones']);
+    expect(etiquetasFila(filasTabla[1])).toEqual(['Ver historial', 'Observar visita']);
+  });
+
+  it('«Ver historial» abre la pantalla del historial con la solicitud en el estado', async () => {
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.contenedor-tabla .tabla-accion[aria-label="Ver historial"]',
+      ) as HTMLButtonElement
+    ).click();
+
+    expect(navegar).toHaveBeenCalledWith(['/visita/historial'], { state: { idSolicitud: 1 } });
+  });
+
+  it('«Observar visita» abre la gestión en solo lectura', async () => {
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.contenedor-tabla .tabla-accion[aria-label="Observar visita"]',
+      ) as HTMLButtonElement
+    ).click();
+
+    expect(navegar).toHaveBeenCalledWith(['/visita/gestionar'], {
+      queryParams: { accion: 'observar' },
+      state: { idVisita: 3948 },
+    });
   });
 });
 
@@ -97,11 +176,7 @@ describe('Tarea con roles de acciones', () => {
           provide: AuthService,
           useValue: {
             obtenerUsuario: () => ({
-              roles: [
-                'controlconstrucciones_anularvisita',
-                'controlconstrucciones_anularasignacion',
-                'controlconstrucciones_pasarcontrolposterior',
-              ],
+              roles: ['controlconstrucciones_pasarcontrolposterior'],
             }),
           },
         },
@@ -116,6 +191,7 @@ describe('Tarea con roles de acciones', () => {
                     idvisita: 10,
                     idsolicitud: 20,
                     nombreEstado: 'Pendiente por visita',
+                    codigoEstado: 'pendientevisita',
                     nombreTipoSolicitud: 'Control Preventivo',
                     ruta: '/visita/registrar/',
                   },
@@ -131,7 +207,7 @@ describe('Tarea con roles de acciones', () => {
     await fixture.whenStable();
   });
 
-  it('muestra en la columna Acciones los botones que habilita el rol', async () => {
+  it('no muestra radicado ni anulaciones aunque el usuario tenga los roles', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -143,11 +219,8 @@ describe('Tarea con roles de acciones', () => {
     expect(botones).toEqual([
       'Gestionar visita',
       'Ver historial',
-      'Observaciones',
-      'Editar número de radicado',
-      'Anular asignación',
+      'Observar visita',
       'Pasar a control posterior',
-      'Anular visita',
     ]);
   });
 });
