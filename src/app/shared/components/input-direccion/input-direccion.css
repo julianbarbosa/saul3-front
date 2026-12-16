@@ -3,6 +3,10 @@
   background-color: #fff;
 }
 
+.input-direccion__valor.input-direccion__valor--editable {
+  cursor: text;
+}
+
 .campo--deshabilitado .input-direccion__valor {
   cursor: default;
 }

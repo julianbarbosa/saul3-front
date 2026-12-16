@@ -18,18 +18,27 @@
           mensajeError="El tipo de identificación es obligatorio"
           (valueChange)="actualizar('tipoDocumento', $event)"
         />
-        <app-input
-          id="solicitud-identificacion"
-          [attr.id]="null"
-          label="Identificación"
-          placeholder="Ingrese su identificación"
-          autocomplete="off"
-          [value]="formulario.controls.identificacion.value"
-          [required]="true"
-          [validar]="enviado()"
-          mensajeError="La identificación es obligatoria"
-          (valueChange)="actualizar('identificacion', $event)"
-        />
+        <div>
+          <app-input
+            id="solicitud-identificacion"
+            [attr.id]="null"
+            label="Identificación"
+            placeholder="Ingrese su identificación"
+            autocomplete="off"
+            [value]="formulario.controls.identificacion.value"
+            [required]="true"
+            [validar]="enviado()"
+            [invalidoExterno]="identificacionInvalida()"
+            [mensajeError]="mensajeIdentificacion()"
+            (valueChange)="actualizar('identificacion', $event)"
+            (blurred)="consultarIdentificacion()"
+          />
+          @if (consultandoIdentificacion()) {
+            <p class="solicitud__aviso" role="status">Consultando la identificación en la Registraduría.</p>
+          } @else if (avisoIdentificacion()) {
+            <p class="solicitud__aviso" role="status">{{ avisoIdentificacion() }}</p>
+          }
+        </div>
 
 
         <app-input
@@ -83,13 +92,13 @@
           (valueChange)="actualizar('telefono', $event)"
         />
 
-        <app-input
+        <app-input-direccion
           class="solicitud__ancho"
           id="solicitud-direccion"
           [attr.id]="null"
           label="Dirección"
           placeholder="Ingrese la dirección."
-          autocomplete="street-address"
+          [editable]="true"
           [value]="formulario.controls.direccionSolicitante.value"
           (valueChange)="actualizar('direccionSolicitante', $event)"
         />

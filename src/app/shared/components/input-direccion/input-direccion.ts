@@ -57,6 +57,11 @@ export class InputDireccion extends ValidacionCampo {
   @Input() override id = 'input-direccion';
   @Input() placeholder = 'Clic para ingresar la dirección';
   @Input() ocultarEtiqueta = false;
+  /**
+   * Permite escribir la dirección en el campo.
+   * El botón sigue abriendo la ventana de nomenclatura.
+   */
+  @Input() editable = false;
   /** Valor guardado en el campo (dirección + información adicional). */
   @Output() valueChange = new EventEmitter<string>();
   /** Todos los datos de la dirección elegida (NPN, predio, nomenclatura). */
@@ -80,6 +85,22 @@ export class InputDireccion extends ValidacionCampo {
   readonly verificacionIa = signal<VerificacionIaDireccion | null>(null);
 
   readonly opcionNueva = OPCION_DIRECCION_NUEVA;
+
+  /** El campo de solo lectura abre la ventana al pulsarlo. Si es editable, solo lo hace el botón. */
+  alPulsarCampo(): void {
+    if (this.editable && !this.readOnly) {
+      return;
+    }
+    this.abrir();
+  }
+
+  escribir(evento: Event): void {
+    if (!this.editable || this.readOnly) {
+      return;
+    }
+    this.registrarEntrada(evento);
+    this.valueChange.emit(this.valorActual);
+  }
 
   abrir(): void {
     if (this.readOnly) {

@@ -64,8 +64,12 @@
   font-size: 0.9375rem;
 }
 
-.solicitud__nota {
-  margin: 0;
+.solicitud__nota,
+.solicitud__aviso {
+  margin: 0.25rem 0 0;
+  color: #4b4b4b;
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
 .solicitud__acciones {
