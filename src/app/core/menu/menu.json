@@ -10,7 +10,11 @@
         "icon": "clipboard-check",
         "path": "comparendo",
         "loadChildren": "@modules/comparendo/comparendo.module#ComparendoModule",
-        "permissions": ["actualizarcomparendo_controlpolicivo", "objecion_listar"],
+        "permissions": [
+          "actualizarcomparendo_controlpolicivo",
+          "objecion_listar",
+          "comparendoexpediente_reporte_expedientes_generados"
+        ],
         "children": [
           {
             "id": "sincronizar-rnmc",
@@ -18,6 +22,12 @@
             "path": "sincronizar",
             "loadComponent": "@modules/comparendo/pages/registrar/registrar-comparendo.component#RegistrarComparendoComponent",
             "permissions": ["actualizarcomparendo_controlpolicivo"]
+          },
+          {
+            "id": "bandeja-expedientes",
+            "label": "Bandeja de Expedientes",
+            "path": "expedientes/bandeja",
+            "permissions": ["comparendoexpediente_reporte_expedientes_generados"]
           },
           {
             "id": "bandeja-objeciones",

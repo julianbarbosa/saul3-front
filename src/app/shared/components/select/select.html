@@ -32,7 +32,12 @@
       (keydown)="onDisparadorKeydown($event)"
       (blur)="onDisparadorBlur()"
     >
-      <span class="campo__disparador-texto">{{ textoVisible() }}</span>
+      <span class="campo__disparador-texto">
+        @if (iconoSeleccionado(); as icono) {
+          <i [class]="'bi bi-' + icono + ' campo__opcion-icono'" aria-hidden="true"></i>
+        }
+        {{ textoVisible() }}
+      </span>
     </button>
     <i
       class="bi bi-chevron-down campo__flecha"
@@ -54,6 +59,9 @@
             (mouseenter)="resaltarOpcion($index)"
             (mousedown)="seleccionarOpcion(option, $event)"
           >
+            @if (optionIcono(option); as icono) {
+              <i [class]="'bi bi-' + icono + ' campo__opcion-icono'" aria-hidden="true"></i>
+            }
             {{ optionLabel(option) }}
           </li>
         }
