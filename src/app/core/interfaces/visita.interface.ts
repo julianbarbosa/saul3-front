@@ -187,6 +187,14 @@ export interface VisitaListadoRespuesta {
   totalItems: number;
   visitadores?: { visitador: string | null }[];
   estados?: { codigoEstado: string | null }[];
+  /** Días del semáforo (tabla `parametro`): rojo si supera `alta`, amarillo si supera `media`. */
+  umbralesAlerta?: UmbralesAlertaVisita;
+}
+
+/** Días desde la asignación que marcan la fila en rojo (`alta`) o en amarillo (`media`). */
+export interface UmbralesAlertaVisita {
+  alta: number;
+  media: number;
 }
 
 /** Lo que pide la pantalla: página, tamaño y filtros por columna (campo → valor). */
