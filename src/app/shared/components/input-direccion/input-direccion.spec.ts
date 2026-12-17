@@ -333,7 +333,9 @@ describe('InputDireccion', () => {
       expect(nomenclaturaApi.normalizar).not.toHaveBeenCalled();
     });
 
-    it('si la dirección es válida, solo muestra el resultado para agregarla', () => {
+    it('si la dirección es válida y no hay varias opciones, la agrega sin otro clic', () => {
+      const valores: string[] = [];
+      component.valueChange.subscribe((valor) => valores.push(valor));
       nomenclaturaApi.interpretar.mockReturnValue(
         of({
           tipo: 'direccion',
@@ -351,18 +353,8 @@ describe('InputDireccion', () => {
       component.interpretar();
       fixture.detectChanges();
 
-      const raiz: HTMLElement = fixture.nativeElement;
-      expect(component.paso()).toBe('resultado');
-      expect(raiz.querySelector('fieldset')).toBeNull();
-      expect(raiz.querySelector('.modal-lg')).toBeNull();
-      expect(raiz.textContent).toContain('Calle 47A Oeste # 5C BIS - 04');
-      expect(raiz.textContent).toContain('Agregar dirección');
-      expect(component.puedeUsar()).toBe(true);
-
-      component.corregir();
-      fixture.detectChanges();
-
-      expect(raiz.querySelector('fieldset')).not.toBeNull();
+      expect(component.abierto()).toBe(false);
+      expect(valores).toEqual(['CL 47A OESTE 5C BIS 4 AP 301']);
     });
 
     it('si la dirección está incompleta, muestra todos los componentes', () => {
