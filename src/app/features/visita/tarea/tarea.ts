@@ -26,6 +26,8 @@ import {
   opcionesEstados,
   opcionesVisitadores,
   TIPOS_SOLICITUD_PENDIENTES,
+  UMBRALES_ALERTA_POR_DEFECTO,
+  umbralesAlerta,
   urlRadicado,
   VisitaFilaVista,
 } from '../utils/listado-visita.util';
@@ -86,6 +88,8 @@ export class Tarea implements OnInit {
   orderDir: 'ASC' | 'DESC' = ORDEN_POR_DEFECTO.direccion;
   readonly tamanosPagina = TAMANOS_PAGINA_VISITAS;
   readonly claseFila = claseFilaVisita;
+  /** Días de la leyenda de colores; los envía el backend junto con el listado. */
+  readonly umbrales = signal(UMBRALES_ALERTA_POR_DEFECTO);
   private filtros: Record<string, string> = {};
 
   private readonly visitadores = signal<OpcionFiltro[]>([]);
@@ -293,6 +297,7 @@ export class Tarea implements OnInit {
           this.total.set(Number(r?.totalItems ?? 0));
           this.visitadores.set(opcionesVisitadores(r));
           this.estados.set(opcionesEstados(r));
+          this.umbrales.set(umbralesAlerta(r));
           this.cargando.set(false);
         },
         error: () => {

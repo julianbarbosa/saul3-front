@@ -17,9 +17,9 @@
 
   <p class="leyenda-alertas">
     <span class="leyenda-alertas__marca leyenda-alertas__marca--alta" aria-hidden="true"></span>
-    Más de 20 días desde la asignación
+    Más de {{ umbrales().alta }} días desde la asignación
     <span class="leyenda-alertas__marca leyenda-alertas__marca--media" aria-hidden="true"></span>
-    Más de 15 días
+    Más de {{ umbrales().media }} días
   </p>
 
   <div class="contenedor-tabla" [class.cargando]="cargando()" [attr.aria-busy]="cargando()">

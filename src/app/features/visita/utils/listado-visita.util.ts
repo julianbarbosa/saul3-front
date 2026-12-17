@@ -1,6 +1,7 @@
 import { OpcionFiltro } from '../../../shared/components/table/table';
 import {
   FechaSaulRaw,
+  UmbralesAlertaVisita,
   VisitaListadoFila,
   VisitaListadoRespuesta,
 } from '../../../core/interfaces/visita.interface';
@@ -72,7 +73,24 @@ export function formatearFechaSaul(valor: FechaSaulRaw | string | null | undefin
 }
 
 /**
- * Marca de la fila según días desde la asignación, como en SAUL (rojo > 20 días, amarillo > 15).
+ * Días del semáforo mientras llega la respuesta del backend (que los lee de la tabla `parametro`).
+ * Deben coincidir con los valores por defecto de `TareaVisitaService` en saul3.
+ */
+export const UMBRALES_ALERTA_POR_DEFECTO: UmbralesAlertaVisita = { alta: 15, media: 10 };
+
+/** Toma los días que envía el backend; si no vienen o no son válidos, usa los de por defecto. */
+export function umbralesAlerta(respuesta: VisitaListadoRespuesta): UmbralesAlertaVisita {
+  const alta = Number(respuesta?.umbralesAlerta?.alta);
+  const media = Number(respuesta?.umbralesAlerta?.media);
+  if (!Number.isInteger(alta) || !Number.isInteger(media) || media < 0 || media >= alta) {
+    return UMBRALES_ALERTA_POR_DEFECTO;
+  }
+  return { alta, media };
+}
+
+/**
+ * Marca de la fila según días desde la asignación. El backend calcula `rowWarning`
+ * (1 = rojo, 2 = amarillo) con los días de la tabla `parametro`.
  * La tabla la pinta como un borde a la izquierda (ver `table.css`).
  */
 export function claseFilaVisita(fila: VisitaListadoFila): string | null {
