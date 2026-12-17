@@ -37,4 +37,14 @@ describe('Button', () => {
     expect(boton.classList).toContain('ssj-boton--solo-icono');
     expect(boton.classList).toContain('ssj-boton--pequeno');
   });
+
+  it('muestra un botón enlace', () => {
+    fixture.componentRef.setInput('label', 'Ingresar la dirección manualmente');
+    fixture.componentRef.setInput('enlace', true);
+    fixture.detectChanges();
+
+    const boton = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(boton.classList).toContain('ssj-boton--enlace');
+    expect(boton.textContent).toContain('Ingresar la dirección manualmente');
+  });
 });

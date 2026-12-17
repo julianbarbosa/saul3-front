@@ -31,11 +31,11 @@
     @if (!readOnly) {
       <button
         type="button"
-        class="btn btn-outline-primary"
-        [attr.aria-label]="'Ingresar ' + label"
+        class="input-direccion__abrir"
+        [attr.aria-label]="'Buscar ' + label"
         (click)="abrir()"
       >
-        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+        <i class="bi bi-search" aria-hidden="true"></i>
       </button>
     }
   </div>
@@ -45,27 +45,23 @@
 </div>
 
 @if (abierto()) {
-  <div
-    class="modal d-block input-direccion__modal"
-    tabindex="-1"
-    role="dialog"
-    aria-modal="true"
-    [attr.aria-labelledby]="id + '-titulo'"
-  >
+  <div class="input-direccion__modal" role="presentation">
     <div
-      class="modal-dialog modal-dialog-centered modal-dialog-scrollable"
+      class="input-direccion__dialogo"
       [class.modal-lg]="paso() === 'formulario'"
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      [attr.aria-labelledby]="id + '-titulo'"
     >
-      <div class="modal-content shadow">
-        <div class="modal-header">
-          <h5 class="modal-title" [id]="id + '-titulo'">Ingreso de dirección</h5>
-          <button type="button" class="btn-close" aria-label="Cerrar" (click)="cerrar()"></button>
-        </div>
-
-        <div class="modal-body">
+      <button type="button" class="input-direccion__cerrar" aria-label="Cerrar" (click)="cerrar()">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+      <h2 class="input-direccion__titulo" [id]="id + '-titulo'">Ingreso de dirección</h2>
+      <div class="input-direccion__cuerpo">
           @if (paso() === 'inicio') {
             <!-- 1. Ventana inicial: dirección o NPN -->
-            <label class="form-label fw-semibold" [for]="id + '-texto'"
+            <label class="input-direccion__subtitulo" [for]="id + '-texto'"
               >Ingrese la dirección o el NPN del predio</label
             >
             <input
@@ -126,19 +122,6 @@
               </div>
             }
 
-            <div class="d-flex justify-content-between align-items-center">
-              <button type="button" class="btn btn-link px-0" (click)="ingresarManual()">
-                Ingresar la dirección manualmente
-              </button>
-              <button
-                type="button"
-                class="btn btn-primary"
-                [disabled]="cargando() || !textoLibre().trim()"
-                (click)="interpretar()"
-              >
-                Interpretar
-              </button>
-            </div>
           } @else {
             <div class="d-flex justify-content-between align-items-center mb-3">
               <span class="text-muted small">
@@ -148,15 +131,15 @@
                   Ingreso manual
                 }
               </span>
-              <span class="d-flex gap-3">
+              <span class="input-direccion__enlaces">
                 @if (paso() === 'resultado') {
-                  <button type="button" class="btn btn-link btn-sm px-0" (click)="corregir()">
-                    Corregir componentes
-                  </button>
+                  <app-button label="Corregir componentes" [enlace]="true" (clicked)="corregir()" />
                 }
-                <button type="button" class="btn btn-link btn-sm px-0" (click)="volverAlInicio()">
-                  Cambiar dirección o NPN
-                </button>
+                <app-button
+                  label="Cambiar dirección o NPN"
+                  [enlace]="true"
+                  (clicked)="volverAlInicio()"
+                />
               </span>
             </div>
 
@@ -204,22 +187,15 @@
                 <legend>Vía principal</legend>
                 <div class="row g-2">
                   <div class="col-6 col-md-3">
-                    <label class="form-label" [for]="id + '-via'">Tipo de vía *</label>
-                    <select
-                      class="form-select"
+                    <app-select
                       [id]="id + '-via'"
-                      (change)="cambiarTexto('via', $event)"
-                    >
-                      <option value="" [selected]="!componentes().via">Seleccione</option>
-                      @for (opcion of opciones('tipoVia'); track opcion.estandar) {
-                        <option
-                          [value]="opcion.estandar"
-                          [selected]="opcion.estandar === componentes().via"
-                        >
-                          {{ opcion.texto }}
-                        </option>
-                      }
-                    </select>
+                      label="Tipo de vía"
+                      [required]="true"
+                      placeholder="Seleccione"
+                      [options]="opcionesPara('tipoVia')"
+                      [value]="componentes().via"
+                      (valueChange)="fijarComponente('via', $event)"
+                    />
                   </div>
                   <div class="col-6 col-md-2">
                     <label class="form-label" [for]="id + '-numero-via'">Número *</label>
@@ -234,22 +210,14 @@
                     />
                   </div>
                   <div class="col-4 col-md-2">
-                    <label class="form-label" [for]="id + '-letra-via'">Letra</label>
-                    <select
-                      class="form-select"
+                    <app-select
                       [id]="id + '-letra-via'"
-                      (change)="cambiarTexto('letraVia', $event)"
-                    >
-                      <option value="" [selected]="!componentes().letraVia">—</option>
-                      @for (opcion of opciones('letraVia'); track opcion.estandar) {
-                        <option
-                          [value]="opcion.estandar"
-                          [selected]="opcion.estandar === componentes().letraVia"
-                        >
-                          {{ opcion.estandar }}
-                        </option>
-                      }
-                    </select>
+                      label="Letra"
+                      placeholder="—"
+                      [options]="opcionesPara('letraVia', true)"
+                      [value]="componentes().letraVia"
+                      (valueChange)="fijarComponente('letraVia', $event)"
+                    />
                   </div>
                   <div class="col-3 col-md-2 d-flex align-items-end">
                     <div class="form-check mb-2">
@@ -264,22 +232,14 @@
                     </div>
                   </div>
                   <div class="col-5 col-md-3">
-                    <label class="form-label" [for]="id + '-sector-via'">Sector</label>
-                    <select
-                      class="form-select"
+                    <app-select
                       [id]="id + '-sector-via'"
-                      (change)="cambiarTexto('sectorVia', $event)"
-                    >
-                      <option value="" [selected]="!componentes().sectorVia">—</option>
-                      @for (opcion of opciones('sectorVia'); track opcion.estandar) {
-                        <option
-                          [value]="opcion.estandar"
-                          [selected]="opcion.estandar === componentes().sectorVia"
-                        >
-                          {{ opcion.texto }}
-                        </option>
-                      }
-                    </select>
+                      label="Sector"
+                      placeholder="—"
+                      [options]="opcionesPara('sectorVia')"
+                      [value]="componentes().sectorVia"
+                      (valueChange)="fijarComponente('sectorVia', $event)"
+                    />
                   </div>
                 </div>
               </fieldset>
@@ -288,22 +248,14 @@
                 <legend># Cruce</legend>
                 <div class="row g-2">
                   <div class="col-6 col-md-3">
-                    <label class="form-label" [for]="id + '-tipo-cruce'">Tipo de vía</label>
-                    <select
-                      class="form-select"
+                    <app-select
                       [id]="id + '-tipo-cruce'"
-                      (change)="cambiarTexto('tipoViaCruce', $event)"
-                    >
-                      <option value="" [selected]="!componentes().tipoViaCruce">—</option>
-                      @for (opcion of opciones('tipoViaCruce'); track opcion.estandar) {
-                        <option
-                          [value]="opcion.estandar"
-                          [selected]="opcion.estandar === componentes().tipoViaCruce"
-                        >
-                          {{ opcion.texto }}
-                        </option>
-                      }
-                    </select>
+                      label="Tipo de vía"
+                      placeholder="—"
+                      [options]="opcionesPara('tipoViaCruce')"
+                      [value]="componentes().tipoViaCruce"
+                      (valueChange)="fijarComponente('tipoViaCruce', $event)"
+                    />
                   </div>
                   <div class="col-6 col-md-2">
                     <label class="form-label" [for]="id + '-numero-cruce'">Número *</label>
@@ -318,22 +270,14 @@
                     />
                   </div>
                   <div class="col-4 col-md-2">
-                    <label class="form-label" [for]="id + '-letra-cruce'">Letra</label>
-                    <select
-                      class="form-select"
+                    <app-select
                       [id]="id + '-letra-cruce'"
-                      (change)="cambiarTexto('letraCruce', $event)"
-                    >
-                      <option value="" [selected]="!componentes().letraCruce">—</option>
-                      @for (opcion of opciones('letraCruce'); track opcion.estandar) {
-                        <option
-                          [value]="opcion.estandar"
-                          [selected]="opcion.estandar === componentes().letraCruce"
-                        >
-                          {{ opcion.estandar }}
-                        </option>
-                      }
-                    </select>
+                      label="Letra"
+                      placeholder="—"
+                      [options]="opcionesPara('letraCruce', true)"
+                      [value]="componentes().letraCruce"
+                      (valueChange)="fijarComponente('letraCruce', $event)"
+                    />
                   </div>
                   <div class="col-3 col-md-2 d-flex align-items-end">
                     <div class="form-check mb-2">
@@ -348,22 +292,14 @@
                     </div>
                   </div>
                   <div class="col-5 col-md-3">
-                    <label class="form-label" [for]="id + '-sector-cruce'">Sector</label>
-                    <select
-                      class="form-select"
+                    <app-select
                       [id]="id + '-sector-cruce'"
-                      (change)="cambiarTexto('sectorCruce', $event)"
-                    >
-                      <option value="" [selected]="!componentes().sectorCruce">—</option>
-                      @for (opcion of opciones('sectorCruce'); track opcion.estandar) {
-                        <option
-                          [value]="opcion.estandar"
-                          [selected]="opcion.estandar === componentes().sectorCruce"
-                        >
-                          {{ opcion.texto }}
-                        </option>
-                      }
-                    </select>
+                      label="Sector"
+                      placeholder="—"
+                      [options]="opcionesPara('sectorCruce')"
+                      [value]="componentes().sectorCruce"
+                      (valueChange)="fijarComponente('sectorCruce', $event)"
+                    />
                   </div>
                 </div>
               </fieldset>
@@ -388,23 +324,15 @@
                 <div class="col-12 col-md-9">
                   <fieldset class="input-direccion__grupo">
                     <legend>Información adicional</legend>
-                    <div class="input-group mb-2">
-                      <label class="visually-hidden" [for]="id + '-complemento'">Complemento</label>
-                      <select
-                        class="form-select"
+                    <div class="input-direccion__complemento">
+                      <app-select
                         [id]="id + '-complemento'"
-                        (change)="cambiarComplementoTipo($event)"
-                      >
-                        <option value="" [selected]="!complementoTipo()">Complemento</option>
-                        @for (opcion of opciones('complemento'); track opcion.estandar) {
-                          <option
-                            [value]="opcion.estandar"
-                            [selected]="opcion.estandar === complementoTipo()"
-                          >
-                            {{ opcion.texto }}
-                          </option>
-                        }
-                      </select>
+                        label="Complemento"
+                        placeholder="Complemento"
+                        [options]="opcionesPara('complemento')"
+                        [value]="complementoTipo()"
+                        (valueChange)="fijarComplemento($event)"
+                      />
                       <label class="visually-hidden" [for]="id + '-complemento-valor'"
                         >Valor del complemento</label
                       >
@@ -417,14 +345,12 @@
                         [value]="complementoValor()"
                         (input)="cambiarComplementoValor($event)"
                       />
-                      <button
-                        type="button"
-                        class="btn btn-outline-primary"
+                      <app-button
+                        label="Agregar"
+                        [compacto]="true"
                         [disabled]="!complementoTipo() || !complementoValor().trim()"
-                        (click)="agregarComplemento()"
-                      >
-                        Agregar
-                      </button>
+                        (clicked)="agregarComplemento()"
+                      />
                     </div>
                     <label class="visually-hidden" [for]="id + '-informacion-adicional'"
                       >Información adicional</label
@@ -450,19 +376,6 @@
                     <li>{{ error }}</li>
                   }
                 </ul>
-              </div>
-            }
-
-            @if (paso() === 'formulario') {
-              <div class="d-flex justify-content-end mb-3">
-                <button
-                  type="button"
-                  class="btn btn-primary"
-                  [disabled]="cargando()"
-                  (click)="validarDireccion()"
-                >
-                  Validar dirección
-                </button>
               </div>
             }
 
@@ -535,23 +448,43 @@
               </section>
             }
           }
-        </div>
+      </div>
 
-        <div class="modal-footer">
-          <button type="button" class="btn btn-link" (click)="cerrar()">Cancelar</button>
-          @if (paso() !== 'inicio') {
-            <button
-              type="button"
-              class="btn btn-primary"
+      <div class="input-direccion__pie">
+        @if (paso() === 'inicio') {
+          <app-button
+            label="Ingresar la dirección manualmente"
+            [enlace]="true"
+            (clicked)="ingresarManual()"
+          />
+        }
+        <div class="input-direccion__pie-botones">
+          @if (paso() === 'inicio') {
+            <app-button
+              label="Interpretar"
+              [relleno]="true"
+              [disabled]="cargando() || !textoLibre().trim()"
+              (clicked)="interpretar()"
+            />
+          } @else if (paso() === 'formulario') {
+            <app-button
+              label="Validar dirección"
+              [relleno]="true"
+              [disabled]="cargando()"
+              (clicked)="validarDireccion()"
+            />
+          } @else {
+            <app-button
+              label="Agregar dirección"
+              [relleno]="true"
               [disabled]="!puedeUsar()"
-              (click)="usar()"
-            >
-              Agregar dirección
-            </button>
+              (clicked)="usar()"
+            />
           }
+          <app-button label="Cancelar" (clicked)="cerrar()" />
         </div>
       </div>
     </div>
   </div>
-  <div class="modal-backdrop fade show" aria-hidden="true"></div>
+  <div class="input-direccion__fondo" aria-hidden="true"></div>
 }

@@ -22,6 +22,8 @@ import {
   VerificacionIaDireccion,
 } from '../../../core/interfaces/nomenclatura.interface';
 import { NomenclaturaService } from '../../../core/services/nomenclatura.service';
+import { Button } from '../button/button';
+import { Select, SelectOption } from '../select/select';
 import { ValidacionCampo } from '../validacion-campo';
 
 type CampoTexto = Exclude<keyof ComponentesDireccion, 'bisVia' | 'bisCruce'>;
@@ -45,7 +47,7 @@ type PasoDireccion = 'inicio' | 'resultado' | 'formulario';
  */
 @Component({
   selector: 'app-input-direccion',
-  imports: [],
+  imports: [Button, Select],
   templateUrl: './input-direccion.html',
   styleUrls: ['../campo-formulario.css', './input-direccion.css'],
 })
@@ -122,6 +124,21 @@ export class InputDireccion extends ValidacionCampo {
 
   opciones(catalogo: keyof CatalogosDireccion): OpcionCatalogo[] {
     return this.catalogos()?.[catalogo] ?? [];
+  }
+
+  opcionesPara(catalogo: keyof CatalogosDireccion, porEstandar = false): SelectOption[] {
+    return this.opciones(catalogo).map((opcion) => ({
+      value: opcion.estandar,
+      label: porEstandar ? opcion.estandar : opcion.texto || opcion.estandar,
+    }));
+  }
+
+  fijarComponente(campo: CampoTexto, valor: string): void {
+    this.actualizarComponentes({ [campo]: valor });
+  }
+
+  fijarComplemento(valor: string): void {
+    this.complementoTipo.set(valor);
   }
 
   cambiarTexto(campo: CampoTexto, evento: Event): void {
@@ -229,6 +246,9 @@ export class InputDireccion extends ValidacionCampo {
           verificacion && verificacion.estado !== 'inactiva' ? verificacion : null,
         );
         this.mostrarResultado(interpretacion.normalizada);
+        if (this.puedeConfirmarDeUna()) {
+          this.usar();
+        }
       },
       error: (error: unknown) => this.mostrarError(error),
     });
@@ -320,6 +340,18 @@ export class InputDireccion extends ValidacionCampo {
     // Si cambia algún componente, hay que volver a validar antes de usar la dirección.
     this.resultado.set(null);
     this.opcionElegida.set('');
+  }
+
+  /** Una sola opción y nada que revisar: se agrega sin un clic más. */
+  private puedeConfirmarDeUna(): boolean {
+    const resultado = this.resultado();
+    if (!resultado || !this.puedeUsar() || this.dudas().length > 0) {
+      return false;
+    }
+    if (this.verificacionIa()?.estado === 'diferente') {
+      return false;
+    }
+    return resultado.coincidencias.length <= 1;
   }
 
   private mostrarDireccionesPredio(direcciones: DireccionPredio[]): void {
