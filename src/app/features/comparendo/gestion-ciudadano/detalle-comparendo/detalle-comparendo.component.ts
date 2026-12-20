@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { diagnostico } from 'src/app/core/diagnostico';
 import { GestionMultaComponent } from '../components/gestion-multa/gestion-multa.component';
 import { GestionPedagogiaComponent } from '../components/gestion-pedagogia/gestion-pedagogia.component';
+import { HistoricoComparendo } from '../components/historico-comparendo/historico-comparendo';
 import {
   PedagogiaService,
   ProgramacionDetalle,
@@ -47,13 +48,21 @@ const DESCRIPCION_AMONESTACION =
 
 @Component({
   selector: 'app-detalle-comparendo',
-  imports: [CommonModule, FormsModule, GestionMultaComponent, GestionPedagogiaComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    GestionMultaComponent,
+    GestionPedagogiaComponent,
+    HistoricoComparendo,
+  ],
   templateUrl: './detalle-comparendo.component.html',
   styleUrls: ['./detalle-comparendo.component.sass'],
 })
 export class DetalleComparendoComponent implements OnInit {
   /** Vista embebida en modal de la lista (sin breadcrumb ni navegación de pie). */
   @Input() enModal = false;
+  /** Muestra la línea de tiempo de movimientos (consulta interna puede forzar; ciudadano también la ve por defecto). */
+  @Input() mostrarHistoricoComparendo = true;
   @Output() cerrarModal = new EventEmitter<void>();
 
   private router = inject(Router);
@@ -66,6 +75,11 @@ export class DetalleComparendoComponent implements OnInit {
 
   comparendoIdParam: string | null = null;
   identificacionParam: string | null = null;
+
+  get tipoIdentificacionAbreviado(): string {
+    return this.comparendo()?.tipoIdentificacion?.trim() ?? '';
+  }
+
   cargando = signal(true);
   errorAlCargar = signal(false);
   infoLegalCollapsed = true;
@@ -142,6 +156,14 @@ export class DetalleComparendoComponent implements OnInit {
         (info['fecha'] as string | null | undefined) ??
         '',
       identificacion: (info['identificacion'] as string | undefined) ?? '',
+      tipoIdentificacion:
+        (info['tipoIdentificacion'] as string | null | undefined) ??
+        (info['tipo_identificacion'] as string | null | undefined) ??
+        null,
+      nombreCompleto:
+        (info['nombreCompleto'] as string | null | undefined) ??
+        (info['nombre_completo'] as string | null | undefined) ??
+        null,
       conmutar: (info['conmutar'] as string | undefined) ?? '0',
       tienePedagogia:
         (info['tienePedagogia'] as number | undefined) ??

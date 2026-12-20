@@ -1,22 +1,28 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 
 import { ExpedientesElectronicosGeneradosRespuesta } from '../../../core/interfaces/expediente-comparendo.interface';
+import { BusquedaStateService } from '../../../core/services/busqueda-state.service';
 import { ExpedienteComparendoService } from '../../../core/services/expediente-comparendo.service';
+import { DetalleComparendoComponent } from '../../comparendo/gestion-ciudadano/detalle-comparendo/detalle-comparendo.component';
 import { Alerta, AlertaTipo } from '../../../shared/components/alerta/alerta';
 import { Button } from '../../../shared/components/button/button';
 import { Calendario } from '../../../shared/components/calendario/calendario';
 import { PageHeader } from '../../../shared/components/header/header';
 import { Select } from '../../../shared/components/select/select';
-import { ColumnaTabla, Table } from '../../../shared/components/table/table';
+import {
+  AccionTabla,
+  AccionTablaEvento,
+  Table,
+} from '../../../shared/components/table/table';
 import { calendarioAIso } from '../../../shared/utils/fecha-calendario';
 import {
-  columnasReporteEeGenerados,
-  copiarTextoMedidaCorrectiva,
+  COLUMNAS_REPORTE_EE_GENERADOS,
+  comparendoIdDeFila,
   enriquecerFilasReporteEe,
 } from './columnas-reporte-ee';
-import { CODIGO_ESTADO_CONSULTA_RADICADO, OPCIONES_ESTADO_CONSULTA_EE } from './estados-consulta-ee';
+import { OPCIONES_ESTADO_CONSULTA_EE } from './estados-consulta-ee';
 
 interface MensajeConsulta {
   tipo: AlertaTipo;
@@ -41,39 +47,29 @@ function hoyCalendario(): string {
 
 @Component({
   selector: 'app-consulta',
-  imports: [PageHeader, Calendario, Select, Button, Alerta, Table],
+  imports: [PageHeader, Calendario, Select, Button, Alerta, Table, DetalleComparendoComponent],
   templateUrl: './consulta.html',
   styleUrl: './consulta.css',
 })
 export class Consulta {
   private readonly expedienteService = inject(ExpedienteComparendoService);
+  private readonly busquedaState = inject(BusquedaStateService);
 
   readonly titulo = 'Expedientes electrónicos';
   readonly descripcion =
     'Consulte los expedientes electrónicos generados en su inspección por rango de fecha de generación.';
 
-  private readonly celdaCopiarMedidaCorrectiva = viewChild<
-    TemplateRef<{ $implicit: Record<string, unknown> }>
-  >('celdaCopiarMedidaCorrectiva');
-
-  readonly columnas = computed<ColumnaTabla[]>(() => {
-    const plantilla = this.celdaCopiarMedidaCorrectiva();
-    const mostrarRadicado = this.estadoConsultaAplicada() === CODIGO_ESTADO_CONSULTA_RADICADO;
-    const columnasBase = columnasReporteEeGenerados(mostrarRadicado);
-    if (!plantilla) {
-      return columnasBase;
-    }
-    return [
-      {
-        label: 'Medida correctiva',
-        campo: null,
-        width: '8.5rem',
-        className: 'text-nowrap text-center',
-        template: plantilla,
-      },
-      ...columnasBase,
-    ];
-  });
+  readonly columnas = COLUMNAS_REPORTE_EE_GENERADOS;
+  readonly accionesTabla: AccionTabla<Record<string, unknown>>[] = [
+    {
+      id: 'ver-detalle-comparendo',
+      icono: 'eye',
+      etiqueta: 'Ver detalle de comparendo',
+      variante: 'primario',
+      visible: (fila) => comparendoIdDeFila(fila) != null,
+    },
+  ];
+  readonly mostrarModalDetalle = signal(false);
   readonly tamanosPagina = TAMANOS_PAGINA;
   readonly opcionesEstado = OPCIONES_ESTADO_CONSULTA_EE;
 
@@ -84,8 +80,6 @@ export class Consulta {
   readonly cargando = signal(false);
   readonly descargandoExcel = signal(false);
   readonly consultado = signal(false);
-  /** Estado enviado en la última consulta exitosa (para columnas condicionales). */
-  readonly estadoConsultaAplicada = signal<string | null>(null);
 
   readonly filas = signal<Record<string, unknown>[]>([]);
   readonly total = signal(0);
@@ -301,26 +295,39 @@ export class Consulta {
     this.buscar(true);
   }
 
-  async copiarMedidaCorrectiva(fila: Record<string, unknown>): Promise<void> {
-    try {
-      await copiarTextoMedidaCorrectiva(fila);
-      this.mensaje.set({
-        tipo: 'exito',
-        texto: 'Texto de medida correctiva copiado al portapapeles.',
-      });
-    } catch {
+  alAccionarTabla(evento: AccionTablaEvento<Record<string, unknown>>): void {
+    if (evento.id === 'ver-detalle-comparendo') {
+      this.abrirModalDetalleComparendo(evento.fila);
+    }
+  }
+
+  abrirModalDetalleComparendo(fila: Record<string, unknown>): void {
+    const comparendoId = comparendoIdDeFila(fila);
+    if (comparendoId == null) {
       this.mensaje.set({
         tipo: 'error',
-        texto: 'No fue posible copiar el texto. Verifique los permisos del navegador.',
+        texto: 'No se encontró el identificador del comparendo para este registro.',
       });
+      return;
     }
+
+    const identificacion = String(fila['identificacion'] ?? '').trim();
+    this.busquedaState.comparendoId = comparendoId;
+    this.busquedaState.identificacion = identificacion !== '' ? identificacion : null;
+    this.busquedaState.expediente =
+      fila['expediente'] != null ? String(fila['expediente']) : null;
+    this.mostrarModalDetalle.set(true);
+  }
+
+  cerrarModalDetalleComparendo(): void {
+    this.mostrarModalDetalle.set(false);
+    this.busquedaState.comparendoId = null;
   }
 
   private procesarRespuesta(respuesta: ExpedientesElectronicosGeneradosRespuesta): void {
     this.consultado.set(true);
 
     if (!respuesta?.success) {
-      this.estadoConsultaAplicada.set(null);
       this.filas.set([]);
       this.total.set(0);
       this.mensaje.set({
@@ -334,7 +341,6 @@ export class Consulta {
     const registros = data?.registros ?? [];
     const total = data?.total ?? 0;
 
-    this.estadoConsultaAplicada.set(data?.estadoCodigo ?? null);
     this.filas.set(enriquecerFilasReporteEe(registros as Record<string, unknown>[]));
     this.total.set(total);
 

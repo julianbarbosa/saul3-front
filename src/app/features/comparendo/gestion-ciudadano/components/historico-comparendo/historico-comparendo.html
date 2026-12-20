@@ -1,0 +1,45 @@
+<section aria-labelledby="historicoComparendoTitulo">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div>
+      <h2 id="historicoComparendoTitulo">Histórico</h2>
+      <p class="mb-0 hc-subtitulo">
+        Movimientos registrados sobre el comparendo (más reciente primero).
+      </p>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm dc-card">
+    <div class="card-body p-4">
+      @if (cargando()) {
+        <div class="text-center py-4" aria-busy="true">
+          <div class="spinner-border spinner-border-sm text-primary" role="status">
+            <span class="visually-hidden">Cargando histórico…</span>
+          </div>
+        </div>
+      } @else if (error()) {
+        <p class="text-muted small mb-0">No fue posible cargar el histórico. Intente nuevamente más tarde.</p>
+      } @else if (movimientos().length === 0) {
+        <p class="text-muted small mb-0">No hay movimientos registrados para este comparendo.</p>
+      } @else {
+        <ol class="hc-timeline list-unstyled mb-0">
+          @for (mov of movimientos(); track mov.id; let primero = $first) {
+            <li class="hc-timeline__item" [class.hc-timeline__item--reciente]="primero">
+              <div class="hc-timeline__punto" aria-hidden="true"></div>
+              <div class="hc-timeline__cuerpo">
+                <time class="hc-timeline__fecha" [attr.datetime]="mov.fechaTexto">{{ mov.fechaTexto }}</time>
+                @if (primero) {
+                  <span class="hc-timeline__badge">Última acción</span>
+                }
+                <div class="hc-timeline__comentario" [innerHTML]="mov.comentarioHtml"></div>
+                <p class="hc-timeline__usuario mb-0">
+                  <i class="bi bi-person-fill" aria-hidden="true"></i>
+                  {{ mov.usuario }}
+                </p>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </div>
+  </div>
+</section>

@@ -140,6 +140,16 @@ export class MainComponent implements OnInit, AfterViewInit {
     return tipo?.numDigitos ?? 20;
   }
 
+  /** Etiqueta del tipo usado en la última consulta (formulario conserva los valores buscados). */
+  get etiquetaTipoIdentificacionBusqueda(): string {
+    const codigo = this.buscarForm.get('tipoIdentificacion')?.value;
+    const tipo = this.tiposIdentificacion().find((t) => t.codigo === codigo);
+    if (tipo?.nombre) {
+      return tipo.nombre;
+    }
+    return codigo ? String(codigo) : 'documento';
+  }
+
   onBuscar(): void {
     if (this.buscarForm.invalid) {
       this.buscarForm.markAllAsTouched();

@@ -1,8 +1,5 @@
 import { SelectOption } from '../../../shared/components/select/select';
 
-/** Filtro de estado «Radicado» (columna homónima solo aplica con este código). */
-export const CODIGO_ESTADO_CONSULTA_RADICADO = 'radicado';
-
 /** Códigos de `estado.codigo` admitidos en la consulta (paridad con saul3). */
 const ICONO_ESTADO_USUARIO = 'person';
 
