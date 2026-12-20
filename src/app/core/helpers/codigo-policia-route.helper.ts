@@ -23,7 +23,7 @@ export function marcarAccesoPublicoCodigoPolicia(
   _route: ActivatedRoute,
   busquedaState: BusquedaStateService,
 ): void {
-  busquedaState.accesoPublicoCodigoPolicia = true;
+  busquedaState.accesoPublicoCodigoPolicia = esContextoPublicoCodigoPolicia();
 }
 
 /** El módulo gestión-ciudadano opera exclusivamente en modo público (/codigopolicia). */

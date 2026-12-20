@@ -37,6 +37,8 @@ export interface Comparendo {
   numeroExpediente: string;
   fechaComparendo: string;
   identificacion: string;
+  tipoIdentificacion?: string | null;
+  nombreCompleto?: string | null;
   conmutar: string;
   tienePedagogia: number;
   inspeccion: string;
@@ -52,6 +54,13 @@ export interface Comparendo {
   objecionId: number | null;
   fechaObjecion: string | null;
   medidasCorrectivas: MedidaCorrectiva[];
+}
+
+export interface MovimientoHistoricoComparendo {
+  id: number;
+  comentario?: string | null;
+  createdAt?: { timestamp: number };
+  sfGuardUser?: { firstName?: string; lastName?: string };
 }
 
 export interface ComparendoDetalle {
@@ -93,6 +102,12 @@ export class ComparendoService {
 
   getDetalleComparendo(comparendoId: number): Observable<ResponseI> {
     return this.http.get<ResponseI>(`${environment.SAUL3_API_URL}/comparendo/detalle/${comparendoId}`);
+  }
+
+  getHistoricoComparendo(comparendoId: number): Observable<ResponseI> {
+    return this.http.get<ResponseI>(
+      `${environment.SAUL3_API_URL}/comparendo/historico/${comparendoId}`,
+    );
   }
 
   /** Sincroniza comparendos del ciudadano desde RNMC hacia SAUL (GET /comparendo/rnmc/...). */
