@@ -11,7 +11,22 @@
         <span>Pagado el <strong>{{ toDate(fechaPago) | date:'dd/MM/yyyy' }}</strong></span>
       </p>
 
-      <ng-container *ngIf="!tieneFechaPago && puedePagar">
+      <p *ngIf="realizoConmutacion && !tieneFechaPago" class="gm-note gm-note--ok mb-0 mt-2">
+        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+        <span>Conmutación por pedagogía registrada (asistencia confirmada). Esta multa no requiere pago.</span>
+      </p>
+
+      <ng-container *ngIf="tieneConmutacion && !tieneFechaPago && !realizoConmutacion">
+        <p class="gm-note mb-0 mt-2">
+          <i class="bi bi-mortarboard" aria-hidden="true"></i>
+          <span>
+            Esta multa puede conmutarse por pedagogía o participación en programa comunitario (según la medida
+            asociada en el comparendo).
+          </span>
+        </p>
+      </ng-container>
+
+      <ng-container *ngIf="!tieneFechaPago && puedePagar && !realizoConmutacion">
         <p *ngIf="aplicaDescuentoProntoPago" class="gm-note gm-note--warn mb-0">          
           <span>
             {{ infoPago.porcentajeDescuentoProntoPago }}% de descuento hasta el
@@ -30,18 +45,18 @@
         </p>
       </ng-container>
 
-      <p *ngIf="!tieneFechaPago && !puedePagar" class="gm-note mb-0">
+      <p *ngIf="!tieneFechaPago && !puedePagar && !realizoConmutacion" class="gm-note mb-0">
         Este comparendo no requiere pago en este momento.
       </p>
     </div>
 
-    <button *ngIf="!tieneFechaPago && puedePagar" type="button"
+    <button *ngIf="!tieneFechaPago && puedePagar && !realizoConmutacion" type="button"
       class="btn btn-primary d-flex align-items-center justify-content-center gap-2 fw-semibold dc-btn flex-shrink-0"
       (click)="generarRecibo()">
       <i class="bi bi-receipt" aria-hidden="true"></i>
       Descargar Recibo
     </button>
-    <button *ngIf="!tieneFechaPago && puedePagar" type="button"
+    <button *ngIf="!tieneFechaPago && puedePagar && !realizoConmutacion" type="button"
       class="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2 fw-semibold dc-btn flex-shrink-0"
       (click)="verRecibo()">
       <i class="bi bi-eye" aria-hidden="true"></i>
