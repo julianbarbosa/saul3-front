@@ -7,6 +7,7 @@ import { GestionMultaComponent } from '../components/gestion-multa/gestion-multa
 import { GestionPedagogiaComponent } from '../components/gestion-pedagogia/gestion-pedagogia.component';
 import { HistoricoComparendo } from '../components/historico-comparendo/historico-comparendo';
 import {
+  PedagogiaInscripcion,
   PedagogiaService,
   ProgramacionDetalle,
   ProgramacionPedagogia,
@@ -180,7 +181,7 @@ export class DetalleComparendoComponent implements OnInit {
         (info['pedagogia_estado'] as number | null | undefined) ??
         (info['pedagogia'] as { idestado?: number } | undefined)?.idestado ??
         null,
-      pedagogia: (info['pedagogia'] as Comparendo['pedagogia']) ?? null,
+      pedagogia: this.normalizarPedagogiaDetalle(info['pedagogia']),
       fechaPago:
         (info['fechaPago'] as string | null | undefined) ??
         (info['fecha_pago'] as string | null | undefined) ??
@@ -311,6 +312,29 @@ export class DetalleComparendoComponent implements OnInit {
 
   get medidasCorrectivasOrdenadas(): MedidaCorrectiva[] {
     return this.comparendo()?.medidasCorrectivas ?? [];
+  }
+
+  private normalizarPedagogiaDetalle(raw: unknown): PedagogiaInscripcion | null {
+    if (!raw || typeof raw !== 'object') {
+      return null;
+    }
+    const p = raw as Record<string, unknown>;
+    const id = Number(p['id']);
+    if (!Number.isFinite(id) || id <= 0) {
+      return null;
+    }
+    return {
+      id,
+      idcomparendo: Number(p['idcomparendo'] ?? 0),
+      idprogramacionpedagogia: Number(p['idprogramacionpedagogia'] ?? 0),
+      idestado: Number(p['idestado'] ?? p['id_estado'] ?? 0),
+      contacto: (p['contacto'] as string | null) ?? null,
+      esconmutacion: Number(p['esconmutacion'] ?? p['es_conmutacion'] ?? 0),
+      programacion_pedagogia:
+        (p['programacion_pedagogia'] as PedagogiaInscripcion['programacion_pedagogia']) ??
+        (p['programacionPedagogia'] as PedagogiaInscripcion['programacion_pedagogia']) ??
+        null,
+    };
   }
 
   private ordenarMedidasCorrectivas(medidas: MedidaCorrectiva[]): MedidaCorrectiva[] {
