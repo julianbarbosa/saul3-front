@@ -9,6 +9,8 @@ import {
   claseFilaVisita,
   formatearFechaSaul,
   opcionesVisitadores,
+  UMBRALES_ALERTA_POR_DEFECTO,
+  umbralesAlerta,
   urlRadicado,
 } from './listado-visita.util';
 
@@ -112,6 +114,19 @@ describe('Listado de visitas', () => {
       'fila-alerta-media',
     );
     expect(claseFilaVisita({ idvisita: 1, idsolicitud: 1, rowWarning: 0 })).toBeNull();
+  });
+
+  it('toma los días del semáforo del backend y, si no sirven, usa 15 y 10', () => {
+    const base = { data: [], totalItems: 0 };
+    expect(umbralesAlerta({ ...base, umbralesAlerta: { alta: 20, media: 12 } })).toEqual({
+      alta: 20,
+      media: 12,
+    });
+    expect(umbralesAlerta(base)).toEqual(UMBRALES_ALERTA_POR_DEFECTO);
+    expect(umbralesAlerta({ ...base, umbralesAlerta: { alta: 10, media: 15 } })).toEqual({
+      alta: 15,
+      media: 10,
+    });
   });
 
   it('manda orderBy y orderDir cuando la pantalla ordena', () => {

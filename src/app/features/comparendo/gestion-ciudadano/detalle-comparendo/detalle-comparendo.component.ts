@@ -2,8 +2,10 @@ import { Component, EventEmitter, Input, OnInit, Output, inject, signal } from '
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { diagnostico } from 'src/app/core/diagnostico';
 import { GestionMultaComponent } from '../components/gestion-multa/gestion-multa.component';
 import { GestionPedagogiaComponent } from '../components/gestion-pedagogia/gestion-pedagogia.component';
+import { HistoricoComparendo } from '../components/historico-comparendo/historico-comparendo';
 import {
   PedagogiaService,
   ProgramacionDetalle,
@@ -46,13 +48,21 @@ const DESCRIPCION_AMONESTACION =
 
 @Component({
   selector: 'app-detalle-comparendo',
-  imports: [CommonModule, FormsModule, GestionMultaComponent, GestionPedagogiaComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    GestionMultaComponent,
+    GestionPedagogiaComponent,
+    HistoricoComparendo,
+  ],
   templateUrl: './detalle-comparendo.component.html',
   styleUrls: ['./detalle-comparendo.component.sass'],
 })
 export class DetalleComparendoComponent implements OnInit {
   /** Vista embebida en modal de la lista (sin breadcrumb ni navegación de pie). */
   @Input() enModal = false;
+  /** Muestra la línea de tiempo de movimientos (consulta interna puede forzar; ciudadano también la ve por defecto). */
+  @Input() mostrarHistoricoComparendo = true;
   @Output() cerrarModal = new EventEmitter<void>();
 
   private router = inject(Router);
@@ -65,6 +75,11 @@ export class DetalleComparendoComponent implements OnInit {
 
   comparendoIdParam: string | null = null;
   identificacionParam: string | null = null;
+
+  get tipoIdentificacionAbreviado(): string {
+    return this.comparendo()?.tipoIdentificacion?.trim() ?? '';
+  }
+
   cargando = signal(true);
   errorAlCargar = signal(false);
   infoLegalCollapsed = true;
@@ -116,8 +131,8 @@ export class DetalleComparendoComponent implements OnInit {
           this.cargando.set(false);
         }
       },
-      error: (err: unknown) => {
-        console.error('Error al consultar el detalle:', err);
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al consultar el detalle', error);
         this.errorAlCargar.set(true);
         this.cargando.set(false);
       },
@@ -141,6 +156,14 @@ export class DetalleComparendoComponent implements OnInit {
         (info['fecha'] as string | null | undefined) ??
         '',
       identificacion: (info['identificacion'] as string | undefined) ?? '',
+      tipoIdentificacion:
+        (info['tipoIdentificacion'] as string | null | undefined) ??
+        (info['tipo_identificacion'] as string | null | undefined) ??
+        null,
+      nombreCompleto:
+        (info['nombreCompleto'] as string | null | undefined) ??
+        (info['nombre_completo'] as string | null | undefined) ??
+        null,
       conmutar: (info['conmutar'] as string | undefined) ?? '0',
       tienePedagogia:
         (info['tienePedagogia'] as number | undefined) ??
@@ -499,7 +522,7 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   pagarMulta(): void {
-    console.log('Pagar multa del comparendo:', this.comparendo()?.expediente);
+    diagnostico('log', 'Pagar multa del comparendo');
   }
 
   generarRecibo(): void {
@@ -540,7 +563,7 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   conmutarComparendo(): void {
-    console.log('Iniciar conmutación del comparendo:', this.comparendo()?.expediente);
+    diagnostico('log', 'Iniciar conmutación del comparendo');
   }
 
   recargarDetalleTrasPedagogia(): void {
@@ -562,8 +585,8 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado', err);
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado', error);
       },
     });
   }
@@ -580,8 +603,8 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado de asistencia', err);
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado de asistencia', error);
       },
     });
   }
@@ -598,8 +621,8 @@ export class DetalleComparendoComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('Error al descargar certificado de objeción', err);
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al descargar certificado de objeción', error);
       },
     });
   }
@@ -633,6 +656,6 @@ export class DetalleComparendoComponent implements OnInit {
   }
 
   solicitarConmutacion(): void {
-    console.log('Solicitar conmutación:', this.comparendo()?.expediente);
+    diagnostico('log', 'Solicitar conmutación');
   }
 }

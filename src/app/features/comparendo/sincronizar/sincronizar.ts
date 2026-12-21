@@ -5,6 +5,7 @@ import { PageHeader } from '../../../shared/components/header/header';
 import { InputText } from '../../../shared/components/input-text/input-text';
 import { Select, SelectOption } from '../../../shared/components/select/select';
 import { ModalMensajeComponent } from '../../../shared/components/modal-mensaje/modal-mensaje';
+import { diagnostico } from '../../../core/diagnostico';
 import { ComparendoService, TipoDocIdentificacionApi } from '../../../core/services/comparendo.service';
 
 interface TipoIdentificacionOpcion {
@@ -124,6 +125,7 @@ export class Sincronizar implements OnInit {
         this.mostrarModalMensaje(mensaje, 'error');
       },
       error: (err: unknown) => {
+        diagnostico('error', 'Error al sincronizar comparendos RNMC', err);
         this.cargando.set(false);
         const httpErr = err as HttpErrorResponse;
         const cuerpo = httpErr.error as { msg?: string; message?: string } | null;
@@ -135,7 +137,6 @@ export class Sincronizar implements OnInit {
             : `Error al sincronizar desde RNMC (${httpErr.status ?? 'desconocido'}).`);
         this.registrarResultado('error', mensaje);
         this.mostrarModalMensaje(mensaje, 'error');
-        console.error('Error al sincronizar comparendos RNMC:', err);
       },
     });
   }

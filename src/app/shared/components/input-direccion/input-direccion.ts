@@ -22,6 +22,8 @@ import {
   VerificacionIaDireccion,
 } from '../../../core/interfaces/nomenclatura.interface';
 import { NomenclaturaService } from '../../../core/services/nomenclatura.service';
+import { Button } from '../button/button';
+import { Select, SelectOption } from '../select/select';
 import { ValidacionCampo } from '../validacion-campo';
 
 type CampoTexto = Exclude<keyof ComponentesDireccion, 'bisVia' | 'bisCruce'>;
@@ -45,7 +47,7 @@ type PasoDireccion = 'inicio' | 'resultado' | 'formulario';
  */
 @Component({
   selector: 'app-input-direccion',
-  imports: [],
+  imports: [Button, Select],
   templateUrl: './input-direccion.html',
   styleUrls: ['../campo-formulario.css', './input-direccion.css'],
 })
@@ -57,6 +59,11 @@ export class InputDireccion extends ValidacionCampo {
   @Input() override id = 'input-direccion';
   @Input() placeholder = 'Clic para ingresar la dirección';
   @Input() ocultarEtiqueta = false;
+  /**
+   * Permite escribir la dirección en el campo.
+   * El botón sigue abriendo la ventana de nomenclatura.
+   */
+  @Input() editable = false;
   /** Valor guardado en el campo (dirección + información adicional). */
   @Output() valueChange = new EventEmitter<string>();
   /** Todos los datos de la dirección elegida (NPN, predio, nomenclatura). */
@@ -81,6 +88,22 @@ export class InputDireccion extends ValidacionCampo {
 
   readonly opcionNueva = OPCION_DIRECCION_NUEVA;
 
+  /** El campo de solo lectura abre la ventana al pulsarlo. Si es editable, solo lo hace el botón. */
+  alPulsarCampo(): void {
+    if (this.editable && !this.readOnly) {
+      return;
+    }
+    this.abrir();
+  }
+
+  escribir(evento: Event): void {
+    if (!this.editable || this.readOnly) {
+      return;
+    }
+    this.registrarEntrada(evento);
+    this.valueChange.emit(this.valorActual);
+  }
+
   abrir(): void {
     if (this.readOnly) {
       return;
@@ -101,6 +124,21 @@ export class InputDireccion extends ValidacionCampo {
 
   opciones(catalogo: keyof CatalogosDireccion): OpcionCatalogo[] {
     return this.catalogos()?.[catalogo] ?? [];
+  }
+
+  opcionesPara(catalogo: keyof CatalogosDireccion, porEstandar = false): SelectOption[] {
+    return this.opciones(catalogo).map((opcion) => ({
+      value: opcion.estandar,
+      label: porEstandar ? opcion.estandar : opcion.texto || opcion.estandar,
+    }));
+  }
+
+  fijarComponente(campo: CampoTexto, valor: string): void {
+    this.actualizarComponentes({ [campo]: valor });
+  }
+
+  fijarComplemento(valor: string): void {
+    this.complementoTipo.set(valor);
   }
 
   cambiarTexto(campo: CampoTexto, evento: Event): void {
@@ -208,6 +246,9 @@ export class InputDireccion extends ValidacionCampo {
           verificacion && verificacion.estado !== 'inactiva' ? verificacion : null,
         );
         this.mostrarResultado(interpretacion.normalizada);
+        if (this.puedeConfirmarDeUna()) {
+          this.usar();
+        }
       },
       error: (error: unknown) => this.mostrarError(error),
     });
@@ -299,6 +340,18 @@ export class InputDireccion extends ValidacionCampo {
     // Si cambia algún componente, hay que volver a validar antes de usar la dirección.
     this.resultado.set(null);
     this.opcionElegida.set('');
+  }
+
+  /** Una sola opción y nada que revisar: se agrega sin un clic más. */
+  private puedeConfirmarDeUna(): boolean {
+    const resultado = this.resultado();
+    if (!resultado || !this.puedeUsar() || this.dudas().length > 0) {
+      return false;
+    }
+    if (this.verificacionIa()?.estado === 'diferente') {
+      return false;
+    }
+    return resultado.coincidencias.length <= 1;
   }
 
   private mostrarDireccionesPredio(direcciones: DireccionPredio[]): void {

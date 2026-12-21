@@ -78,6 +78,24 @@ describe('InputDireccion', () => {
     expect(input.value).toBe('CL 5 38 20');
   });
 
+  it('con editable permite escribir la dirección y la emite', () => {
+    fixture.componentRef.setInput('editable', true);
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('#campo-dir') as HTMLInputElement;
+    expect(input.readOnly).toBe(false);
+
+    const emitidos: string[] = [];
+    component.valueChange.subscribe((valor) => emitidos.push(valor));
+    input.value = 'Calle 10 20 30';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component.value).toBe('Calle 10 20 30');
+    expect(emitidos).toEqual(['Calle 10 20 30']);
+    expect(component.abierto()).toBe(false);
+  });
+
   it('en solo lectura no abre la ventana', () => {
     fixture.componentRef.setInput('readOnly', true);
     component.abrir();
@@ -315,7 +333,9 @@ describe('InputDireccion', () => {
       expect(nomenclaturaApi.normalizar).not.toHaveBeenCalled();
     });
 
-    it('si la dirección es válida, solo muestra el resultado para agregarla', () => {
+    it('si la dirección es válida y no hay varias opciones, la agrega sin otro clic', () => {
+      const valores: string[] = [];
+      component.valueChange.subscribe((valor) => valores.push(valor));
       nomenclaturaApi.interpretar.mockReturnValue(
         of({
           tipo: 'direccion',
@@ -333,18 +353,8 @@ describe('InputDireccion', () => {
       component.interpretar();
       fixture.detectChanges();
 
-      const raiz: HTMLElement = fixture.nativeElement;
-      expect(component.paso()).toBe('resultado');
-      expect(raiz.querySelector('fieldset')).toBeNull();
-      expect(raiz.querySelector('.modal-lg')).toBeNull();
-      expect(raiz.textContent).toContain('Calle 47A Oeste # 5C BIS - 04');
-      expect(raiz.textContent).toContain('Agregar dirección');
-      expect(component.puedeUsar()).toBe(true);
-
-      component.corregir();
-      fixture.detectChanges();
-
-      expect(raiz.querySelector('fieldset')).not.toBeNull();
+      expect(component.abierto()).toBe(false);
+      expect(valores).toEqual(['CL 47A OESTE 5C BIS 4 AP 301']);
     });
 
     it('si la dirección está incompleta, muestra todos los componentes', () => {

@@ -77,31 +77,59 @@
       [class.cargando]="cargando()"
       [attr.aria-busy]="cargando()"
     >
-      <ng-template #celdaCopiarMedidaCorrectiva let-fila>
-        <app-button
-          label="Copiar"
-          icono="clipboard"
-          [compacto]="true"
-          title="Copiar texto de medida correctiva"
-          ariaLabel="Copiar texto de medida correctiva al portapapeles"
-          (clicked)="copiarMedidaCorrectiva(fila)"
-        />
-      </ng-template>
-
       <app-table
-        [columns]="columnas()"
+        [columns]="columnas"
         [data]="filas()"
         [total]="total()"
         [page]="page()"
         [pageSize]="pageSize()"
         rowIdField="n"
         [pageSizeOptions]="tamanosPagina"
+        [acciones]="accionesTabla"
         [mostrarBotonLimpiar]="false"
         [mostrarBotonAplicar]="false"
         textoRegistros="expedientes electrónicos"
+        (accionClick)="alAccionarTabla($event)"
         (pageChange)="alCambiarPagina($event)"
         (pageSizeChange)="alCambiarTamanoPagina($event)"
       />
+    </div>
+  }
+
+  @if (mostrarModalDetalle()) {
+    <div
+      class="modal-ee-detalle-backdrop"
+      (click)="cerrarModalDetalleComparendo()"
+      aria-hidden="true"
+    ></div>
+    <div
+      class="modal-ee-detalle-wrapper"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modalDetalleComparendoTitulo"
+    >
+      <div class="card border-0 shadow-lg w-100 modal-ee-detalle-card">
+        <div
+          class="modal-ee-detalle-header d-flex align-items-center justify-content-between gap-3 px-4 py-3 border-bottom"
+        >
+          <h1 id="modalDetalleComparendoTitulo" class="h5 mb-0">Detalle de comparendo</h1>
+          <button
+            type="button"
+            class="btn btn-link text-secondary p-1 border-0 text-decoration-none"
+            aria-label="Cerrar"
+            (click)="cerrarModalDetalleComparendo()"
+          >
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="modal-ee-detalle-body px-3 px-md-4 py-2">
+          <app-detalle-comparendo
+            [enModal]="true"
+            [mostrarHistoricoComparendo]="true"
+            (cerrarModal)="cerrarModalDetalleComparendo()"
+          />
+        </div>
+      </div>
     </div>
   }
 </div>

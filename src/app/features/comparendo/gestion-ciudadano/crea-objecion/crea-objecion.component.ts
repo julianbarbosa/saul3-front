@@ -19,6 +19,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { finalize, timeout } from 'rxjs';
 
+import { diagnostico } from 'src/app/core/diagnostico';
 import { CrearObjecionService } from 'src/app/core/services/crear-objecion.service';
 
 import { BusquedaStateService } from 'src/app/core/services/busqueda-state.service';
@@ -215,9 +216,7 @@ export class CreaObjecionComponent implements OnInit {
 
     if (!this.idComparendo) {
 
-      console.error(
-        'No se encontró el comparendo en el estado de navegación.'
-      );
+      diagnostico('error', 'No se encontró el comparendo en el estado de navegación.');
 
       this.errorAlCargar = true;
       this.cargando = false;
@@ -234,12 +233,7 @@ export class CreaObjecionComponent implements OnInit {
     // Sincronizar estado.
     this.busquedaState.comparendoId = this.idComparendo;
 
-
-    console.log(
-      'Iniciando validación interna del comparendo.'
-    );
-
-
+    diagnostico('log', 'Iniciando validación interna del comparendo.');
     this.verificarValidarObjecion();
 
   }
@@ -299,11 +293,8 @@ export class CreaObjecionComponent implements OnInit {
       .subscribe({
 
         next: (resp: any) => {
+          diagnostico('log', 'Validación de objeción respondida');
 
-          console.log(
-            'Respuesta de validación:',
-            resp
-          );
           /*
            * Soportar respuesta directa o encapsulada
            * dentro de data.
@@ -348,6 +339,11 @@ export class CreaObjecionComponent implements OnInit {
             ) || null;
 
 
+          diagnostico(
+            'log',
+            `Estado de validación: puedeObjetar=${this.puedeObjetar}, maxDias=${this.maxDias ?? ''}`,
+          );
+
           if (!this.puedeObjetar) {
 
             this.mensajeNoPuedeObjetar =
@@ -359,21 +355,10 @@ export class CreaObjecionComponent implements OnInit {
 
           }
 
-
-          console.log('Estado de validación:', {
-            puedeObjetar: this.puedeObjetar,
-            maxDias: this.maxDias,
-          });
-
         },
 
         error: (err) => {
-
-          console.error(
-            'Error validando objeción:',
-            err
-          );
-
+          diagnostico('error', 'Error validando objeción', err);
           this.errorAlCargar = true;
           this.puedeObjetar = false;
 
@@ -563,12 +548,7 @@ export class CreaObjecionComponent implements OnInit {
       .subscribe({
 
         next: (resp: any) => {
-
-          console.log(
-            'Respuesta radicación:',
-            resp
-          );
-
+          diagnostico('log', 'Radicación de objeción respondida');
 
           if (resp?.success === false) {
 
@@ -602,12 +582,7 @@ export class CreaObjecionComponent implements OnInit {
         },
 
         error: (err) => {
-
-          console.error(
-            'Error radicando objeción:',
-            err
-          );
-
+          diagnostico('error', 'Error radicando objeción', err);
           this.errorEnvio = true;
 
           this.mensajeErrorEnvio =
@@ -681,13 +656,8 @@ export class CreaObjecionComponent implements OnInit {
 
         },
 
-        error: (err) => {
-
-          console.error(
-            'Error al descargar certificado:',
-            err
-          );
-
+        error: (error: unknown) => {
+          diagnostico('error', 'Error al descargar certificado', error);
         },
 
       });

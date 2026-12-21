@@ -1,7 +1,10 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, inject, isDevMode } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
+
+import { environment } from '../../../environments/environment';
+import { diagnostico } from '../diagnostico';
 
 import type { EtiquetaVariante } from '../../shared/components/etiqueta/etiqueta';
 
@@ -228,7 +231,7 @@ export class EstilosVisitaService {
         this.sincronizar(evento.urlAfterRedirects);
         this.programarRevisionDesborde();
       });
-    if (isDevMode()) {
+    if (environment.enableDebugLogs) {
       this.documento.defaultView?.addEventListener('resize', () =>
         this.programarRevisionDesborde(),
       );
@@ -237,9 +240,8 @@ export class EstilosVisitaService {
   }
 
   /**
-   * Solo en desarrollo: avisa en la consola qué elementos de Visitas se salen del ancho de la pantalla.
-   * La página no muestra desplazamiento lateral (ver `reglasSinDesborde`), pero el aviso ayuda
-   * a corregir la causa en lugar de dejar contenido recortado.
+   * Elementos de Visitas que se salen del ancho de la pantalla.
+   * La página no muestra desplazamiento lateral (ver `reglasSinDesborde`).
    */
   elementosDesbordados(): string[] {
     const documento = this.documento;
@@ -272,18 +274,18 @@ export class EstilosVisitaService {
   }
 
   private programarRevisionDesborde(): void {
-    if (!isDevMode() || typeof setTimeout === 'undefined') {
+    if (!environment.enableDebugLogs || typeof setTimeout === 'undefined') {
       return;
     }
     if (this.revisionDesborde !== null) {
       clearTimeout(this.revisionDesborde);
     }
-    // Después de que lleguen los datos y se dibuje la pantalla.
     this.revisionDesborde = setTimeout(() => {
       this.revisionDesborde = null;
       const culpables = this.elementosDesbordados();
       if (culpables.length > 0) {
-        console.warn(
+        diagnostico(
+          'warn',
           '[EstilosVisita] Elementos más anchos que la pantalla:\n' + culpables.join('\n'),
         );
       }

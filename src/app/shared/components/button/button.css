@@ -119,3 +119,47 @@ app-button:has(.ssj-boton--bloque) {
   padding: 0.25rem 0.5rem;
   font-size: 1rem;
 }
+
+/* Enlace: solo texto. Hover y active se ven en las letras, sin relleno ni cambio de forma. */
+.ssj-boton--enlace {
+  padding: 0.25rem 0.15rem;
+  border-color: transparent;
+  border-radius: 0.25rem;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.ssj-boton--enlace:hover:not(:disabled),
+.ssj-boton--enlace:active:not(:disabled) {
+  border-color: transparent;
+  border-radius: 0.25rem;
+  background-color: transparent;
+  color: color-mix(in srgb, var(--ssj-boton-color) 72%, #000);
+  text-decoration: underline;
+}
+
+.ssj-boton--enlace:active:not(:disabled) {
+  color: color-mix(in srgb, var(--ssj-boton-color) 55%, #000);
+}
+
+.ssj-boton--enlace:focus-visible {
+  border-color: transparent;
+  border-radius: 0.25rem;
+  background-color: transparent;
+  color: color-mix(in srgb, var(--ssj-boton-color) 72%, #000);
+  text-decoration: underline;
+  box-shadow: none;
+  outline: 2px solid var(--ssj-boton-color);
+  outline-offset: 2px;
+}
+
+.ssj-boton--enlace:disabled,
+.ssj-boton--enlace[aria-disabled='true'],
+.ssj-boton--enlace:disabled:hover,
+.ssj-boton--enlace[aria-disabled='true']:hover {
+  border-color: transparent;
+  background-color: transparent;
+  color: #9aa3af;
+  text-decoration: underline;
+}

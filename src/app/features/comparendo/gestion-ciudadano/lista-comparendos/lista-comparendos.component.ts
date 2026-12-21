@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
+import { diagnostico } from 'src/app/core/diagnostico';
 import { PedagogiaService } from 'src/app/core/services/pedagogia.service';
 import { CrearReciboPagoService } from 'src/app/core/services/crear-recibo.service';
 import { CrearObjecionService } from 'src/app/core/services/crear-objecion.service';
@@ -229,8 +230,8 @@ export class ListaComparendosComponent implements OnInit {
         this.page = 1;
         this.cargando = false;
       },
-      error: (err: unknown) => {
-        console.error('Error al consultar la API:', err);
+      error: (error: unknown) => {
+        diagnostico('error', 'Error al consultar la API', error);
         this.asignarComparendos([]);
         this.cargando = false;
         this.errorAlCargar = true;
@@ -407,13 +408,10 @@ export class ListaComparendosComponent implements OnInit {
         URL.revokeObjectURL(url);
       },
       error: (err: unknown) => {
+        diagnostico('error', 'Error al generar certificado', err);
         const httpErr = err as { status?: number; error?: Blob };
         if (httpErr?.error instanceof Blob) {
           httpErr.error.text().then((msg) => {
-            console.error(
-              `Error ${httpErr.status} al generar certificado (id ${pedagogiaId}):`,
-              msg,
-            );
             alert(`No se pudo generar el certificado (${httpErr.status}): ${msg}`);
           });
         } else {
@@ -422,7 +420,6 @@ export class ListaComparendosComponent implements OnInit {
             status === 404
               ? 'El certificado no fue encontrado. Es posible que aún no esté disponible.'
               : `Ocurrió un error al generar el certificado (código ${status ?? 'desconocido'}).`;
-          console.error(`Error al generar certificado (id ${pedagogiaId}):`, err);
           alert(mensaje);
         }
       },

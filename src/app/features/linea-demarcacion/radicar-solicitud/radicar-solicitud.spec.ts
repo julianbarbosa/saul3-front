@@ -44,6 +44,10 @@ describe('RadicarSolicitud', () => {
     expect(texto).toContain('Apellido');
     expect(texto).toContain('Correo electrónico');
     expect(texto).toContain('Teléfono');
+    const direccion = raiz().querySelector('#solicitud-direccion') as HTMLInputElement;
+    expect(direccion).not.toBeNull();
+    expect(direccion.readOnly).toBe(false);
+    expect(raiz().querySelector('app-input-direccion')).not.toBeNull();
     expect(texto).toContain('Seleccione la Zona del Predio:');
     expect(texto).toContain('Número Predial Nacional');
     expect(texto).toContain('Matrícula');
@@ -83,6 +87,65 @@ describe('RadicarSolicitud', () => {
     expect(raiz().textContent).toContain('La identificación es obligatoria');
     expect(raiz().textContent).toContain('El nombre es obligatorio');
     expect(raiz().textContent).toContain('Ingrese el Número Predial Nacional.');
+  });
+
+  it('completa los datos del solicitante con la cédula de la Registraduría', () => {
+    const componente = fixture.componentInstance;
+    componente.actualizar('tipoDocumento', '1');
+    componente.actualizar('identificacion', '1144000000');
+    componente.consultarIdentificacion();
+
+    const peticion = http.expectOne(`${environment.SAUL3_API_URL}/registraduria/persona/consultar`);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ identificacion: '1144000000' });
+    peticion.flush({
+      result: 'OK',
+      data: [
+        {
+          nuip: '1144000000',
+          primerNombre: 'ANA',
+          segundoNombre: 'MARIA',
+          primerApellido: 'RUIZ',
+          particula: 'DE',
+          segundoApellido: 'LOPEZ',
+          correo: 'ana@cali.gov.co',
+          telefono: '3001234567',
+          direccion: 'CL 10 20 30',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(componente.formulario.controls.nombre.value).toBe('ANA MARIA');
+    expect(componente.formulario.controls.apellido.value).toBe('RUIZ DE LOPEZ');
+    expect(componente.formulario.controls.correo.value).toBe('ana@cali.gov.co');
+    expect(componente.formulario.controls.telefono.value).toBe('3001234567');
+    expect(componente.formulario.controls.direccionSolicitante.value).toBe('CL 10 20 30');
+    expect(raiz().textContent).toContain('Datos del solicitante tomados de la Registraduría.');
+  });
+
+  it('avisa cuando la Registraduría no encuentra la identificación', () => {
+    const componente = fixture.componentInstance;
+    componente.actualizar('identificacion', '999');
+    componente.consultarIdentificacion();
+
+    http.expectOne(`${environment.SAUL3_API_URL}/registraduria/persona/consultar`).flush({
+      result: 'OK',
+      data: [],
+    });
+    fixture.detectChanges();
+
+    expect(componente.formulario.controls.nombre.value).toBe('');
+    expect(raiz().textContent).toContain('No se encontró la identificación en la Registraduría.');
+  });
+
+  it('no consulta la Registraduría cuando el documento es NIT', () => {
+    const componente = fixture.componentInstance;
+    componente.actualizar('tipoDocumento', '2');
+    componente.actualizar('identificacion', '900123456');
+    componente.consultarIdentificacion();
+
+    http.expectNone(`${environment.SAUL3_API_URL}/registraduria/persona/consultar`);
   });
 
 });

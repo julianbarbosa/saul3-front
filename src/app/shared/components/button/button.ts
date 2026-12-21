@@ -23,6 +23,8 @@ export class Button {
   @Input() ariaLabel: string | null = null;
   @Input() soloIcono = false;
   @Input() compacto = false;
+  /** Texto con los mismos estados del botón: reposo, hover, foco y deshabilitado. */
+  @Input() enlace = false;
 
   @Output() clicked = new EventEmitter<void>();
 

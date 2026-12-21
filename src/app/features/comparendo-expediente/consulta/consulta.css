@@ -29,3 +29,43 @@
   opacity: 0.65;
   pointer-events: none;
 }
+
+.modal-ee-detalle-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 25, 50, 0.55);
+  z-index: 1040;
+  backdrop-filter: blur(2px);
+}
+
+.modal-ee-detalle-wrapper {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
+
+.modal-ee-detalle-card {
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-ee-detalle-header {
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.modal-ee-detalle-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
