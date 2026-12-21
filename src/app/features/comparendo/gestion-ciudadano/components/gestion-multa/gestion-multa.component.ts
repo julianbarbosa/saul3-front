@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { diagnostico } from 'src/app/core/diagnostico';
 import { CrearObjecionService } from 'src/app/core/services/crear-objecion.service';
 import { CrearReciboPagoService } from 'src/app/core/services/crear-recibo.service';
+import { PedagogiaInscripcion } from 'src/app/core/services/pedagogia.service';
 
 export interface InformacionPagoMulta {
   valorBase: number;
@@ -27,6 +28,10 @@ export class GestionMultaComponent {
   @Input() comparendoId!: number;
   @Input() numeroIdentificacion = '';
   @Input() estadoComparendo = '';
+  /** Bandera API/listado: `'1'` si la multa es conmutable por pedagogía. */
+  @Input() conmutar = '0';
+  /** Inscripción devuelta en `informacionComparendo.pedagogia` del detalle. */
+  @Input() pedagogia: PedagogiaInscripcion | null = null;
   @Input() fechaPago: string | null = null;
   @Input() fechaProntoPago = '';
   @Input() valorBase = 0;
@@ -63,6 +68,25 @@ export class GestionMultaComponent {
 
   get tieneFechaPago(): boolean {
     return !!this.fechaPago;
+  }
+
+  get tieneConmutacion(): boolean {
+    return String(this.conmutar ?? '').trim() === '1';
+  }
+
+  /** Conmutación cumplida: `informacionComparendo.pedagogia` con `esconmutacion=1` e `idestado=3`. */
+  get realizoConmutacion(): boolean {
+    const p = this.pedagogia as (PedagogiaInscripcion & Record<string, unknown>) | null;
+    if (!p) {
+      return false;
+    }
+    const esConmutacion = this.valorEsUno(p.esconmutacion ?? p['es_conmutacion']);
+    const idEstado = Number(p.idestado ?? p['id_estado']);
+    return esConmutacion && idEstado === 3;
+  }
+
+  private valorEsUno(valor: unknown): boolean {
+    return valor === 1 || valor === '1' || valor === true;
   }
 
   get puedePagar(): boolean {
