@@ -83,6 +83,21 @@ describe('Textarea', () => {
     expect(cuadro().style.overflowY).toBe('auto');
   });
 
+  it('con alto fijo no crece ni apaga el scroll, aunque el campo esté oculto al pintarse', () => {
+    const fijo = TestBed.createComponent(Textarea);
+    fijo.componentRef.setInput('label', 'Datos solicitante');
+    fijo.componentRef.setInput('altoFijo', true);
+    fijo.componentRef.setInput('value', 'nombre\ndirección\ncorreo\nteléfono');
+    fijo.detectChanges();
+    const control: HTMLTextAreaElement = fijo.nativeElement.querySelector('textarea');
+    control.dispatchEvent(new Event('input'));
+
+    expect(control.classList.contains('campo-textarea--fijo')).toBe(true);
+    expect(control.rows).toBe(3);
+    expect(control.style.height).toBe('');
+    expect(control.style.overflowY).toBe('');
+  });
+
   it('oculta la etiqueta solo visualmente', () => {
     fixture.componentRef.setInput('ocultarEtiqueta', true);
     fixture.detectChanges();
