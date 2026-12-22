@@ -167,10 +167,16 @@
                         </div>
 
                         <!-- Error de envío -->
-                        <div *ngIf="errorEnvio" class="alert alert-danger d-flex align-items-center gap-2 mb-3"
+                        <div *ngIf="errorEnvio" class="alert alert-danger d-flex align-items-start gap-2 mb-3"
                             role="alert">
-                            <i class="bi bi-exclamation-circle-fill flex-shrink-0" aria-hidden="true"></i>
-                            <span>{{ mensajeErrorEnvio || 'No se pudo registrar la objeción.' }}</span>
+                            <i class="bi bi-exclamation-circle-fill flex-shrink-0 mt-1" aria-hidden="true"></i>
+                            <div>
+                                <strong>{{ tituloErrorEnvio || 'No se pudo registrar la objeción.' }}</strong>
+                                <p class="mb-0 mt-1">{{ mensajeErrorEnvio }}</p>
+                                <p *ngIf="requiereVerificacionRadicado" class="mb-0 mt-2 fw-semibold">
+                                    No vuelva a radicar la solicitud hasta verificar el estado con soporte.
+                                </p>
+                            </div>
                         </div>
 
                         <form [formGroup]="form" (ngSubmit)="submitObjection()">
@@ -247,22 +253,26 @@
                             <!-- Adjuntar archivos -->
                             <div class="mb-4">
                                 <label class="form-label fw-bold small text-secondary">
-                                    Adjuntar pruebas <span class="text-muted fw-normal">(máx. 5 archivos, 5 MB
-                                        c/u)</span>
+                                    Adjuntar pruebas <span class="text-muted fw-normal">(máx. 5 archivos PDF, 5 MB
+                                        cada uno)</span>
                                 </label>
                                 <div class="border rounded-3 p-4 text-center"
                                     style="border-color: #cbd5e1 !important; border-style: dashed !important; cursor: pointer;"
                                     (click)="openFileDialog()">
                                     <i class="bi bi-cloud-arrow-up display-4 text-primary mb-2" aria-hidden="true"></i>
                                     <p class="mb-1 fw-semibold small">Arrastre aquí sus documentos o haga clic</p>
-                                    <p class="small text-muted mb-2">PDF, JPG, PNG</p>
+                                    <p class="small text-muted mb-2">Solo PDF, máximo 5 MB por archivo</p>
                                     <button type="button" class="btn btn-sm btn-outline-primary"
                                         (click)="$event.stopPropagation(); openFileDialog()">
                                         Seleccionar archivos
                                     </button>
-                                    <input type="file" id="fileInputGov" multiple accept=".pdf,.jpg,.jpeg,.png"
+                                    <input type="file" id="fileInputGov" multiple accept=".pdf,application/pdf"
                                         style="display: none;" (change)="onFilesChanged($event)">
                                 </div>
+                                <ul *ngIf="novedadesArchivos.length"
+                                    class="alert alert-warning mt-3 mb-2 ps-5 small" role="alert">
+                                    <li *ngFor="let novedad of novedadesArchivos">{{ novedad }}</li>
+                                </ul>
                                 <div class="mt-2 small text-secondary">
                                     <div *ngFor="let file of archivosSeleccionados"
                                         class="d-flex justify-content-between align-items-center border-bottom py-1">
@@ -296,7 +306,8 @@
 
                             <!-- Botones -->
                             <div class="d-flex flex-column flex-md-row gap-3 pt-3 border-top">
-                                <button type="submit" [disabled]="enviando || cargando || !puedeObjetar"
+                                <button type="submit"
+                                    [disabled]="enviando || cargando || !puedeObjetar || requiereVerificacionRadicado"
                                     class="btn btn-primary flex-fill d-flex align-items-center justify-content-center gap-2 fw-semibold"
                                     style="padding: 0.75rem; border-radius: 0.75rem;">
 

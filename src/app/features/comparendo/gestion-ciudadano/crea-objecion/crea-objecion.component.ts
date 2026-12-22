@@ -93,9 +93,15 @@ export class CreaObjecionComponent implements OnInit {
 
   errorEnvio = false;
 
+  tituloErrorEnvio = '';
+
   mensajeErrorEnvio = '';
 
+  requiereVerificacionRadicado = false;
+
   archivosSeleccionados: File[] = [];
+
+  novedadesArchivos: string[] = [];
 
 
   // =========================================================
@@ -106,11 +112,9 @@ export class CreaObjecionComponent implements OnInit {
 
   private readonly MAX_TAMANO = 5 * 1024 * 1024;
 
-  private readonly FORMATOS_PERMITIDOS = [
-    'application/pdf',
-    'image/jpeg',
-    'image/png',
-  ];
+  private readonly EXTENSIONES_PERMITIDAS = ['pdf'];
+
+  private readonly MIME_PERMITIDOS = ['application/pdf'];
 
 
   // =========================================================
@@ -246,6 +250,43 @@ export class CreaObjecionComponent implements OnInit {
   private actualizarVista(): void {
 
     this.cdr.detectChanges();
+
+  }
+
+  private presentarErrorEnvio(respuesta: unknown, mensajeAlternativo = ''): void {
+
+    const cuerpo = this.comoRegistro(respuesta);
+    const errorAnidado = this.comoRegistro(cuerpo?.['error']);
+
+    const titulo = cuerpo?.['title'] ?? errorAnidado?.['title'];
+    const mensaje =
+      cuerpo?.['msg'] ??
+      cuerpo?.['message'] ??
+      errorAnidado?.['msg'] ??
+      errorAnidado?.['message'];
+
+    this.errorEnvio = true;
+    this.tituloErrorEnvio =
+      typeof titulo === 'string' && titulo.trim()
+        ? titulo.trim()
+        : 'No se pudo registrar la objeción.';
+    this.mensajeErrorEnvio =
+      typeof mensaje === 'string' && mensaje.trim()
+        ? mensaje.trim()
+        : mensajeAlternativo || 'Intente nuevamente más tarde.';
+
+    const mensajeNormalizado = this.mensajeErrorEnvio.toLocaleLowerCase();
+    this.requiereVerificacionRadicado =
+      mensajeNormalizado.includes('pudo haber generado un radicado') ||
+      mensajeNormalizado.includes('verifique con soporte antes de volver a intentarlo');
+
+  }
+
+  private comoRegistro(valor: unknown): Record<string, unknown> | null {
+
+    return typeof valor === 'object' && valor !== null
+      ? valor as Record<string, unknown>
+      : null;
 
   }
 
@@ -398,23 +439,10 @@ export class CreaObjecionComponent implements OnInit {
     if (!input.files) return;
 
     const nuevos = Array.from(input.files);
+    const novedades: string[] = [];
 
 
     for (const file of nuevos) {
-
-      if (
-        this.archivosSeleccionados.length >=
-        this.MAX_ARCHIVOS
-      ) {
-
-        alert(
-          `Máximo ${this.MAX_ARCHIVOS} archivos permitidos.`
-        );
-
-        break;
-
-      }
-
 
       const duplicado =
         this.archivosSeleccionados.some(
@@ -425,22 +453,24 @@ export class CreaObjecionComponent implements OnInit {
         );
 
 
-      if (duplicado) continue;
-
-
-      if (file.size > this.MAX_TAMANO) {
-
-        alert(`${file.name} excede 5 MB.`);
-
+      if (duplicado) {
+        novedades.push(`${file.name}: este archivo ya fue seleccionado.`);
         continue;
-
       }
 
 
-      if (!this.FORMATOS_PERMITIDOS.includes(file.type)) {
+      if (this.archivosSeleccionados.length >= this.MAX_ARCHIVOS) {
+        novedades.push(
+          `${file.name}: no se agregó porque el máximo es ${this.MAX_ARCHIVOS} archivos.`,
+        );
+        continue;
+      }
 
-        alert(`Formato no soportado: ${file.name}`);
 
+      const novedad = this.validarArchivo(file);
+
+      if (novedad) {
+        novedades.push(`${file.name}: ${novedad}`);
         continue;
 
       }
@@ -450,8 +480,40 @@ export class CreaObjecionComponent implements OnInit {
 
     }
 
+    this.novedadesArchivos = novedades;
 
     input.value = '';
+
+  }
+
+  private validarArchivo(file: File): string | null {
+
+    if (file.size === 0) {
+      return 'el archivo está vacío.';
+    }
+
+    if (file.size > this.MAX_TAMANO) {
+      return 'supera el tamaño máximo permitido de 5 MB.';
+    }
+
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+    if (!this.EXTENSIONES_PERMITIDAS.includes(extension)) {
+      return 'formato no permitido; el servicio acepta archivos PDF.';
+    }
+
+    if ((file.name.match(/\./g) ?? []).length > 1) {
+      return 'el nombre no puede tener más de una extensión.';
+    }
+
+    if (!/^[a-zA-Z0-9\s._-]+$/.test(file.name)) {
+      return 'el nombre contiene caracteres no permitidos. Use letras sin tilde, números, espacios, guiones, guiones bajos y un punto.';
+    }
+
+    if (!this.MIME_PERMITIDOS.includes(file.type)) {
+      return 'el tipo de contenido no corresponde a un PDF válido.';
+    }
+
+    return null;
 
   }
 
@@ -474,7 +536,8 @@ export class CreaObjecionComponent implements OnInit {
 
     if (
       this.enviando ||
-      this.objecionExitosa
+      this.objecionExitosa ||
+      this.requiereVerificacionRadicado
     ) {
       return;
     }
@@ -507,6 +570,7 @@ export class CreaObjecionComponent implements OnInit {
 
     this.errorEnvio = false;
     this.mensajeErrorEnvio = '';
+    this.tituloErrorEnvio = '';
 
     this.enviando = true;
 
@@ -552,12 +616,7 @@ export class CreaObjecionComponent implements OnInit {
 
           if (resp?.success === false) {
 
-            this.errorEnvio = true;
-
-            this.mensajeErrorEnvio =
-              resp?.msg ||
-              resp?.message ||
-              'No se pudo registrar la objeción.';
+            this.presentarErrorEnvio(resp);
 
             return;
 
@@ -583,13 +642,7 @@ export class CreaObjecionComponent implements OnInit {
 
         error: (err) => {
           diagnostico('error', 'Error radicando objeción', err);
-          this.errorEnvio = true;
-
-          this.mensajeErrorEnvio =
-            err?.error?.msg ||
-            err?.error?.message ||
-            err?.message ||
-            `Error ${err?.status ?? ''}`;
+          this.presentarErrorEnvio(err?.error, err?.message || `Error ${err?.status ?? ''}`);
 
         },
 
