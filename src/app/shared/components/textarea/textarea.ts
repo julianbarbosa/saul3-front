@@ -27,6 +27,8 @@ export class Textarea extends ValidacionCampo implements AfterViewInit, OnChange
   @Input() placeholder = '';
   /** Oculta la etiqueta visual. El vínculo con el control se conserva. */
   @Input() ocultarEtiqueta = false;
+  /** Tres filas con scroll, sin crecer con el texto. Sirve también si el campo nace en un paso oculto. */
+  @Input() altoFijo = false;
   @Output() valueChange = new EventEmitter<string>();
   @Output() blurred = new EventEmitter<void>();
 
@@ -45,7 +47,7 @@ export class Textarea extends ValidacionCampo implements AfterViewInit, OnChange
 
   ajustarAlto(): void {
     const elemento = this.cuadro?.nativeElement;
-    if (!elemento) {
+    if (!elemento || this.altoFijo) {
       return;
     }
     elemento.style.height = 'auto';

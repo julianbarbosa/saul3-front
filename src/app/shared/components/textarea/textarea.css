@@ -8,3 +8,8 @@
   white-space: pre-wrap;
   field-sizing: content;
 }
+
+/* No crece con el texto: el resto se ve con el scroll. */
+.campo-textarea--fijo {
+  field-sizing: fixed;
+}
