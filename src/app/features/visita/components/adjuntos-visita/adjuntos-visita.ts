@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, Input, OnChanges, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -9,6 +8,7 @@ import {
   CargaArchivo,
 } from '../../../../shared/components/carga-archivo/carga-archivo';
 import { ModalMensajeComponent } from '../../../../shared/components/modal-mensaje/modal-mensaje';
+import { mensajeErrorVisitaBlob as mensajeDeError } from '../../utils/mensaje-error-visita';
 
 /** Mismas reglas del backend (AlmacenarVisitaService): PDF o imagen, máximo 5 MB (límite de SAUL2 al almacenar). */
 export const ADJUNTO_EXTENSIONES = ['pdf', 'jpg', 'jpeg', 'png'];
@@ -48,7 +48,8 @@ export class AdjuntosVisita implements OnChanges {
   cargar(): void {
     this.visitaService.listarAdjuntos(this.idVisita).subscribe({
       next: (adjuntos) => this.adjuntos.set(adjuntos),
-      error: () => this.mensajeError.set('No se pudieron consultar los archivos adjuntos.'),
+      error: async (error: unknown) =>
+        this.mensajeError.set(await mensajeDeError(error, 'No se pudieron consultar los archivos adjuntos.')),
     });
   }
 
@@ -100,7 +101,7 @@ export class AdjuntosVisita implements OnChanges {
         if (typeof error === 'string') {
           throw error;
         }
-        throw mensajeDeError(error as HttpErrorResponse, 'No se pudo subir el archivo.');
+        throw await mensajeDeError(error, `No se pudo subir el archivo ${archivo.name}.`);
       }
     }
     this.cargar();
@@ -123,7 +124,8 @@ export class AdjuntosVisita implements OnChanges {
         enlace.click();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       },
-      error: () => this.mensajeError.set('No se pudo descargar el archivo.'),
+      error: async (error: unknown) =>
+        this.mensajeError.set(await mensajeDeError(error, 'No se pudo descargar el archivo.')),
     });
   }
 
@@ -150,8 +152,8 @@ export class AdjuntosVisita implements OnChanges {
     this.mensajeError.set('');
     this.visitaService.eliminarAdjunto(this.idVisita, adjunto.idVisitaXDocumento).subscribe({
       next: () => this.cargar(),
-      error: (error: HttpErrorResponse) =>
-        this.mensajeError.set(mensajeDeError(error, 'No se pudo eliminar el archivo.')),
+      error: async (error: unknown) =>
+        this.mensajeError.set(await mensajeDeError(error, 'No se pudo eliminar el archivo.')),
     });
   }
 }
@@ -169,9 +171,4 @@ export function validarAdjunto(archivo: File): string | null {
     return 'El archivo supera el tamaño máximo de 5 MB.';
   }
   return null;
-}
-
-/** Mensaje del backend (`msg` de saul3 o `message` de la validación de Laravel). */
-function mensajeDeError(error: HttpErrorResponse, porDefecto: string): string {
-  return error.error?.msg || error.error?.message || porDefecto;
 }

@@ -85,12 +85,52 @@ describe('CambioEstadoVisitaService', () => {
       throwError(() => new HttpErrorResponse({ status: 403 })),
     );
     expect(await servicio.ejecutar(1, { accion: 'firmar', firma: null }, vi.fn())).toBe(
-      'No tiene permiso para esta acción.',
+      'No fue posible firmar la visita. No tiene permiso para esta acción.',
     );
 
     visitaService.cambiarEstado.mockReturnValueOnce(of({ success: false }));
     expect(await servicio.ejecutar(1, { accion: 'firmar', firma: null }, vi.fn())).toBe(
-      'No fue posible cambiar el estado de la visita.',
+      'No fue posible firmar la visita.',
+    );
+  });
+
+  it('al firmar dice por qué no se pudo: validación, bloqueo, sesión o servidor sin respuesta', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const firma = { idEstadoFinal: 0, fechaNuevaVisita: null };
+    const firmar = (error: HttpErrorResponse) => {
+      visitaService.cambiarEstado.mockReturnValueOnce(throwError(() => error));
+      return servicio.ejecutar(1, { accion: 'firmar', firma }, vi.fn());
+    };
+
+    expect(
+      await firmar(
+        new HttpErrorResponse({
+          status: 422,
+          error: {
+            message: 'El estado final de la visita es obligatorio. (and 1 more error)',
+            errors: {
+              idEstadoFinal: ['El estado final de la visita es obligatorio.'],
+              fechaNuevaVisita: ['La fecha de la nueva visita no puede ser anterior a hoy.'],
+            },
+          },
+        }),
+      ),
+    ).toBe(
+      'El estado final de la visita es obligatorio. La fecha de la nueva visita no puede ser anterior a hoy.',
+    );
+
+    const bloqueo =
+      'No fue posible firmar la visita. Otra persona está modificando esta visita en este momento. Espere unos segundos e intente de nuevo.';
+    expect(await firmar(new HttpErrorResponse({ status: 409, error: { success: false, msg: bloqueo } }))).toBe(bloqueo);
+
+    expect(await firmar(new HttpErrorResponse({ status: 401 }))).toBe(
+      'No fue posible firmar la visita. Su sesión venció. Vuelva a iniciar sesión e intente de nuevo.',
+    );
+    expect(await firmar(new HttpErrorResponse({ status: 504 }))).toContain(
+      'revise si la acción quedó hecha antes de repetirla',
+    );
+    expect(await firmar(new HttpErrorResponse({ status: 500, error: { message: 'Server Error' } }))).toBe(
+      'No fue posible firmar la visita. Intente de nuevo; si sigue fallando, informe al administrador.',
     );
   });
 
@@ -123,7 +163,7 @@ describe('CambioEstadoVisitaService', () => {
     servicio.cargarEstadosFinales({ estado: { codigo: 'preaprobada' } } as VisitaDetalle, alFallar);
 
     expect(alFallar).toHaveBeenCalledWith(
-      'No se pudo cargar la lista «Estado final de visita». Recargue la página.',
+      'No se pudo cargar la lista «Estado final de visita». Intente de nuevo; si sigue fallando, informe al administrador.',
     );
   });
 });

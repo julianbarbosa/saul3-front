@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 
 import { AdjuntoVisita } from '../../../../core/interfaces/visita.interface';
 import { VisitaService } from '../../../../core/services/visita.service';
+import { mensajeErrorVisitaBlob as mensajeDeError } from '../../utils/mensaje-error-visita';
 import { AdjuntosVisita, validarAdjunto } from './adjuntos-visita';
 
 describe('AdjuntosVisita', () => {
@@ -118,5 +120,106 @@ describe('validarAdjunto', () => {
     const grande = new File(['x'], 'grande.pdf');
     Object.defineProperty(grande, 'size', { value: 5 * 1024 * 1024 + 1 });
     expect(validarAdjunto(grande)).toBe('El archivo supera el tamaño máximo de 5 MB.');
+  });
+});
+
+describe('mensajeDeError de adjuntos', () => {
+  const base = 'No se pudo subir el archivo acta.pdf.';
+
+  it('muestra el motivo que envía saul3', async () => {
+    const error = new HttpErrorResponse({
+      status: 422,
+      error: { success: false, msg: 'No se guardó el archivo: El nombre del archivo contiene más de una extensión.' },
+    });
+    expect(await mensajeDeError(error, base)).toBe(
+      'No se guardó el archivo: El nombre del archivo contiene más de una extensión.',
+    );
+  });
+
+  it('muestra la validación de Laravel (peso del archivo)', async () => {
+    const error = new HttpErrorResponse({
+      status: 422,
+      error: { message: 'El archivo adjunto pesa más de 5 MB. Redúzcalo e intente de nuevo.' },
+    });
+    expect(await mensajeDeError(error, base)).toBe('El archivo adjunto pesa más de 5 MB. Redúzcalo e intente de nuevo.');
+  });
+
+  it('lee el motivo cuando la descarga devuelve el error como Blob', async () => {
+    const cuerpo = new Blob([JSON.stringify({ success: false, msg: 'Archivo no encontrado.' })], {
+      type: 'application/json',
+    });
+    const error = new HttpErrorResponse({ status: 404, error: cuerpo });
+    expect(await mensajeDeError(error, 'No se pudo descargar el archivo.')).toBe('Archivo no encontrado.');
+  });
+
+  it('explica la falta de conexión y el archivo demasiado grande para el servidor', async () => {
+    expect(await mensajeDeError(new HttpErrorResponse({ status: 0 }), base)).toContain(
+      'No hay conexión con el servidor',
+    );
+    expect(await mensajeDeError(new HttpErrorResponse({ status: 413 }), base)).toContain('El tamaño máximo es 5 MB');
+  });
+
+  it('no muestra el «Server Error» en inglés de Laravel', async () => {
+    const error = new HttpErrorResponse({ status: 500, error: { message: 'Server Error' } });
+    expect(await mensajeDeError(error, base)).toBe(
+      `${base} Intente de nuevo; si sigue fallando, informe al administrador.`,
+    );
+  });
+});
+
+describe('AdjuntosVisita: mensajes de error en pantalla', () => {
+  it('si saul3 rechaza el adjunto, el modal muestra el motivo', async () => {
+    const servicio = {
+      listarAdjuntos: vi.fn(() => of([])),
+      subirAdjunto: vi.fn(() =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { success: false, msg: 'No se guardó el archivo: Tipo de archivo no permitido: gif' },
+            }),
+        ),
+      ),
+      eliminarAdjunto: vi.fn(),
+      descargarDocumento: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      imports: [AdjuntosVisita],
+      providers: [{ provide: VisitaService, useValue: servicio }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AdjuntosVisita);
+    fixture.componentRef.setInput('idVisita', 45);
+    fixture.detectChanges();
+
+    await expect(fixture.componentInstance.subir([new File(['x'], 'acta.pdf')])).rejects.toBe(
+      'No se guardó el archivo: Tipo de archivo no permitido: gif',
+    );
+  });
+
+  it('si no se puede eliminar, dice por qué', async () => {
+    const servicio = {
+      listarAdjuntos: vi.fn(() => of([])),
+      subirAdjunto: vi.fn(),
+      eliminarAdjunto: vi.fn(() =>
+        throwError(
+          () => new HttpErrorResponse({ status: 422, error: { success: false, msg: 'Error. La visita no se puede modificar.' } }),
+        ),
+      ),
+      descargarDocumento: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      imports: [AdjuntosVisita],
+      providers: [{ provide: VisitaService, useValue: servicio }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AdjuntosVisita);
+    fixture.componentRef.setInput('idVisita', 45);
+    fixture.detectChanges();
+
+    fixture.componentInstance.confirmarEliminar({ idVisitaXDocumento: 542, nombreOriginal: 'frente.jpg', archivo: 'a1.jpg' });
+    fixture.componentInstance.eliminar();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+
+    expect(fixture.componentInstance.mensajeError()).toBe('Error. La visita no se puede modificar.');
   });
 });

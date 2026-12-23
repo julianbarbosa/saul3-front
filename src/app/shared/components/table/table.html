@@ -308,7 +308,7 @@
                       } @else if (column.toHtml) {
                         <span [innerHTML]="cellHtml(row, column.campo ?? null)"></span>
                       } @else {
-                        {{ formatCell(row, column.campo ?? null) }}
+                        {{ formatCell(row, column.campo ?? null, column.format) }}
                       }
                     </td>
                   }

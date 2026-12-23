@@ -42,7 +42,7 @@ export class IndicadorPersonal {
   ];
 
   readonly columnasPorInspeccion: ColumnaTabla[] = [
-    { label: 'Inspección', campo: 'inspeccion' },
+    { label: 'Inspección', campo: 'inspeccion', format: 'capitalize' },
     { label: 'Cantidad', campo: 'cantidad', className: 'text-center' },
   ];
 
