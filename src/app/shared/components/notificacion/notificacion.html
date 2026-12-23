@@ -1,0 +1,29 @@
+@if (visible) {
+  <div
+    class="notificacion"
+    [class.notificacion--exito]="tipo === 'exito'"
+    [class.notificacion--error]="tipo === 'error'"
+    role="alert"
+    aria-live="assertive"
+    aria-atomic="true"
+  >
+    <div class="notificacion__cabecera">
+      <i class="bi notificacion__icono" [class]="icono()" aria-hidden="true"></i>
+      <strong class="notificacion__titulo">{{ titulo }}</strong>
+      @if (tiempo) {
+        <small class="notificacion__tiempo">{{ tiempo }}</small>
+      }
+      @if (cerrable) {
+        <button type="button" class="notificacion__cerrar" aria-label="Cerrar" (click)="cerrar.emit()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      }
+    </div>
+    <div class="notificacion__cuerpo">
+      @if (mensaje) {
+        <p>{{ mensaje }}</p>
+      }
+      <ng-content />
+    </div>
+  </div>
+}

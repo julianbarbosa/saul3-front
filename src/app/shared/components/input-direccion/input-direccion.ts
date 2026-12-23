@@ -23,6 +23,7 @@ import {
 } from '../../../core/interfaces/nomenclatura.interface';
 import { NomenclaturaService } from '../../../core/services/nomenclatura.service';
 import { Button } from '../button/button';
+import { Notificacion } from '../notificacion/notificacion';
 import { Select, SelectOption } from '../select/select';
 import { ValidacionCampo } from '../validacion-campo';
 
@@ -47,7 +48,7 @@ type PasoDireccion = 'inicio' | 'resultado' | 'formulario';
  */
 @Component({
   selector: 'app-input-direccion',
-  imports: [Button, Select],
+  imports: [Button, Notificacion, Select],
   templateUrl: './input-direccion.html',
   styleUrls: ['../campo-formulario.css', './input-direccion.css'],
 })

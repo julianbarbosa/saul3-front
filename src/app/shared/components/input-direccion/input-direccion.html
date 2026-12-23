@@ -123,8 +123,8 @@
             }
 
           } @else {
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <span class="text-muted small">
+            <div class="input-direccion__resumen">
+              <span class="input-direccion__escrito">
                 @if (textoLibre().trim()) {
                   Escrito: «{{ textoLibre() }}»
                 } @else {
@@ -185,19 +185,17 @@
               <!-- 2. Componentes -->
               <fieldset class="input-direccion__grupo">
                 <legend>Vía principal</legend>
-                <div class="row g-2">
-                  <div class="col-6 col-md-3">
-                    <app-select
-                      [id]="id + '-via'"
-                      label="Tipo de vía"
-                      [required]="true"
-                      placeholder="Seleccione"
-                      [options]="opcionesPara('tipoVia')"
-                      [value]="componentes().via"
-                      (valueChange)="fijarComponente('via', $event)"
-                    />
-                  </div>
-                  <div class="col-6 col-md-2">
+                <div class="input-direccion__linea">
+                  <app-select
+                    [id]="id + '-via'"
+                    label="Tipo de vía"
+                    [required]="true"
+                    placeholder="Seleccione"
+                    [options]="opcionesPara('tipoVia')"
+                    [value]="componentes().via"
+                    (valueChange)="fijarComponente('via', $event)"
+                  />
+                  <div>
                     <label class="form-label" [for]="id + '-numero-via'">Número *</label>
                     <input
                       class="form-control"
@@ -209,18 +207,17 @@
                       (input)="cambiarTexto('numeroVia', $event)"
                     />
                   </div>
-                  <div class="col-4 col-md-2">
-                    <app-select
-                      [id]="id + '-letra-via'"
-                      label="Letra"
-                      placeholder="—"
-                      [options]="opcionesPara('letraVia', true)"
-                      [value]="componentes().letraVia"
-                      (valueChange)="fijarComponente('letraVia', $event)"
-                    />
-                  </div>
-                  <div class="col-3 col-md-2 d-flex align-items-end">
-                    <div class="form-check mb-2">
+                  <app-select
+                    [id]="id + '-letra-via'"
+                    label="Letra"
+                    placeholder="—"
+                    [options]="opcionesPara('letraVia', true)"
+                    [value]="componentes().letraVia"
+                    (valueChange)="fijarComponente('letraVia', $event)"
+                  />
+                  <div class="input-direccion__bis">
+                    <span class="input-direccion__bis-espacio" aria-hidden="true"></span>
+                    <div class="form-check">
                       <input
                         class="form-check-input"
                         type="checkbox"
@@ -231,33 +228,30 @@
                       <label class="form-check-label" [for]="id + '-bis-via'">BIS</label>
                     </div>
                   </div>
-                  <div class="col-5 col-md-3">
-                    <app-select
-                      [id]="id + '-sector-via'"
-                      label="Sector"
-                      placeholder="—"
-                      [options]="opcionesPara('sectorVia')"
-                      [value]="componentes().sectorVia"
-                      (valueChange)="fijarComponente('sectorVia', $event)"
-                    />
-                  </div>
+                  <app-select
+                    class="input-direccion__sector"
+                    [id]="id + '-sector-via'"
+                    label="Sector"
+                    placeholder="—"
+                    [options]="opcionesPara('sectorVia')"
+                    [value]="componentes().sectorVia"
+                    (valueChange)="fijarComponente('sectorVia', $event)"
+                  />
                 </div>
               </fieldset>
 
               <fieldset class="input-direccion__grupo">
                 <legend># Cruce</legend>
-                <div class="row g-2">
-                  <div class="col-6 col-md-3">
-                    <app-select
-                      [id]="id + '-tipo-cruce'"
-                      label="Tipo de vía"
-                      placeholder="—"
-                      [options]="opcionesPara('tipoViaCruce')"
-                      [value]="componentes().tipoViaCruce"
-                      (valueChange)="fijarComponente('tipoViaCruce', $event)"
-                    />
-                  </div>
-                  <div class="col-6 col-md-2">
+                <div class="input-direccion__linea">
+                  <app-select
+                    [id]="id + '-tipo-cruce'"
+                    label="Tipo de vía"
+                    placeholder="—"
+                    [options]="opcionesPara('tipoViaCruce')"
+                    [value]="componentes().tipoViaCruce"
+                    (valueChange)="fijarComponente('tipoViaCruce', $event)"
+                  />
+                  <div>
                     <label class="form-label" [for]="id + '-numero-cruce'">Número *</label>
                     <input
                       class="form-control"
@@ -269,18 +263,17 @@
                       (input)="cambiarTexto('numeroCruce', $event)"
                     />
                   </div>
-                  <div class="col-4 col-md-2">
-                    <app-select
-                      [id]="id + '-letra-cruce'"
-                      label="Letra"
-                      placeholder="—"
-                      [options]="opcionesPara('letraCruce', true)"
-                      [value]="componentes().letraCruce"
-                      (valueChange)="fijarComponente('letraCruce', $event)"
-                    />
-                  </div>
-                  <div class="col-3 col-md-2 d-flex align-items-end">
-                    <div class="form-check mb-2">
+                  <app-select
+                    [id]="id + '-letra-cruce'"
+                    label="Letra"
+                    placeholder="—"
+                    [options]="opcionesPara('letraCruce', true)"
+                    [value]="componentes().letraCruce"
+                    (valueChange)="fijarComponente('letraCruce', $event)"
+                  />
+                  <div class="input-direccion__bis">
+                    <span class="input-direccion__bis-espacio" aria-hidden="true"></span>
+                    <div class="form-check">
                       <input
                         class="form-check-input"
                         type="checkbox"
@@ -291,39 +284,34 @@
                       <label class="form-check-label" [for]="id + '-bis-cruce'">BIS</label>
                     </div>
                   </div>
-                  <div class="col-5 col-md-3">
-                    <app-select
-                      [id]="id + '-sector-cruce'"
-                      label="Sector"
-                      placeholder="—"
-                      [options]="opcionesPara('sectorCruce')"
-                      [value]="componentes().sectorCruce"
-                      (valueChange)="fijarComponente('sectorCruce', $event)"
-                    />
-                  </div>
+                  <app-select
+                    class="input-direccion__sector"
+                    [id]="id + '-sector-cruce'"
+                    label="Sector"
+                    placeholder="—"
+                    [options]="opcionesPara('sectorCruce')"
+                    [value]="componentes().sectorCruce"
+                    (valueChange)="fijarComponente('sectorCruce', $event)"
+                  />
                 </div>
               </fieldset>
 
-              <div class="row g-2">
-                <div class="col-6 col-md-3">
-                  <fieldset class="input-direccion__grupo">
-                    <legend>- Placa</legend>
-                    <label class="form-label visually-hidden" [for]="id + '-placa'">Placa</label>
-                    <input
-                      class="form-control"
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="4"
-                      placeholder="Placa *"
-                      [id]="id + '-placa'"
-                      [value]="componentes().placa"
-                      (input)="cambiarTexto('placa', $event)"
-                    />
-                  </fieldset>
-                </div>
-                <div class="col-12 col-md-9">
-                  <fieldset class="input-direccion__grupo">
-                    <legend>Información adicional</legend>
+              <fieldset class="input-direccion__grupo">
+                <legend>- Placa</legend>
+                <label class="form-label visually-hidden" [for]="id + '-placa'">Placa</label>
+                <input
+                  class="form-control input-direccion__placa"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="4"
+                  placeholder="Placa *"
+                  [id]="id + '-placa'"
+                  [value]="componentes().placa"
+                  (input)="cambiarTexto('placa', $event)"
+                />
+              </fieldset>
+              <fieldset class="input-direccion__grupo input-direccion__adicional">
+                <legend>Información adicional</legend>
                     <div class="input-direccion__complemento">
                       <app-select
                         [id]="id + '-complemento'"
@@ -364,9 +352,7 @@
                       [value]="componentes().informacionAdicional"
                       (input)="cambiarTexto('informacionAdicional', $event)"
                     />
-                  </fieldset>
-                </div>
-              </div>
+              </fieldset>
             }
 
             @if (errores().length > 0) {
@@ -381,27 +367,27 @@
 
             <!-- 3. Resultado -->
             @if (resultado(); as normalizada) {
-              <section class="input-direccion__resultado" aria-live="polite">
-                <p class="mb-1">
+              <app-notificacion
+                [tipo]="normalizada.estaRegistrada ? 'exito' : 'info'"
+                [titulo]="
+                  normalizada.estaRegistrada ? 'Dirección registrada' : 'Dirección sin registro'
+                "
+                [mensaje]="
+                  normalizada.estaRegistrada
+                    ? 'La dirección está registrada en la base de nomenclatura.'
+                    : 'La dirección no está registrada en la base de nomenclatura. Puede usarla como nueva.'
+                "
+                [cerrable]="false"
+              >
+                <p class="input-direccion__direccion">
                   <strong>{{ normalizada.direccionVisual }}</strong>
                 </p>
-                <p class="mb-2 text-muted small">
+                <p class="input-direccion__guarda">
                   Se guarda como: {{ normalizada.direccion }}
                   @if (normalizada.informacionAdicional) {
                     {{ normalizada.informacionAdicional }}
                   }
                 </p>
-                <p class="mb-2" [class.text-success]="normalizada.estaRegistrada">
-                  @if (normalizada.estaRegistrada) {
-                    <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-                    La dirección está registrada en la base de nomenclatura.
-                  } @else {
-                    <i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>
-                    La dirección no está registrada en la base de nomenclatura. Puede usarla como
-                    nueva.
-                  }
-                </p>
-
                 <div role="radiogroup" [attr.aria-label]="'Dirección a usar'">
                   @for (
                     coincidencia of normalizada.coincidencias;
@@ -445,7 +431,7 @@
                     >
                   </div>
                 </div>
-              </section>
+              </app-notificacion>
             }
           }
       </div>
