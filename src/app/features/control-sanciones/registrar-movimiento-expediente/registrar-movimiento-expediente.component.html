@@ -337,6 +337,16 @@
         @if (permisos.tiene('controlsanciones_movimiento_expediente_inspeccion') && codigoEstadoExpediente() === 'rechazado') {
           <button type="button" class="btn btn-primary" (click)="registrarMovimiento('devuelto')">Devolver a inspección</button>
         }
+        @if (permisos.tiene('controlsanciones_reasignar_expediente') && expediente && codigoEstadoExpediente() === 'pendiente') {
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="registrandoMovimiento"
+            (click)="registrarMovimiento('cerrado')"
+          >
+            Cerrar para reasignar
+          </button>
+        }
         @if (permisos.tiene('controlsanciones_cerrar_expediente') && codigoEstadoExpediente() === 'enviadotesoreria') {
           <button type="button" class="btn btn-primary" (click)="registrarMovimiento('cerrado')">Envío custodia</button>
         }

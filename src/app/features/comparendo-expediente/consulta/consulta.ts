@@ -6,7 +6,7 @@ import { ExpedientesElectronicosGeneradosRespuesta } from '../../../core/interfa
 import { BusquedaStateService } from '../../../core/services/busqueda-state.service';
 import { ExpedienteComparendoService } from '../../../core/services/expediente-comparendo.service';
 import { DetalleComparendoComponent } from '../../comparendo/gestion-ciudadano/detalle-comparendo/detalle-comparendo.component';
-import { Alerta, AlertaTipo } from '../../../shared/components/alerta/alerta';
+import { AlertaTipo } from '../../../shared/components/alerta/alerta';
 import { Button } from '../../../shared/components/button/button';
 import { Calendario } from '../../../shared/components/calendario/calendario';
 import { PageHeader } from '../../../shared/components/header/header';
@@ -47,7 +47,7 @@ function hoyCalendario(): string {
 
 @Component({
   selector: 'app-consulta',
-  imports: [PageHeader, Calendario, Select, Button, Alerta, Table, DetalleComparendoComponent],
+  imports: [PageHeader, Calendario, Select, Button, Table, DetalleComparendoComponent],
   templateUrl: './consulta.html',
   styleUrl: './consulta.css',
 })
