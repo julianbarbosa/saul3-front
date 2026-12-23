@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 
@@ -9,6 +8,7 @@ import {
 import { diagnostico } from '../../../core/diagnostico';
 import { VisitaService } from '../../../core/services/visita.service';
 import { VarianteBoton } from '../../../shared/components/button/button';
+import { mensajeErrorVisita } from '../utils/mensaje-error-visita';
 
 /** Mismas reglas de saul3 (CambiarRadicadoVisitaDTO y MotivoAccionVisitaDTO). */
 export const RADICADO_MINIMO = 16;
@@ -70,8 +70,12 @@ const CONFIGURACION: Readonly<
   },
 };
 
-const MENSAJE_ERROR_GENERICO =
-  'No fue posible completar la acción sobre la visita. Intente de nuevo.';
+/** Qué no se pudo hacer; el motivo lo agrega `mensajeErrorVisita`. */
+const MENSAJE_NO_SE_PUDO: Readonly<Record<AccionAdministrativaVisita, string>> = {
+  'cambiar-radicado': 'No fue posible cambiar el radicado de la visita.',
+  'anular-asignacion': 'No fue posible anular la asignación de la visita.',
+  'anular-visita': 'No fue posible anular la visita.',
+};
 
 /**
  * Acciones administrativas de la visita: Cambiar radicado, Anular asignación y Anular visita.
@@ -141,7 +145,7 @@ export class AccionesAdministrativasVisitaService {
       if (!respuesta?.success) {
         return this.resultado(
           false,
-          respuesta?.msg || respuesta?.message || MENSAJE_ERROR_GENERICO,
+          respuesta?.msg || respuesta?.message || MENSAJE_NO_SE_PUDO[accion],
         );
       }
       return this.resultado(
@@ -151,7 +155,7 @@ export class AccionesAdministrativasVisitaService {
       );
     } catch (error) {
       diagnostico('error', 'No se pudo hacer la acción administrativa de la visita', error);
-      return this.resultado(false, mensajeError(error));
+      return this.resultado(false, mensajeErrorVisita(error, MENSAJE_NO_SE_PUDO[accion]));
     } finally {
       this.ejecutando.set(false);
     }
@@ -208,16 +212,3 @@ export function errorMotivo(valor: string): string {
   return '';
 }
 
-/** Mensaje de saul3 (`msg`, o `message` en los errores de validación) o uno genérico. */
-function mensajeError(error: unknown): string {
-  if (error instanceof HttpErrorResponse) {
-    const cuerpo = error.error as { msg?: string; message?: string } | null;
-    if (cuerpo?.msg || cuerpo?.message) {
-      return (cuerpo.msg || cuerpo.message) as string;
-    }
-    if (error.status === 403) {
-      return 'No tiene permiso para esta acción.';
-    }
-  }
-  return MENSAJE_ERROR_GENERICO;
-}

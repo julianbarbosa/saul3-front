@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -14,6 +13,7 @@ import { VisitaService } from '../../../core/services/visita.service';
 import { ModalMensajeVariante } from '../../../shared/components/modal-mensaje/modal-mensaje';
 import { isoACalendario } from '../../../shared/utils/fecha-calendario';
 import { PERMISO_VISITA_FIRMAR } from '../components/acciones-visita/acciones-visita';
+import { mensajeErrorVisita } from '../utils/mensaje-error-visita';
 
 /**
  * Confirmación antes de cada botón de estado (SAUL: «¿Confirma que finalizó el proceso?»),
@@ -138,9 +138,7 @@ export class CambioEstadoVisitaService {
         this.visitaService.cambiarEstado(idVisita, accion, this.comentarioInterno().trim(), firma),
       );
       if (!respuesta?.success) {
-        return (
-          respuesta?.msg || respuesta?.message || 'No fue posible cambiar el estado de la visita.'
-        );
+        return respuesta?.msg || respuesta?.message || MENSAJE_NO_SE_PUDO[accion];
       }
       this.comentarioInterno.set('');
       await alTerminar(
@@ -149,7 +147,7 @@ export class CambioEstadoVisitaService {
       return null;
     } catch (error) {
       diagnostico('error', 'No se pudo cambiar el estado de la visita', error);
-      return mensajeErrorCambioEstado(error);
+      return mensajeErrorVisita(error, MENSAJE_NO_SE_PUDO[accion]);
     } finally {
       this.cambiandoEstado.set(false);
     }
@@ -169,22 +167,16 @@ export class CambioEstadoVisitaService {
       next: (opciones) => this.estadosFinales.set(opciones),
       error: (error: unknown) => {
         diagnostico('error', 'No se pudo consultar el estado final de visita', error);
-        alFallar('No se pudo cargar la lista «Estado final de visita». Recargue la página.');
+        alFallar(mensajeErrorVisita(error, 'No se pudo cargar la lista «Estado final de visita».'));
       },
     });
   }
 }
 
-/** Mensaje de saul3 (`msg`, o `message` en los errores de validación) o uno genérico. */
-function mensajeErrorCambioEstado(error: unknown): string {
-  if (error instanceof HttpErrorResponse) {
-    const cuerpo = error.error as { msg?: string; message?: string } | null;
-    if (cuerpo?.msg || cuerpo?.message) {
-      return (cuerpo.msg || cuerpo.message) as string;
-    }
-    if (error.status === 403) {
-      return 'No tiene permiso para esta acción.';
-    }
-  }
-  return 'No fue posible cambiar el estado de la visita. Intente de nuevo.';
-}
+/** Qué no se pudo hacer; el motivo lo agrega `mensajeErrorVisita`. */
+const MENSAJE_NO_SE_PUDO: Readonly<Record<AccionEstadoVisita, string>> = {
+  'enviar-revision': 'No fue posible enviar la visita a revisión.',
+  'pasar-firma': 'No fue posible pasar la visita a firma.',
+  devolver: 'No fue posible devolver la visita.',
+  firmar: 'No fue posible firmar la visita.',
+};

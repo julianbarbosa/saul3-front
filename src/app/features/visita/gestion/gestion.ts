@@ -7,6 +7,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
@@ -75,6 +76,11 @@ import {
   emparejarDimensionArea,
   PLACEHOLDER_DIMENSIONES,
 } from '../utils/dimension-area';
+import {
+  MENSAJE_REINTENTAR,
+  mensajeErrorVisita,
+  mensajeErrorVisitaBlob,
+} from '../utils/mensaje-error-visita';
 
 /** Centro del mapa cuando la visita no trae coordenadas válidas (Cali, igual que `MapComponent`). */
 const UBICACION_POR_DEFECTO: UbicacionVisita = { latitud: 3.4516, longitud: -76.5225 };
@@ -282,7 +288,9 @@ export class Gestion implements OnInit, OnDestroy {
       if (this.idVisita === idVisita) {
         this.dataForm.set([]);
         this.mensajeError.set(
-          'No se pudo cargar el formulario de la visita. Intente recargar la página.',
+          error instanceof HttpErrorResponse
+            ? mensajeErrorVisita(error, 'No se pudo cargar el formulario de la visita.')
+            : 'No se pudo cargar el formulario de la visita. Intente recargar la página.',
         );
       }
     }
@@ -307,7 +315,9 @@ export class Gestion implements OnInit, OnDestroy {
       // Si ya hay un aviso (por ejemplo, del formulario), no se reemplaza.
       if (this.idVisita === idVisita && !this.mensajeError()) {
         this.mensajeError.set(
-          'No se pudo consultar la información de la visita. Intente recargar la página.',
+          error instanceof HttpErrorResponse
+            ? mensajeErrorVisita(error, 'No se pudo consultar la información de la visita.')
+            : 'No se pudo consultar la información de la visita. Intente recargar la página.',
         );
       }
     }
@@ -429,7 +439,7 @@ export class Gestion implements OnInit, OnDestroy {
     } catch (error) {
       pestana?.close();
       diagnostico('error', 'No se pudo generar el PDF de la visita', error);
-      this.mensajeError.set(await mensajeErrorInforme(error));
+      this.mensajeError.set(await mensajeErrorVisitaBlob(error, 'No fue posible generar el PDF de la visita.'));
     } finally {
       this.generandoInforme.set(false);
     }
@@ -616,8 +626,8 @@ export class Gestion implements OnInit, OnDestroy {
         return;
       }
       this.mensajeError.set('');
-    } catch {
-      this.mensajeError.set('No se pudo cargar la imagen guardada para editarla.');
+    } catch (error) {
+      this.mensajeError.set(await mensajeErrorVisitaBlob(error, 'No se pudo cargar la imagen guardada para editarla.'));
     }
   }
 
@@ -722,7 +732,7 @@ export class Gestion implements OnInit, OnDestroy {
           return;
         }
         if (respuesta?.success !== true) {
-          this.mensajeError.set(respuesta?.msg || 'No se pudo eliminar la imagen.');
+          this.mensajeError.set(respuesta?.msg || `No se pudo eliminar la imagen. ${MENSAJE_REINTENTAR}`);
           return;
         }
         this.imagenes.confirmarEliminada(campo, nombre);
@@ -734,8 +744,7 @@ export class Gestion implements OnInit, OnDestroy {
         if (this.versionCampo.get(campo.codigo) !== version) {
           return;
         }
-        const cuerpo = (error as { error?: { msg?: string; message?: string } })?.error;
-        this.mensajeError.set(cuerpo?.msg || cuerpo?.message || 'No se pudo eliminar la imagen.');
+        this.mensajeError.set(mensajeErrorVisita(error, 'No se pudo eliminar la imagen.'));
       },
     });
   }
@@ -810,10 +819,7 @@ export class Gestion implements OnInit, OnDestroy {
         }
         if (!respuesta?.success || respuesta.success !== true) {
           this.imagenes.envioFallido(campo.codigo);
-          this.mensajeError.set(
-            'Ha ocurrido un error en response informe al desarrollador. Gracias. ' +
-              (respuesta?.msg ?? ''),
-          );
+          this.mensajeError.set(respuesta?.msg || `${MENSAJE_ERROR_GUARDAR} ${MENSAJE_REINTENTAR}`);
           return;
         }
         if (respuesta.value && respuesta.value !== '') {
@@ -826,12 +832,13 @@ export class Gestion implements OnInit, OnDestroy {
           this.cdr.markForCheck();
         }
       },
-      error: () => {
+      error: (error: unknown) => {
         if (this.versionCampo.get(campo.codigo) !== version) {
           return;
         }
         this.imagenes.envioFallido(campo.codigo);
-        this.mensajeError.set('2Ha ocurrido un error informe al desarrollador. Gracias.');
+        // saul3 responde con el motivo en `msg`, o en `errors` si falló la validación de Laravel (ej. más de 5 MB).
+        this.mensajeError.set(mensajeErrorVisita(error, MENSAJE_ERROR_GUARDAR));
       },
     });
   }
@@ -857,17 +864,5 @@ export class Gestion implements OnInit, OnDestroy {
   }
 }
 
-async function mensajeErrorInforme(error: unknown): Promise<string> {
-  const generico = 'No fue posible generar el PDF de la visita. Intente nuevamente.';
-  const cuerpo = (error as { error?: unknown })?.error;
-  if (!(cuerpo instanceof Blob)) {
-    return generico;
-  }
-  try {
-    const json = JSON.parse(await cuerpo.text()) as { msg?: unknown; message?: unknown };
-    const mensaje = json.msg ?? json.message;
-    return typeof mensaje === 'string' && mensaje.trim() !== '' ? mensaje : generico;
-  } catch {
-    return generico;
-  }
-}
+/** Qué no se pudo hacer al guardar un campo; el motivo lo agrega `mensajeErrorVisita`. */
+const MENSAJE_ERROR_GUARDAR = 'No fue posible guardar el dato.';
