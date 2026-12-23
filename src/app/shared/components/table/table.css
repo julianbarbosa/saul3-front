@@ -3,10 +3,9 @@
  * encabezado azul, tarjeta con bordes redondeados, filas blancas con línea gris
  * y paginador Gov.co (Anterior / números / Siguiente).
  *
- * Responsive: el componente mide si la tabla cabe completa en el espacio que tiene
- * (no según la ventana), así se adapta igual con el menú abierto, con zoom o con más columnas.
- * - Si cabe: tabla completa, sin desplazamiento lateral.
- * - Si no cabe: clase `tabla-ssj--tarjetas`, cada fila es una tarjeta con etiqueta:valor.
+ * Responsive: depende del ancho de la pantalla, no del contenedor de la tabla.
+ * - Desde 768px: tabla normal; si no cabe, se desplaza horizontalmente.
+ * - Menos de 768px (celular): clase `tabla-ssj--tarjetas`, cada fila es una tarjeta con etiqueta:valor.
  * Los colores salen de la guía (`--ssj-*` los pone EstilosVisitaService);
  * el valor después de la coma es el mismo color, por si la tabla se usa fuera de Visitas.
  */
@@ -71,7 +70,7 @@
   border: 1px solid #e0e0e0;
   border-radius: 0.75rem;
   background: #fff;
-  /* Solo como respaldo mientras se mide; la tabla pasa a tarjetas si no cabe. */
+  /* En computador, si la tabla no cabe, se desplaza horizontalmente. */
   overflow-x: auto;
 }
 
@@ -466,7 +465,7 @@ col.table-checkbox-col-width {
   }
 }
 
-/* ---------- Tarjetas (la tabla no cabe completa) ---------- */
+/* ---------- Tarjetas (solo celular) ---------- */
 
 .tabla-ssj--tarjetas .table-scroll {
   border: 0;

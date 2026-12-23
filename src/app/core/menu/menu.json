@@ -156,6 +156,12 @@
               "controlsanciones_indicadorespersonal",
               "controlsanciones_indicadoresadmin"
             ]
+          },
+          {
+            "id": "cs-indicador-grupo",
+            "label": "Indicador grupal",
+            "path": "indicador-grupo",
+            "permissions": ["controlsanciones_indicadoresadmin"]
           }
         ]
       },

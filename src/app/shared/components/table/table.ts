@@ -4,9 +4,7 @@ import type { Options as OpcionesPopper } from '@popperjs/core';
 import {
   AfterViewInit,
   Component,
-  ElementRef,
   EventEmitter,
-  inject,
   Input,
   OnChanges,
   OnDestroy,
@@ -61,6 +59,13 @@ export interface FiltroTabla {
   minSearchLength?: number;
 }
 
+/** Formato del texto de la celda: uno predefinido o una función propia. */
+export type FormatoColumna =
+  | 'uppercase'
+  | 'lowercase'
+  | 'capitalize'
+  | ((valor: unknown, fila: any) => string);
+
 /** Columna del listado. El filtro de cabecera es opcional. */
 export interface ColumnaTabla {
   label?: string;
@@ -78,6 +83,8 @@ export interface ColumnaTabla {
   filtroPlaceholder?: string;
   valorInicial?: unknown;
   toHtml?: boolean;
+  /** Cómo se muestra el valor (no cambia el dato ni los filtros). No aplica con `template` ni `toHtml`. */
+  format?: FormatoColumna;
   /**
    * Plantilla propia para la celda (botones, enlaces). Recibe la fila como `$implicit`.
    * Si viene, tiene prioridad sobre `toHtml` y el texto plano.
@@ -213,16 +220,16 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
 
   itemsPaginador: ItemPaginadorGovco[] = [];
 
+  /** Pantalla de celular (menos de 768px). Se mide la pantalla, no el contenedor de la tabla. */
+  private readonly consultaMovil =
+    typeof matchMedia === 'function' ? matchMedia('(max-width: 767.98px)') : null;
   /**
    * true en pantallas angostas (celular): cada fila se muestra como tarjeta.
    * En computador siempre es tabla; si no cabe, se desplaza horizontalmente.
    */
-  readonly modoTarjetas = signal(false);
-  /** Por debajo de este ancho (px) del contenedor, la tabla pasa a tarjetas. */
-  private static readonly ANCHO_TARJETAS = 768;
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private observadorTamano: ResizeObserver | null = null;
-  private medicionPendiente: number | null = null;
+  readonly modoTarjetas = signal(this.consultaMovil?.matches ?? false);
+  private readonly alCambiarPantalla = (evento: MediaQueryListEvent): void =>
+    this.modoTarjetas.set(evento.matches);
   totalPaginas = 1;
   defaultFilter: FiltroTabla[] = [];
 
@@ -307,21 +314,13 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    this.observadorTamano = new ResizeObserver(() => this.evaluarModo());
-    this.observadorTamano.observe(this.host.nativeElement);
-    this.reevaluarModo();
+    this.consultaMovil?.addEventListener('change', this.alCambiarPantalla);
   }
 
   ngOnDestroy(): void {
     this.vivo = false;
-    this.observadorTamano?.disconnect();
+    this.consultaMovil?.removeEventListener('change', this.alCambiarPantalla);
     this.cancelarFiltroColumnaTimer();
-    if (this.medicionPendiente !== null) {
-      cancelAnimationFrame(this.medicionPendiente);
-    }
     this.cancelarInputFilterTimer();
     for (const timer of this.cierreTypeahead.values()) {
       clearTimeout(timer);
@@ -343,34 +342,6 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
     if (changes['total'] || changes['pageSize'] || changes['page']) {
       this.calcularPaginacion();
     }
-    // Otros datos u otras columnas pueden necesitar otro ancho: se vuelve a medir.
-    if (changes['data'] || changes['columns']) {
-      this.reevaluarModo();
-    }
-  }
-
-  /** Vuelve a decidir el modo en el siguiente cuadro (cuando el DOM ya se dibujó). */
-  private reevaluarModo(): void {
-    if (!this.observadorTamano) {
-      return;
-    }
-    if (this.medicionPendiente !== null) {
-      cancelAnimationFrame(this.medicionPendiente);
-    }
-    this.medicionPendiente = requestAnimationFrame(() => {
-      this.medicionPendiente = null;
-      this.evaluarModo();
-    });
-  }
-
-  /** Tarjetas solo si el espacio de la tabla es de celular (menos de ANCHO_TARJETAS). */
-  private evaluarModo(): void {
-    const raiz = this.host.nativeElement.querySelector<HTMLElement>('.tabla-ssj');
-    const ancho = raiz?.clientWidth ?? 0;
-    if (ancho === 0) {
-      return;
-    }
-    this.modoTarjetas.set(ancho < Table.ANCHO_TARJETAS);
   }
 
   /** Clave con la que se filtra y ordena en el backend: `campoConsulta` o, si no viene, `campo`. */
@@ -938,10 +909,27 @@ export class Table implements OnChanges, AfterViewInit, OnDestroy {
     });
   }
 
-  formatCell(row: unknown, campo: string | null): string {
+  formatCell(row: unknown, campo: string | null, format?: FormatoColumna): string {
     if (!campo || row == null || typeof row !== 'object') return '';
     const valor = (row as Record<string, unknown>)[campo] ?? '';
-    return String(valor).replace(/\//g, '/ ');
+    return this.aplicarFormato(valor, row, format).replace(/\//g, '/ ');
+  }
+
+  private aplicarFormato(valor: unknown, row: unknown, format?: FormatoColumna): string {
+    if (typeof format === 'function') return format(valor, row);
+    const texto = String(valor);
+    if (format === 'uppercase') return texto.toLocaleUpperCase('es');
+    if (format === 'lowercase') return texto.toLocaleLowerCase('es');
+    if (format === 'capitalize') return this.textoCapitalize(texto);
+    return texto;
+  }
+
+  /** Primera letra de cada palabra en mayúscula (p. ej. nombres de inspección). */
+  private textoCapitalize(texto: string): string {
+    const normalizado = texto.toLocaleLowerCase('es');
+    return normalizado.replace(/(^|\s)\S/g, (coincidencia) =>
+      coincidencia.toLocaleUpperCase('es'),
+    );
   }
 
   cellHtml(row: unknown, campo: string | null): string {
