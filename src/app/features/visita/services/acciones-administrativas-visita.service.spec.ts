@@ -135,6 +135,6 @@ describe('AccionesAdministrativasVisitaService', () => {
     servicio.pedir('anular-visita');
     servicio.motivo.set(MOTIVO);
 
-    expect((await servicio.confirmar(15))?.mensaje).toBe('No tiene permiso para esta acción.');
+    expect((await servicio.confirmar(15))?.mensaje).toContain('No tiene permiso para esta acción.');
   });
 });

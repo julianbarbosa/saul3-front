@@ -101,10 +101,13 @@ const visitaApi = {
   rechazaEliminarImagen: '',
   eliminarImagen: (idVisita: number, codigo: string) => {
     if (visitaApi.rechazaEliminarImagen) {
-      return throwError(() => ({
-        status: 422,
-        error: { success: false, msg: visitaApi.rechazaEliminarImagen },
-      }));
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { success: false, msg: visitaApi.rechazaEliminarImagen },
+          }),
+      );
     }
     visitaApi.imagenesEliminadas.push({ idVisita, codigo });
     return of({ success: true, msg: 'Imagen eliminada.' });
@@ -950,6 +953,65 @@ describe('Gestion', () => {
     } finally {
       visitaApi.guardarImagen = guardarOriginal;
       visitaApi.descargarDocumento = descargarOriginal;
+    }
+  });
+
+  it('si saul3 rechaza la imagen muestra el motivo, no un mensaje general', async () => {
+    const campo = {
+      id: 33,
+      codigo: 'v13_imagen_registro3',
+      nombre: 'Imagen registro3',
+      tipo: 'imagen',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura: false,
+      valor: 'original.png',
+    };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const imagen = new File([png], 'captura.png', { type: 'image/png' });
+    const motivo = 'No se guardó el archivo: El nombre del archivo contiene más de una extensión.';
+    const guardarOriginal = visitaApi.guardarImagen;
+    visitaApi.guardarImagen = () =>
+      throwError(() => new HttpErrorResponse({ status: 422, error: { success: false, msg: motivo } }));
+    try {
+      component.idVisita = 9;
+      component.dataForm.set([categoriaRegistro([campo])]);
+      await component.onImagenEditada(campo, imagen);
+
+      expect(component.mensajeError()).toBe(motivo);
+    } finally {
+      visitaApi.guardarImagen = guardarOriginal;
+    }
+  });
+
+  it('si el servidor no responde muestra un mensaje para reintentar', async () => {
+    const campo = {
+      id: 34,
+      codigo: 'v13_imagen_registro4',
+      nombre: 'Imagen registro4',
+      tipo: 'imagen',
+      label: null,
+      dominio: null,
+      opciones: null,
+      descripcion: null,
+      soloLectura: false,
+      valor: 'original.png',
+    };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const guardarOriginal = visitaApi.guardarImagen;
+    visitaApi.guardarImagen = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+    try {
+      component.idVisita = 9;
+      component.dataForm.set([categoriaRegistro([campo])]);
+      await component.onImagenEditada(campo, new File([png], 'foto.png', { type: 'image/png' }));
+
+      expect(component.mensajeError()).toBe(
+        'No fue posible guardar el dato. No hay conexión con el servidor. Revise su conexión e intente de nuevo.',
+      );
+    } finally {
+      visitaApi.guardarImagen = guardarOriginal;
     }
   });
 
