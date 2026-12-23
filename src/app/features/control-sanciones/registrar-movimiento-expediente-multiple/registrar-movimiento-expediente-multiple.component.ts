@@ -90,7 +90,7 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
 
   readonly columnas = computed<ColumnaTabla[]>(() => {
     const cols: ColumnaTabla[] = [
-      { label: 'Comparendo', campo: 'formato', width: '28%' },
+      { label: 'Comparendo', campo: 'expediente', width: '28%' },
       { label: 'Nombre infractor', campo: 'nombre', width: '42%' },
       {
         label: 'Actualización',
@@ -117,15 +117,15 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   readonly filasFiltradas = computed(() => {
     const filtros = this.filtrosColumna();
     const idFiltro = (filtros['id'] ?? '').trim();
-    const formatoFiltro = (filtros['formato'] ?? '').trim();
+    const expedienteFiltro = (filtros['expediente'] ?? '').trim();
     const nombreFiltro = (filtros['nombre'] ?? '').trim().toLowerCase();
 
     return this.todasLasFilas().filter((item) => {
       const idOk = !idFiltro || String(item.id).includes(idFiltro);
-      const fmtOk = !formatoFiltro || (item.formato ?? '').includes(formatoFiltro);
+      const expOk = !expedienteFiltro || (item.expediente ?? '').includes(expedienteFiltro);
       const nomOk =
         !nombreFiltro || (item.nombre ?? '').toLowerCase().includes(nombreFiltro);
-      return idOk && fmtOk && nomOk;
+      return idOk && expOk && nomOk;
     });
   });
 
@@ -379,7 +379,7 @@ export class RegistrarMovimientoExpedienteMultipleComponent implements OnInit {
   }
 
   abrirModalGestion(fila: ExpedienteFilaVista): void {
-    this.comparendoModal = fila.expediente?.trim() || fila.formato || null;
+    this.comparendoModal = fila.expediente?.trim() || null;
   }
 
   cerrarModalGestion(): void {

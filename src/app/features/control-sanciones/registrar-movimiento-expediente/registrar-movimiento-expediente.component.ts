@@ -304,7 +304,7 @@ export class RegistrarMovimientoExpedienteComponent implements OnInit, OnChanges
     if (expediente === null) {
       return true;
     }
-    return expediente.estado?.codigo === 'devuelto';
+    return expediente.estado?.codigo === 'devuelto' || expediente.estado?.codigo === 'cerrado';
   }
 
   private normalizarResponsables(
