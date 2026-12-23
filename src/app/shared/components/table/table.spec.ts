@@ -60,6 +60,27 @@ describe('Table', () => {
     expect(component).toBeTruthy();
   });
 
+  it('aplica format de la columna al texto de la celda', () => {
+    fixture.componentRef.setInput('columns', [
+      { label: 'Inspección', campo: 'inspeccion', format: 'capitalize' },
+      { label: 'Correo', campo: 'correo', format: 'lowercase' },
+      { label: 'Total', campo: 'total', format: (valor: unknown) => `${valor} und` },
+      { label: 'Nombre', campo: 'nombre' },
+    ]);
+    fixture.componentRef.setInput('data', [
+      { id: 1, inspeccion: 'INSPECCIÓN ÑAME', correo: 'ANA@X.CO', total: 3, nombre: 'Ana' },
+    ]);
+    fixture.detectChanges();
+
+    const celdas = Array.from(fixture.nativeElement.querySelectorAll('tbody td')) as HTMLElement[];
+    expect(celdas.map((celda) => celda.textContent?.trim())).toEqual([
+      'Inspección Ñame',
+      'ana@x.co',
+      '3 und',
+      'Ana',
+    ]);
+  });
+
   it('muestra un input por cada filtro de texto', async () => {
     // setInput (no asignar la propiedad): así Angular corre ngOnChanges y una sola detección de cambios.
     fixture.componentRef.setInput('filters', [{ campo: 'nombre', label: 'Nombre', tipo: 'input', value: '' }]);

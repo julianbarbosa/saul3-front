@@ -1,0 +1,118 @@
+<section class="indicador-grupo container-fluid py-3" aria-labelledby="indicador-grupo-titulo">
+  <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+    <app-page-header
+      tituloId="indicador-grupo-titulo"
+      titulo="Indicadores Equipo de Control a Sanciones"
+      descripcion="Ingrese las fechas límite para generar el indicador de las actividades realizadas por los funcionarios dentro del módulo de Control a Sanciones."
+    />
+  </div>
+
+  <div class="row g-3 align-items-end mb-4">
+    <div class="col-12 col-md-4">
+      <app-calendario
+        id="fechaInicialGrupo"
+        label="Fecha Inicial"
+        [value]="fechaInicial()"
+        [required]="true"
+        [validar]="validarCampos()"
+        [readOnly]="cargando()"
+        (valueChange)="fechaInicial.set($event)"
+      />
+    </div>
+
+    <div class="col-12 col-md-4">
+      <app-calendario
+        id="fechaFinalGrupo"
+        label="Fecha Final"
+        [value]="fechaFinal()"
+        [min]="fechaInicialIso()"
+        [required]="true"
+        [validar]="validarCampos()"
+        [readOnly]="cargando()"
+        (valueChange)="fechaFinal.set($event)"
+      />
+      @if (rangoInvalido()) {
+        <div class="text-danger small mt-1">La fecha final debe ser mayor o igual a la fecha inicial.</div>
+      }
+    </div>
+
+    <div class="col-12 col-md-4 d-grid d-md-flex">
+      <app-button
+        [label]="etiquetaBotonConsultar()"
+        icono="search"
+        [disabled]="!puedeConsultar()"
+        (clicked)="consultar()"
+      />
+    </div>
+  </div>
+
+  @if (error(); as msgError) {
+    <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <span>{{ msgError }}</span>
+    </div>
+  }
+
+  @if (!consultado() && !cargando()) {
+    <p class="text-muted mb-0">
+      Seleccione un rango de fechas y presione <strong>Consultar</strong> para visualizar los indicadores.
+    </p>
+  }
+
+  @if (consultado() && !cargando() && tieneDatos()) {
+    
+    <div class="row g-4">
+      @if (movimientosPorEstado().length > 0) {
+        <app-page-header subtitulo="Cantidad de movimientos por estado" />
+        <div class="col-12 col-md-6">
+          <div echarts [options]="chartPorEstadoOption()" class="chart-box"></div>
+        </div>
+        <div class="col-12 col-md-6">
+          <app-table
+            [data]="movimientosPorEstado()"
+            [columns]="columnasPorEstado"
+            [total]="movimientosPorEstado().length"
+            [mostrarPaginacion]="false"
+          />
+        </div>
+      }
+
+      
+    </div>
+
+    @if (revisionesPorFuncionario().length > 0) {
+      <div class="mt-4">
+        <app-page-header subtitulo="Cantidad de aprobaciones y rechazos por funcionario" />
+        <app-table
+          [data]="revisionesPorFuncionario()"
+          [columns]="columnasPorFuncionario"
+          [total]="revisionesPorFuncionario().length"
+          [mostrarPaginacion]="false"
+          textoRegistros="funcionarios"
+          rowIdField="colaborador"
+        />
+      </div>
+    }
+
+    @if (ingresosPorInspeccion().length > 0) {
+      <div class="col-12 mt-4" [class.col-xl-6]="movimientosPorEstado().length > 0">
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <app-page-header subtitulo="Cantidad de ingresos por inspección" />
+        </div>
+        <app-table
+          [data]="ingresosPorInspeccion()"
+          [columns]="columnasPorInspeccion"
+          [total]="ingresosPorInspeccion().length"
+          [mostrarPaginacion]="false"
+        />
+      </div>
+    }
+
+  }
+
+  @if (consultado() && !cargando() && !tieneDatos() && !error()) {
+    <div class="alert alert-info mb-0">
+      No se encontraron registros para el rango de fechas seleccionado.
+    </div>
+  }
+</section>

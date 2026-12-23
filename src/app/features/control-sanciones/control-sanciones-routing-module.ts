@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { RegistrarMovimientoExpedienteComponent } from './registrar-movimiento-expediente/registrar-movimiento-expediente.component';
 import { RegistrarMovimientoExpedienteMultipleComponent } from './registrar-movimiento-expediente-multiple/registrar-movimiento-expediente-multiple.component';
+import { IndicadorGrupo } from './indicador-grupo/indicador-grupo';
 import { IndicadorPersonal } from './indicador-personal/indicador-personal';
 
 const routes: Routes = [
@@ -9,6 +10,11 @@ const routes: Routes = [
     path: 'indicador-personal',
     component: IndicadorPersonal,
     title: 'Indicadores personales - Control a Sanciones',
+  },
+  {
+    path: 'indicador-grupo',
+    component: IndicadorGrupo,
+    title: 'Indicadores por funcionario - Control a Sanciones',
   },
   {
     path: 'registrar-movimiento',
