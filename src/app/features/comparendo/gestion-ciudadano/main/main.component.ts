@@ -24,6 +24,7 @@ interface InfoCard {
   titulo: string;
   descripcion: string;
   prompt: string;
+  link?: string;
 }
 
 @Component({
@@ -61,7 +62,8 @@ export class MainComponent implements OnInit, AfterViewInit {
       colorClase: 'text-primary',
       titulo: 'Pagos PSE',
       descripcion: 'Pague sus multas de forma segura sin salir de casa utilizando cualquier cuenta bancaria.',
-      prompt: 'PagoEnLinea'
+      prompt: 'PagoEnLinea',
+      link: 'https://www.cali.gov.co/hacienda/publicaciones/102005/pago_en_linea_factura_de_impuesto_predial_y_valorizacion_y_megaobras/'
     },
     {
       icono: 'bi-scales',
@@ -203,7 +205,11 @@ export class MainComponent implements OnInit, AfterViewInit {
     setTimeout(() => this.identificacionInput?.nativeElement.focus());
   }
 
-  verMasInfo(_card: InfoCard): void {
+  verMasInfo(card: InfoCard): void {
+    if (card.link) {
+      window.open(card.link, '_blank', 'noopener,noreferrer');
+      return;
+    }
     // TODO: integrar con el servicio o módulo de consulta (chat / FAQ).
     diagnostico('log', 'Consultar información');
   }
