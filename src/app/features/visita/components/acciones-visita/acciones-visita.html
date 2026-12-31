@@ -26,6 +26,16 @@
             />
           }
 
+          @if (puedePasarControlPosterior()) {
+            <app-button
+              label="Pasar a control posterior"
+              icono="arrow-right-circle"
+              [compacto]="true"
+              [disabled]="guardando()"
+              (clicked)="pasarControlPosterior.emit()"
+            />
+          }
+
           @if (puedeAnularVisita()) {
             <app-button
               label="Anular visita"

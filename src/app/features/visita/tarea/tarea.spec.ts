@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 
-import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { Tarea } from './tarea';
 
@@ -163,21 +162,13 @@ describe('Tarea', () => {
   });
 });
 
-describe('Tarea con permisos de acciones', () => {
-  let fixture: ComponentFixture<Tarea>;
-  let permisosUsuario: string[];
-
-  beforeEach(async () => {
-    permisosUsuario = ['controlconstrucciones_pasarcontrolposterior'];
+describe('Tarea: acciones que no van en la lista', () => {
+  it('no muestra «Pasar a control posterior»: se hace dentro de la visita', async () => {
     await TestBed.configureTestingModule({
       imports: [Tarea],
       providers: [
         provideHttpClient(),
         provideRouter([]),
-        {
-          provide: PermisosService,
-          useValue: { tiene: (codigo: string) => permisosUsuario.includes(codigo) },
-        },
         {
           provide: VisitaService,
           useValue: {
@@ -200,13 +191,7 @@ describe('Tarea con permisos de acciones', () => {
         },
       ],
     }).compileComponents();
-
-    fixture = TestBed.createComponent(Tarea);
-    await fixture.whenStable();
-  });
-
-  it('no muestra radicado ni anulaciones aunque el usuario tenga los permisos', async () => {
-    fixture.detectChanges();
+    const fixture = TestBed.createComponent(Tarea);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -214,23 +199,6 @@ describe('Tarea con permisos de acciones', () => {
       fixture.nativeElement.querySelectorAll('.contenedor-tabla .tabla-accion'),
       (boton) => (boton as HTMLButtonElement).getAttribute('aria-label'),
     );
-    expect(botones).toEqual([
-      'Gestionar visita',
-      'Ver historial',
-      'Observar visita',
-      'Pasar a control posterior',
-    ]);
-  });
-
-  it('no muestra «Pasar a control posterior» a quien no tiene el permiso', async () => {
-    permisosUsuario = [];
-    fixture = TestBed.createComponent(Tarea);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const boton = fixture.nativeElement.querySelector(
-      '.contenedor-tabla .tabla-accion[aria-label="Pasar a control posterior"]',
-    );
-    expect(boton).toBeNull();
+    expect(botones).toEqual(['Gestionar visita', 'Ver historial', 'Observar visita']);
   });
 });

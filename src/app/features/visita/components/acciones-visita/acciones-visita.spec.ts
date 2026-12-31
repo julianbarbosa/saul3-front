@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { PermisosService } from '../../../../core/services/permisos.service';
 import {
   AccionesVisita,
+  PERMISO_PASAR_CONTROL_POSTERIOR,
   PERMISO_VISITA_ANULAR_ASIGNACION,
   PERMISO_VISITA_ANULAR_VISITA,
   PERMISO_VISITA_EDITAR_RADICADO,
@@ -292,6 +293,45 @@ describe('AccionesVisita', () => {
       expect(textosAdministrativos(fixture)).toEqual([boton]);
       expect(textosBotones(fixture)).toEqual([boton, 'Generar PDF']);
     }
+  });
+
+  it('«Pasar a control posterior» solo en control preventivo, pendiente por visita y con permiso', async () => {
+    const BOTON = 'Pasar a control posterior';
+    const fixture = await crearComponente([PERMISO_PASAR_CONTROL_POSTERIOR]);
+    const casos: [string | null, string, boolean][] = [
+      ['control_preventivo', 'pendientevisita', true],
+      ['control_posterior', 'pendientevisita', false],
+      [null, 'pendientevisita', false],
+      ['control_preventivo', 'pendienteprogramar', false],
+      ['control_preventivo', 'devuelto', false],
+      ['control_preventivo', 'preaprobada', false],
+      ['control_preventivo', 'emitido', false],
+    ];
+    for (const [tipo, codigo, visible] of casos) {
+      fixture.componentRef.setInput('codigoTipoVisita', tipo);
+      fixture.componentRef.setInput('estado', { codigo });
+      fixture.detectChanges();
+      expect(textosBotones(fixture).includes(BOTON), `${tipo} / ${codigo}`).toBe(visible);
+    }
+
+    fixture.componentRef.setInput('codigoTipoVisita', 'control_preventivo');
+    fixture.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+    const pasar = vi.fn();
+    fixture.componentInstance.pasarControlPosterior.subscribe(pasar);
+    fixture.detectChanges();
+    botonPorTexto(fixture, BOTON).click();
+    expect(pasar).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('modoObservacion', true);
+    fixture.detectChanges();
+    expect(textosBotones(fixture)).not.toContain(BOTON);
+
+    TestBed.resetTestingModule();
+    const sinPermiso = await crearComponente(PERMISOS_ADMINISTRATIVOS);
+    sinPermiso.componentRef.setInput('codigoTipoVisita', 'control_preventivo');
+    sinPermiso.componentRef.setInput('estado', { codigo: 'pendientevisita' });
+    sinPermiso.detectChanges();
+    expect(textosBotones(sinPermiso)).not.toContain(BOTON);
   });
 
   it('en modo observación no muestra acciones administrativas', async () => {

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import {
@@ -55,6 +55,11 @@ const visitaApi = {
   buscarVisitasDuplicadas: (direccion: string, npn: string | null, excluir: number | null) => {
     visitaApi.consultasDuplicadas.push({ direccion, npn, excluir });
     return of(visitaApi.duplicadas);
+  },
+  pasadasAControlPosterior: [] as number[],
+  pasarControlPosterior: (idVisita: number) => {
+    visitaApi.pasadasAControlPosterior.push(idVisita);
+    return of({ success: true, msg: 'La visita se cambió a control posterior.' });
   },
   obtenerFormulario: (idVisita: number) => {
     visitaApi.llamadas.push(`generar ${idVisita}`);
@@ -251,6 +256,43 @@ describe('Gestion', () => {
       expect(component.cambioEstado.cambioEstadoPorConfirmar()).toBeNull();
       expect(visitaApi.cambiosEstado).toEqual([]);
     });
+  });
+
+  it('«Pasar a control posterior»: botón, confirmación, llamada a saul3 y regreso a la bandeja', async () => {
+    const permisos = TestBed.inject(PermisosService) as unknown as {
+      aplicarLista(lista: string[]): void;
+    };
+    permisos.aplicarLista(['controlconstrucciones_pasarcontrolposterior']);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    visitaApi.pasadasAControlPosterior = [];
+    component.visitaDetalle.update((visita) => ({
+      ...visita!,
+      estado: { codigo: 'pendientevisita', nombre: 'Por visita' },
+      tipoVisita: { codigo: 'control_preventivo', descripcion: 'Control Preventivo' },
+    }));
+    fixture.detectChanges();
+    const pantalla = fixture.nativeElement as HTMLElement;
+    const pulsar = (texto: string) => {
+      const boton = [...pantalla.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === texto,
+      );
+      expect(boton, texto).toBeTruthy();
+      boton!.click();
+      fixture.detectChanges();
+    };
+
+    pulsar('Pasar a control posterior');
+    expect(pantalla.textContent).toContain('Este cambio es irreversible');
+    expect(pantalla.querySelector('#motivo-accion-visita')).toBeNull();
+    expect(visitaApi.pasadasAControlPosterior).toEqual([]);
+
+    pulsar('Sí, pasar a control posterior');
+    await new Promise((resolver) => setTimeout(resolver));
+    expect(visitaApi.pasadasAControlPosterior).toEqual([3931]);
+    expect(component.mensajeExito()).toBe('La visita se cambió a control posterior.');
+
+    component.cerrarMensajeExito();
+    expect(navegar).toHaveBeenCalledWith(['/visita/listar-visita']);
   });
 
   describe('modo Normal: pasos numerados (KIT UI SAUL3, pág. 12)', () => {

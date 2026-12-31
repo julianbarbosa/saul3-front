@@ -219,9 +219,12 @@ export type AccionEstadoVisita = 'enviar-revision' | 'pasar-firma' | 'devolver' 
 /**
  * Acciones del recuadro «Acciones de la visita» en saul3:
  * PATCH `/visita/{id}/radicado`, POST `/visita/{id}/anular-asignacion` y POST `/visita/{id}/anular`.
- * Todas piden el motivo, que queda en el historial de la solicitud.
+ * Piden el motivo, que queda en el historial de la solicitud.
+ * POST `/visita/pasar-control-posterior/{id}` no pide motivo (como en SAUL), pero también queda
+ * en el historial.
  */
-export type AccionAdministrativaVisita = 'cambiar-radicado' | 'anular-asignacion' | 'anular-visita';
+export type AccionAdministrativaVisita =
+  'cambiar-radicado' | 'anular-asignacion' | 'pasar-control-posterior' | 'anular-visita';
 
 /** Respuesta de un cambio de estado: además del mensaje, el estado en que quedó la visita. */
 export interface VisitaCambioEstadoRespuesta extends VisitaAccionRespuesta {

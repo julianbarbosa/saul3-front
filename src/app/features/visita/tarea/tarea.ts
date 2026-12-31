@@ -1,10 +1,7 @@
 import { Component, computed, inject, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable } from 'rxjs';
 
-import { VisitaAccionRespuesta } from '../../../core/interfaces/visita.interface';
 import { EstilosVisitaService } from '../../../core/services/estilos-visita.service';
-import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { Etiqueta } from '../../../shared/components/etiqueta/etiqueta';
 import { PageHeader } from '../../../shared/components/header/header';
@@ -32,12 +29,6 @@ import {
   VisitaFilaVista,
 } from '../utils/listado-visita.util';
 
-/**
- * Permiso de SAUL de «Pasar a control posterior». Cambiar radicado y las anulaciones no van en la
- * bandeja: se hacen desde la gestión de la visita (recuadro «Acciones de la visita»).
- */
-const PERMISO_PASAR_CONTROL_POSTERIOR = 'controlconstrucciones_pasarcontrolposterior';
-
 /** En pendientes no se filtra por visitas ya emitidas. */
 function opcionesEstadoSinEmitido(opciones: OpcionFiltro[]): OpcionFiltro[] {
   return opciones.filter((o) => {
@@ -48,17 +39,6 @@ function opcionesEstadoSinEmitido(opciones: OpcionFiltro[]): OpcionFiltro[] {
 
 function puedeGestionarVisita(visita: VisitaFilaVista): boolean {
   return !!visita.ruta;
-}
-
-function puedePasarControlPosteriorVisita(visita: VisitaFilaVista, tienePermiso: boolean): boolean {
-  const pendiente =
-    visita.nombreEstado === 'Pendiente por visita' ||
-    (visita.codigoEstado ?? '').toLowerCase() === 'pendientevisita';
-  return (
-    pendiente &&
-    visita.nombreTipoSolicitud === 'Control Preventivo' &&
-    tienePermiso
-  );
 }
 
 /** Visitas Pendientes: Visitas que el usuario tiene por gestionar (SAUL: listarVisita). */
@@ -73,14 +53,11 @@ export class Tarea implements OnInit {
   private readonly router = inject(Router);
   /** Etiquetas de estado y botones de la guía (KIT UI SAUL3). */
   readonly estilos = inject(EstilosVisitaService);
-  private readonly permisos = inject(PermisosService);
   readonly titulo = 'Visitas Pendientes';
   readonly filas = signal<VisitaFilaVista[]>([]);
   readonly total = signal(0);
   readonly cargando = signal(false);
   readonly error = signal('');
-  readonly aviso = signal<{ tipo: 'success' | 'danger'; texto: string } | null>(null);
-  private readonly procesando = signal(false);
 
   page = 1;
   pageSize = 10;
@@ -95,8 +72,8 @@ export class Tarea implements OnInit {
   private readonly visitadores = signal<OpcionFiltro[]>([]);
   private readonly estados = signal<OpcionFiltro[]>([]);
   /**
-   * Botones de la columna Acciones. «Ver historial» y «Observar visita» los ve quien entra al
-   * listado; el resto solo si el permiso y el estado de la visita lo permiten.
+   * Botones de la columna Acciones. «Pasar a control posterior», cambiar radicado y las anulaciones
+   * no van aquí: se hacen dentro de la visita, en el recuadro «Acciones de la visita».
    */
   readonly acciones: AccionTabla<VisitaFilaVista>[] = [
     {
@@ -104,7 +81,6 @@ export class Tarea implements OnInit {
       icono: 'clipboard-check',
       etiqueta: 'Gestionar visita',
       visible: (fila) => puedeGestionarVisita(fila),
-      deshabilitado: () => this.procesando(),
     },
     {
       id: 'historial',
@@ -112,7 +88,6 @@ export class Tarea implements OnInit {
       etiqueta: 'Ver historial',
       variante: 'primario',
       visible: (fila) => !!fila.idsolicitud,
-      deshabilitado: () => this.procesando(),
     },
     {
       // SAUL: «Observar visita» (#!/visita/observar/{id}): la gestión en solo lectura.
@@ -121,18 +96,6 @@ export class Tarea implements OnInit {
       etiqueta: 'Observar visita',
       variante: 'primario',
       visible: (fila) => !!fila.idvisita,
-      deshabilitado: () => this.procesando(),
-    },
-    {
-      id: 'control-posterior',
-      icono: 'arrow-right-circle',
-      etiqueta: 'Pasar a control posterior',
-      visible: (fila) =>
-        puedePasarControlPosteriorVisita(
-          fila,
-          this.permisos.tiene(PERMISO_PASAR_CONTROL_POSTERIOR),
-        ),
-      deshabilitado: () => this.procesando(),
     },
   ];
 
@@ -208,19 +171,6 @@ export class Tarea implements OnInit {
       case 'observar':
         this.observar(fila);
         break;
-      case 'control-posterior':
-        if (
-          confirm(
-            '¿Está seguro que desea pasar esta visita a control posterior? ' +
-              'Este cambio es irreversible y perderá toda la información de la visita de control preventivo.',
-          )
-        ) {
-          this.ejecutar(
-            this.visitaService.pasarControlPosterior(fila.idvisita),
-            'La visita se cambió a control posterior.',
-          );
-        }
-        break;
     }
   }
 
@@ -250,27 +200,6 @@ export class Tarea implements OnInit {
     void this.router.navigate(['/visita/gestionar'], {
       queryParams: { accion: 'observar' },
       state: { idVisita: fila.idvisita },
-    });
-  }
-
-  private ejecutar(peticion: Observable<VisitaAccionRespuesta>, textoExito: string): void {
-    this.procesando.set(true);
-    this.aviso.set(null);
-    peticion.subscribe({
-      next: (r) => {
-        this.procesando.set(false);
-        if (r?.success) {
-          this.aviso.set({ tipo: 'success', texto: r.message || r.msg || textoExito });
-          this.cargar();
-        } else {
-          this.aviso.set({ tipo: 'danger', texto: r?.message || r?.msg || 'Error desconocido.' });
-        }
-      },
-      error: (e: { error?: { msg?: string; message?: string } }) => {
-        this.procesando.set(false);
-        const texto = e?.error?.msg || e?.error?.message || 'Ocurrió un error. Intente nuevamente.';
-        this.aviso.set({ tipo: 'danger', texto });
-      },
     });
   }
 

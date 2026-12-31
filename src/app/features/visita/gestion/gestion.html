@@ -222,6 +222,7 @@
       <!-- Barra de acciones al final del formulario, como «Revisión de la Visita» en SAUL. -->
       <app-acciones-visita
         [estado]="visitaDetalle()?.estado ?? null"
+        [codigoTipoVisita]="visitaDetalle()?.tipoVisita?.codigo ?? null"
         [idVisitador]="visitaDetalle()?.idVisitador ?? null"
         [generandoInforme]="generandoInforme()"
         [guardando]="cambioEstado.cambiandoEstado()"
@@ -234,6 +235,7 @@
         (firmar)="cambiarEstado('firmar', $event)"
         (cambiarRadicado)="cambiarRadicado()"
         (anularAsignacion)="anularAsignacion()"
+        (pasarControlPosterior)="pasarControlPosterior()"
         (anularVisita)="anularVisita()"
       />
     </div>
@@ -254,7 +256,7 @@
   />
 }
 
-<!-- Acciones administrativas (Cambiar radicado, Anular asignación, Anular visita): piden el motivo. -->
+<!-- Acciones administrativas: piden el motivo, menos «Pasar a control posterior». -->
 <app-modal-accion-administrativa (confirmar)="confirmarAccionAdministrativa()" />
 
 <!-- Resultado exitoso de «Generar PDF», de los cambios de estado y de las acciones administrativas. -->

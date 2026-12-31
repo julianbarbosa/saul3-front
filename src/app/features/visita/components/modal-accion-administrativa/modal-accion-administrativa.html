@@ -24,16 +24,18 @@
         (valueChange)="acciones.radicado.set($event)"
       />
     }
-    <app-textarea
-      id="motivo-accion-visita"
-      label="Motivo"
-      placeholder="Explique por qué hace esta acción. Queda en el historial de la solicitud."
-      [value]="acciones.motivo()"
-      [required]="true"
-      [validar]="acciones.validar()"
-      [invalidoExterno]="acciones.validar() && acciones.errorMotivo() !== ''"
-      [mensajeError]="acciones.errorMotivo()"
-      (valueChange)="acciones.motivo.set($event)"
-    />
+    @if (accion.pideMotivo) {
+      <app-textarea
+        id="motivo-accion-visita"
+        label="Motivo"
+        placeholder="Explique por qué hace esta acción. Queda en el historial de la solicitud."
+        [value]="acciones.motivo()"
+        [required]="true"
+        [validar]="acciones.validar()"
+        [invalidoExterno]="acciones.validar() && acciones.errorMotivo() !== ''"
+        [mensajeError]="acciones.errorMotivo()"
+        (valueChange)="acciones.motivo.set($event)"
+      />
+    }
   </app-modal-mensaje>
 }

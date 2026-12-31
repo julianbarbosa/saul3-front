@@ -4,16 +4,6 @@
   @if (error()) {
     <div class="alert alert-danger" role="alert">{{ error() }}</div>
   }
-  @if (aviso(); as mensaje) {
-    <div
-      class="alert"
-      role="status"
-      [class.alert-success]="mensaje.tipo === 'success'"
-      [class.alert-danger]="mensaje.tipo === 'danger'"
-    >
-      {{ mensaje.texto }}
-    </div>
-  }
 
   <p class="leyenda-alertas">
     <span class="leyenda-alertas__marca leyenda-alertas__marca--alta" aria-hidden="true"></span>

@@ -26,7 +26,9 @@ export interface ConfiguracionAccionAdministrativa {
   variante: VarianteBoton;
   /** Solo «Cambiar radicado» pide el número nuevo. */
   pideRadicado: boolean;
-  /** Después de anular, la visita ya no se gestiona aquí: se vuelve a la bandeja. */
+  /** «Pasar a control posterior» no pide motivo (como en SAUL). */
+  pideMotivo: boolean;
+  /** Tras anular o cambiar el tipo, el formulario abierto ya no sirve: se vuelve a la bandeja. */
   vuelveABandeja: boolean;
 }
 
@@ -48,6 +50,7 @@ const CONFIGURACION: Readonly<
     boton: 'Cambiar radicado',
     variante: 'primario',
     pideRadicado: true,
+    pideMotivo: true,
     vuelveABandeja: false,
   },
   'anular-asignacion': {
@@ -57,6 +60,18 @@ const CONFIGURACION: Readonly<
     boton: 'Anular asignación',
     variante: 'advertencia',
     pideRadicado: false,
+    pideMotivo: true,
+    vuelveABandeja: true,
+  },
+  'pasar-control-posterior': {
+    titulo: 'Pasar a control posterior',
+    mensaje:
+      '¿Está seguro que desea pasar esta visita a control posterior? ' +
+      'Este cambio es irreversible y perderá toda la información de la visita de control preventivo.',
+    boton: 'Sí, pasar a control posterior',
+    variante: 'primario',
+    pideRadicado: false,
+    pideMotivo: false,
     vuelveABandeja: true,
   },
   'anular-visita': {
@@ -66,6 +81,7 @@ const CONFIGURACION: Readonly<
     boton: 'Anular visita',
     variante: 'peligro',
     pideRadicado: false,
+    pideMotivo: true,
     vuelveABandeja: true,
   },
 };
@@ -74,11 +90,13 @@ const CONFIGURACION: Readonly<
 const MENSAJE_NO_SE_PUDO: Readonly<Record<AccionAdministrativaVisita, string>> = {
   'cambiar-radicado': 'No fue posible cambiar el radicado de la visita.',
   'anular-asignacion': 'No fue posible anular la asignación de la visita.',
+  'pasar-control-posterior': 'No fue posible pasar la visita a control posterior.',
   'anular-visita': 'No fue posible anular la visita.',
 };
 
 /**
- * Acciones administrativas de la visita: Cambiar radicado, Anular asignación y Anular visita.
+ * Acciones administrativas de la visita: Cambiar radicado, Anular asignación, Pasar a control
+ * posterior y Anular visita.
  *
  * Cada botón abre un modal (`pedir`) que pide el motivo (y el radicado nuevo, si aplica). Al
  * confirmar se valida aquí lo mismo que en saul3 y se llama la ruta; saul3 vuelve a validar el
@@ -135,7 +153,10 @@ export class AccionesAdministrativasVisitaService {
     }
     const configuracion = CONFIGURACION[accion];
     this.validar.set(true);
-    if (this.errorMotivo() !== '' || (configuracion.pideRadicado && this.errorRadicado() !== '')) {
+    if (
+      (configuracion.pideMotivo && this.errorMotivo() !== '') ||
+      (configuracion.pideRadicado && this.errorRadicado() !== '')
+    ) {
       return null;
     }
 
@@ -171,6 +192,8 @@ export class AccionesAdministrativasVisitaService {
         return this.visitaService.cambiarRadicado(idVisita, this.radicado().trim(), motivo);
       case 'anular-asignacion':
         return this.visitaService.anularAsignacion(idVisita, motivo);
+      case 'pasar-control-posterior':
+        return this.visitaService.pasarControlPosterior(idVisita);
       case 'anular-visita':
         return this.visitaService.anularVisita(idVisita, motivo);
     }

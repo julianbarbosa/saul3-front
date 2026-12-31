@@ -18,22 +18,30 @@ export const PERMISO_VISITA_FIRMAR = 'visita_firmar';
 export const PERMISO_VISITA_EDITAR_RADICADO = 'visita_editar_radicado';
 export const PERMISO_VISITA_ANULAR_ASIGNACION = 'visita_anular_asignacion';
 export const PERMISO_VISITA_ANULAR_VISITA = 'visita_anular_visita';
+/** El mismo permiso de SAUL. */
+export const PERMISO_PASAR_CONTROL_POSTERIOR = 'controlconstrucciones_pasarcontrolposterior';
+
+/** Tipo de visita que se puede pasar a control posterior. */
+const TIPO_CONTROL_PREVENTIVO = 'control_preventivo';
 
 /**
  * Estados del proceso en que aplica cada acción administrativa (mismas reglas de saul2):
  * - Anular asignación: solo mientras la visita espera al visitador.
+ * - Pasar a control posterior: solo en Pendiente por visita (y si es de control preventivo).
  * - Cambiar radicado y Anular visita: en cualquier estado, menos si ya está emitida o anulada.
  */
 export const ESTADOS_ANULAR_ASIGNACION: readonly string[] = [
   'pendientevisita',
   'pendienteprogramar',
 ];
+export const ESTADOS_PASAR_CONTROL_POSTERIOR: readonly string[] = ['pendientevisita'];
 export const ESTADOS_SIN_ACCIONES_ADMINISTRATIVAS: readonly string[] = ['emitido', 'anulada'];
 
 /** Permiso de saul3 de cada acción administrativa (el mismo que exige su ruta). */
 export const PERMISO_ACCION_ADMINISTRATIVA: Readonly<Record<AccionAdministrativaVisita, string>> = {
   'cambiar-radicado': PERMISO_VISITA_EDITAR_RADICADO,
   'anular-asignacion': PERMISO_VISITA_ANULAR_ASIGNACION,
+  'pasar-control-posterior': PERMISO_PASAR_CONTROL_POSTERIOR,
   'anular-visita': PERMISO_VISITA_ANULAR_VISITA,
 };
 
@@ -50,6 +58,9 @@ export function accionAdministrativaAplica(
   const codigo = normalizar(codigoEstado);
   if (accion === 'anular-asignacion') {
     return ESTADOS_ANULAR_ASIGNACION.includes(codigo);
+  }
+  if (accion === 'pasar-control-posterior') {
+    return ESTADOS_PASAR_CONTROL_POSTERIOR.includes(codigo);
   }
   return codigo !== '' && !ESTADOS_SIN_ACCIONES_ADMINISTRATIVAS.includes(codigo);
 }
@@ -77,6 +88,8 @@ export class AccionesVisita {
   private readonly permisos = inject(PermisosService);
 
   readonly estado = input<EstadoVisitaAccion | null>(null);
+  /** Código del tipo de visita (`tipoVisita.codigo` del GET /visita/{id}). */
+  readonly codigoTipoVisita = input<string | null>(null);
   /** Usuario asignado como visitador de la visita (`idVisitador` del GET /visita/{id}). */
   readonly idVisitador = input<number | null>(null);
   readonly generandoInforme = input(false);
@@ -93,6 +106,7 @@ export class AccionesVisita {
   readonly firmar = output<DatosFirmaVisita>();
   readonly cambiarRadicado = output<void>();
   readonly anularAsignacion = output<void>();
+  readonly pasarControlPosterior = output<void>();
   readonly anularVisita = output<void>();
 
   readonly opcionesEstadoFinal = computed<SelectOption[]>(() =>
@@ -152,11 +166,20 @@ export class AccionesVisita {
   readonly puedeAnularAsignacion = computed(() =>
     this.puedeAccionAdministrativa('anular-asignacion'),
   );
+  readonly puedePasarControlPosterior = computed(
+    () =>
+      normalizar(this.codigoTipoVisita()) === TIPO_CONTROL_PREVENTIVO &&
+      this.puedeAccionAdministrativa('pasar-control-posterior'),
+  );
   readonly puedeAnularVisita = computed(() => this.puedeAccionAdministrativa('anular-visita'));
 
   /** Hay al menos una acción administrativa para mostrar (recuadro «Acciones de la visita»). */
   readonly tieneAccionesAdministrativas = computed(
-    () => this.puedeCambiarRadicado() || this.puedeAnularAsignacion() || this.puedeAnularVisita(),
+    () =>
+      this.puedeCambiarRadicado() ||
+      this.puedeAnularAsignacion() ||
+      this.puedePasarControlPosterior() ||
+      this.puedeAnularVisita(),
   );
 
   cambiarRequiereNuevaVisita(evento: Event): void {

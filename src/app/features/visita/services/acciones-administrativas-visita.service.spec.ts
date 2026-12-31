@@ -14,6 +14,7 @@ describe('AccionesAdministrativasVisitaService', () => {
   const visitaService = {
     cambiarRadicado: vi.fn(),
     anularAsignacion: vi.fn(),
+    pasarControlPosterior: vi.fn(),
     anularVisita: vi.fn(),
   };
   const MOTIVO = 'Solicitud duplicada de la 4521';
@@ -103,6 +104,22 @@ describe('AccionesAdministrativasVisitaService', () => {
     servicio.motivo.set(MOTIVO);
     expect((await servicio.confirmar(15))?.vuelveABandeja).toBe(true);
     expect(visitaService.anularVisita).toHaveBeenCalledWith(15, MOTIVO);
+  });
+
+  it('pasa a control posterior sin pedir motivo y vuelve a la bandeja', async () => {
+    visitaService.pasarControlPosterior.mockReturnValue(
+      of({ success: true, msg: 'La visita se cambió a control posterior.' }),
+    );
+    servicio.pedir('pasar-control-posterior');
+    expect(servicio.configuracion()?.pideMotivo).toBe(false);
+    expect(visitaService.pasarControlPosterior).not.toHaveBeenCalled();
+
+    expect(await servicio.confirmar(15)).toEqual({
+      exito: true,
+      mensaje: 'La visita se cambió a control posterior.',
+      vuelveABandeja: true,
+    });
+    expect(visitaService.pasarControlPosterior).toHaveBeenCalledWith(15);
   });
 
   it('muestra el mensaje de saul3 cuando la acción no se permite', async () => {

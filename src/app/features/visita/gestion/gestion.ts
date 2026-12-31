@@ -363,14 +363,18 @@ export class Gestion implements OnInit, OnDestroy {
     this.pedirAccionAdministrativa('anular-asignacion');
   }
 
+  pasarControlPosterior(): void {
+    this.pedirAccionAdministrativa('pasar-control-posterior');
+  }
+
   anularVisita(): void {
     this.pedirAccionAdministrativa('anular-visita');
   }
 
   /**
    * Ejecuta la acción confirmada en el modal. Si sale bien muestra el mensaje de saul3: tras
-   * cambiar el radicado vuelve a consultar la visita; tras anular, al cerrar el mensaje vuelve
-   * a la bandeja (la visita ya no se gestiona aquí).
+   * cambiar el radicado vuelve a consultar la visita; tras anular o pasar a control
+   * posterior, al cerrar el mensaje vuelve a la bandeja (este formulario ya no le corresponde).
    */
   async confirmarAccionAdministrativa(): Promise<void> {
     const idVisita = this.idVisita;
