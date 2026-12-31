@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 
-import { AuthService } from '../../../core/services/auth.service';
+import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { Tarea } from './tarea';
 
@@ -163,22 +163,20 @@ describe('Tarea', () => {
   });
 });
 
-describe('Tarea con roles de acciones', () => {
+describe('Tarea con permisos de acciones', () => {
   let fixture: ComponentFixture<Tarea>;
+  let permisosUsuario: string[];
 
   beforeEach(async () => {
+    permisosUsuario = ['controlconstrucciones_pasarcontrolposterior'];
     await TestBed.configureTestingModule({
       imports: [Tarea],
       providers: [
         provideHttpClient(),
         provideRouter([]),
         {
-          provide: AuthService,
-          useValue: {
-            obtenerUsuario: () => ({
-              roles: ['controlconstrucciones_pasarcontrolposterior'],
-            }),
-          },
+          provide: PermisosService,
+          useValue: { tiene: (codigo: string) => permisosUsuario.includes(codigo) },
         },
         {
           provide: VisitaService,
@@ -207,7 +205,7 @@ describe('Tarea con roles de acciones', () => {
     await fixture.whenStable();
   });
 
-  it('no muestra radicado ni anulaciones aunque el usuario tenga los roles', async () => {
+  it('no muestra radicado ni anulaciones aunque el usuario tenga los permisos', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -222,5 +220,17 @@ describe('Tarea con roles de acciones', () => {
       'Observar visita',
       'Pasar a control posterior',
     ]);
+  });
+
+  it('no muestra «Pasar a control posterior» a quien no tiene el permiso', async () => {
+    permisosUsuario = [];
+    fixture = TestBed.createComponent(Tarea);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const boton = fixture.nativeElement.querySelector(
+      '.contenedor-tabla .tabla-accion[aria-label="Pasar a control posterior"]',
+    );
+    expect(boton).toBeNull();
   });
 });

@@ -3,8 +3,8 @@ import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 
 import { VisitaAccionRespuesta } from '../../../core/interfaces/visita.interface';
-import { AuthService } from '../../../core/services/auth.service';
 import { EstilosVisitaService } from '../../../core/services/estilos-visita.service';
+import { PermisosService } from '../../../core/services/permisos.service';
 import { VisitaService } from '../../../core/services/visita.service';
 import { Etiqueta } from '../../../shared/components/etiqueta/etiqueta';
 import { PageHeader } from '../../../shared/components/header/header';
@@ -33,10 +33,10 @@ import {
 } from '../utils/listado-visita.util';
 
 /**
- * Rol de SAUL de «Pasar a control posterior». Cambiar radicado y las anulaciones no van en la
+ * Permiso de SAUL de «Pasar a control posterior». Cambiar radicado y las anulaciones no van en la
  * bandeja: se hacen desde la gestión de la visita (recuadro «Acciones de la visita»).
  */
-const ROL_PASAR_CONTROL_POSTERIOR = 'controlconstrucciones_pasarcontrolposterior';
+const PERMISO_PASAR_CONTROL_POSTERIOR = 'controlconstrucciones_pasarcontrolposterior';
 
 /** En pendientes no se filtra por visitas ya emitidas. */
 function opcionesEstadoSinEmitido(opciones: OpcionFiltro[]): OpcionFiltro[] {
@@ -50,14 +50,14 @@ function puedeGestionarVisita(visita: VisitaFilaVista): boolean {
   return !!visita.ruta;
 }
 
-function puedePasarControlPosteriorVisita(visita: VisitaFilaVista, roles: ReadonlySet<string>): boolean {
+function puedePasarControlPosteriorVisita(visita: VisitaFilaVista, tienePermiso: boolean): boolean {
   const pendiente =
     visita.nombreEstado === 'Pendiente por visita' ||
     (visita.codigoEstado ?? '').toLowerCase() === 'pendientevisita';
   return (
     pendiente &&
     visita.nombreTipoSolicitud === 'Control Preventivo' &&
-    roles.has(ROL_PASAR_CONTROL_POSTERIOR)
+    tienePermiso
   );
 }
 
@@ -73,7 +73,7 @@ export class Tarea implements OnInit {
   private readonly router = inject(Router);
   /** Etiquetas de estado y botones de la guía (KIT UI SAUL3). */
   readonly estilos = inject(EstilosVisitaService);
-  private readonly roles = new Set(inject(AuthService).obtenerUsuario()?.roles ?? []);
+  private readonly permisos = inject(PermisosService);
   readonly titulo = 'Visitas Pendientes';
   readonly filas = signal<VisitaFilaVista[]>([]);
   readonly total = signal(0);
@@ -96,7 +96,7 @@ export class Tarea implements OnInit {
   private readonly estados = signal<OpcionFiltro[]>([]);
   /**
    * Botones de la columna Acciones. «Ver historial» y «Observar visita» los ve quien entra al
-   * listado; el resto solo si el rol y el estado de la visita lo permiten.
+   * listado; el resto solo si el permiso y el estado de la visita lo permiten.
    */
   readonly acciones: AccionTabla<VisitaFilaVista>[] = [
     {
@@ -127,7 +127,11 @@ export class Tarea implements OnInit {
       id: 'control-posterior',
       icono: 'arrow-right-circle',
       etiqueta: 'Pasar a control posterior',
-      visible: (fila) => puedePasarControlPosteriorVisita(fila, this.roles),
+      visible: (fila) =>
+        puedePasarControlPosteriorVisita(
+          fila,
+          this.permisos.tiene(PERMISO_PASAR_CONTROL_POSTERIOR),
+        ),
       deshabilitado: () => this.procesando(),
     },
   ];
